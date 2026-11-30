@@ -218,7 +218,7 @@ class DictateTray:
         elif method == "Event":
             mid, ev, _d, _ts = params.unpack()
             if ev == "clicked" and mid in (1, 2):
-                _spawn_dictate("toggle" if mid == 1 else "copy-last")
+                _spawn_dictate("toggle") if mid == 1 else _spawn_dictate("repeat", "--clipboard")
             inv.return_value(None)
         elif method == "AboutToShow":
             inv.return_value(GLib.Variant("(b)", (False,)))

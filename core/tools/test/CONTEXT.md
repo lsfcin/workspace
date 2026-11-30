@@ -20,6 +20,7 @@
 | File | Interface | API | Description |
 |------|-----------|-----|-------------|
 | [`conftest.py`](conftest.py) | [`conftest.pyi`](conftest.pyi) | `floor_of`, `git_lines`, `needs`, `carries`, `pytest_configure` | conftest.py — the one place the suite learns where things are: workspace root, core/tools, and the enforcement layer. Also registers the network marker for the video tests. |
+| [`test_audio_dictate.py`](test_audio_dictate.py) | [`test_audio_dictate.pyi`](test_audio_dictate.pyi) | — | T1 desktop dictation: a dictation is never lost, and the install is idempotent and refuses where it cannot run |
 | [`test_audio_learn.py`](test_audio_learn.py) | [`test_audio_learn.pyi`](test_audio_learn.pyi) | — | T1 audio self-learning: temporal correlation, conservative promotion, manual priority |
 | [`test_audio_stt.py`](test_audio_stt.py) | [`test_audio_stt.pyi`](test_audio_stt.pyi) | `transcribe` | T1 audio STT: sttd Unix socket protocol, idle unload, client fallback, and refine |
 | [`test_b20261128_ibus_deadlock.py`](test_b20261128_ibus_deadlock.py) | [`test_b20261128_ibus_deadlock.pyi`](test_b20261128_ibus_deadlock.pyi) | — | Regression test for b20261128-ibus-deadlock: async engine switch and safe WosDictateEngine fields |

@@ -1,4 +1,4 @@
-# Usage: core/run tools/audio/dictate <toggle|status|learn|test-inject> — desktop dictation CLI
+# Usage: core/run tools/audio/dictate <toggle|repeat|status|config|install|uninstall|learn|test-inject> — desktop dictation CLI
 from __future__ import annotations
 
 import argparse
@@ -14,14 +14,17 @@ import time
 
 _HERE = pathlib.Path(__file__).resolve().parent
 _ROOT = _HERE.parents[2]
-if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
+for _p in (_HERE, _HERE.parent):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 import config as stt_config  # noqa: E402
 import ibus_inject  # noqa: E402
+import install as stt_install  # noqa: E402
 import learn as stt_learn  # noqa: E402
 import refine  # noqa: E402
 import stt  # noqa: E402
+import tool_law  # noqa: E402
 
 
 def _runtime_dir() -> pathlib.Path:
@@ -135,7 +138,7 @@ def cmd_status() -> int:
             recording = False
     info = {
         "sttd_alive": stt.daemon_alive(), "ibus_alive": ibus_inject.ibus_alive(), "recording": recording,
-        "shortcuts": cfg["shortcuts"], "idle_seconds": cfg["idle_seconds"],
+        "shortcuts": cfg["shortcuts"], "repeat_shortcuts": cfg["repeat_shortcuts"], "idle_seconds": cfg["idle_seconds"],
         "max_record_seconds": cfg["max_record_seconds"],
         "replacements_count": len(vocab["replacements"]), "learned_terms_count": len(vocab["learned_terms"]),
     }
@@ -143,59 +146,59 @@ def cmd_status() -> int:
     return 0
 
 
-def cmd_copy_last() -> int:
-    log_path = refine.state_dir() / "dictations.jsonl"
-    if not log_path.is_file():
-        print("Nenhum ditado registrado.", file=sys.stderr)
-        return 1
-    last_text = ""
-    for line in reversed(log_path.read_text(encoding="utf-8", errors="replace").splitlines()):
-        if not line.strip():
-            continue
+def last_dictation(log_path: pathlib.Path | None = None) -> str:
+    """The newest non-empty dictation in the log, or "" — every dictation lands there, typed or not."""
+    path = log_path or refine.state_dir() / "dictations.jsonl"
+    if not path.is_file():
+        return ""
+    for line in reversed(path.read_text(encoding="utf-8", errors="replace").splitlines()):
         try:
-            row = json.loads(line)
-            last_text = str(row.get("corrected") or row.get("raw") or "").strip()
-            if last_text:
-                break
+            row = json.loads(line) if line.strip() else {}
         except ValueError:
             continue
-    if not last_text:
-        print("Nenhum ditado válido encontrado.", file=sys.stderr)
+        text = str(row.get("corrected") or row.get("raw") or "").strip()
+        if text:
+            return text
+    return ""
+
+
+def cmd_repeat(clipboard: bool) -> int:
+    """Type the last dictation again at the cursor; --clipboard copies it instead (the tray's path)."""
+    text = last_dictation()
+    if not text:
+        print("Nenhum ditado registrado.", file=sys.stderr)
         return 1
-    if shutil.which("wl-copy"):
-        subprocess.run(["wl-copy"], input=last_text, text=True, encoding="utf-8", check=False)
-        ibus_inject.notify("Último ditado copiado", last_text[:90], timeout_ms=2000)
-    print(last_text)
+    if clipboard and shutil.which("wl-copy"):
+        subprocess.run(["wl-copy"], input=text, text=True, encoding="utf-8", check=False)
+        ibus_inject.notify("Último ditado copiado", text[:90], timeout_ms=2000)
+        print(f"[clipboard] {text}")
+        return 0
+    print(f"[{ibus_inject.inject(text, use_ibus=not clipboard)}] {text}")
     return 0
 
 
-def cmd_apply_config(force: bool) -> int:
-    cfg = stt_config.load_config()
-    res = stt_config.apply_gnome_shortcuts(cfg["shortcuts"], f"{_ROOT / 'core' / 'run'} tools/audio/dictate toggle", force=force)
-    if not res.get("ok"):
-        print(json.dumps(res, ensure_ascii=False, indent=2), file=sys.stderr)
-        return 1
-    res["idle_unit_updated"] = stt_config.sync_systemd_idle(int(cfg["idle_seconds"]))
-    res["restarted"] = []
-    for unit in ("wos-stt.service", "wos-ibus.service"):
-        if subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit], check=False).returncode == 0:
-            subprocess.run(["systemctl", "--user", "restart", unit], check=False, timeout=5.0)
-            res["restarted"].append(unit)
-    print(json.dumps(res, ensure_ascii=False, indent=2))
-    return 0
+def cmd_install(force: bool) -> int:
+    res = stt_install.install(_ROOT, stt_config.load_config(), force=force)
+    if res.get("missing"):
+        res["hint"] = "desktop dictation needs GNOME + systemd + PipeWire + IBus; other systems: ROADMAP [stt-desktop-ux]"
+    print(json.dumps(res, ensure_ascii=False, indent=2), file=sys.stdout if res.get("ok") else sys.stderr)
+    return 0 if res.get("ok") else 1
 
 
 def main(argv: list[str] | None = None) -> int:
+    tool_law.require("dictation")  # before argparse: off means off, including --help
     parser = argparse.ArgumentParser(description="Desktop voice dictation CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     tog = sub.add_parser("toggle")
     tog.add_argument("--polish", action="store_true")
     tog.add_argument("--no-ibus", action="store_true")
     sub.add_parser("status")
-    sub.add_parser("copy-last")
+    rep = sub.add_parser("repeat")
+    rep.add_argument("--clipboard", action="store_true")
     sub.add_parser("config")
-    ap = sub.add_parser("apply-config")
-    ap.add_argument("--force", action="store_true")
+    ins = sub.add_parser("install")
+    ins.add_argument("--force", action="store_true")
+    sub.add_parser("uninstall")
     lrn = sub.add_parser("learn")
     lrn.add_argument("--quiet", action="store_true")
     inj = sub.add_parser("test-inject")
@@ -206,14 +209,17 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_toggle(args.polish, args.no_ibus)
     if args.cmd == "status":
         return cmd_status()
-    if args.cmd == "copy-last":
-        return cmd_copy_last()
+    if args.cmd == "repeat":
+        return cmd_repeat(args.clipboard)
     if args.cmd == "config":
         print(json.dumps({"default": str(stt_config.default_config_path()), "local": str(stt_config.local_config_path()),
                           "effective": stt_config.load_config()}, ensure_ascii=False, indent=2))
         return 0
-    if args.cmd == "apply-config":
-        return cmd_apply_config(args.force)
+    if args.cmd == "install":
+        return cmd_install(args.force)
+    if args.cmd == "uninstall":
+        print(json.dumps(stt_install.uninstall(), ensure_ascii=False, indent=2))
+        return 0
     if args.cmd == "learn":
         res = stt_learn.run()
         if not args.quiet or res.get("promoted", 0) > 0:

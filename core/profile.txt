@@ -109,6 +109,7 @@ toggle	phone	on
 toggle	delegate	on
 toggle	pdf	on
 toggle	wazip	on
+toggle	dictation	on
 toggle	asset-inspect	on
 toggle	latex	on
 toggle	caveman	on

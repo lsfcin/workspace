@@ -38,9 +38,9 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Done when* — teste comparativo medido em 3 tarefas de refatoração no WOS, registrando se houve ganho real sobre a navegação atual por `CONTEXT.md` + ferramentas de busca.
 
 **🟡 [stt-desktop-ux] ditado por voz local — próximas extensões (gatilho `"bot ..."` e Windows)**
-*What* — base Ubuntu/GNOME entregue e aprovada ao vivo por Lucas (2026-11-28: `Alt+V` via `ibus_engine.py` assíncrono direto no cursor sem tocar o clipboard, ícone vetorial `tray.py` sem notificação inicial, `max_record_seconds=300`, worker CUDA descartável no `sttd` com `idle_seconds=300`, `config.json` + `dictate apply-config`, `clipboard-indicator` em `Super+V`/`Super+M`, `learn.py` otimizado e agendado no systemd diário + `core/periodicos.txt`). Resta só o horizonte futuro: gatilho por palavra-chave (`"bot ..."`) e suporte Windows.
-*Why* — manter registrado o próximo passo após a entrega desktop Ubuntu estar fechada em produção.
-*Done when* — gatilho `"bot ..."` ou suporte Windows forem priorizados e entregues.
+*What* — a feature `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus; `dictate install` recusa nos outros sistemas. Falta: gatilho por palavra-chave (`"bot ..."`) e backends Windows/macOS (gravação, injeção no cursor, atalho global, serviço). Decidido 2026-11-30 (Lucas + painel argon): a separação por plataforma só nasce junto com o segundo backend, testado numa máquina Windows real — nada escrito às cegas.
+*Why* — o ditado é útil em qualquer máquina onde o workspace roda; hoje é assimétrico (só Linux).
+*Done when* — `dictate install` passa o Verify de `SETUP-dictation.md` numa máquina Windows, ou o gatilho `"bot ..."` é entregue.
 
 ## Legibility — can Lucas still read what he owns
 
