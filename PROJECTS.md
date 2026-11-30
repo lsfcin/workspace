@@ -13,6 +13,7 @@ The table is kept by hand: a project joins with its `.gitignore` line, in the sa
 | `academy/administration` | [github](https://github.com/lsfcin/academy-administration) | — |
 | `academy/cv` | [github](https://github.com/lsfcin/academy-cv) | — |
 | `academy/lab` | [github](https://github.com/lsfcin/academy-lab) | — |
+| `academy/people` | [github](https://github.com/lsfcin/academy-people) | — |
 | `academy/papers/2026-JBCS-relativistic_raytracer` | [Overleaf](https://git.overleaf.com/6a06aab5ad89bc3e2628f977) | — |
 | `academy/papers/2026-SIBGRAPI-relativistic_raytracer` | [Overleaf](https://git.overleaf.com/6a0cbc7958195756380a96cb) | — |
 | `academy/papers/2027-CHI-avdspace` | [Overleaf](https://git.overleaf.com/6a2440ecfb4d51b7965e2df3) | — |
