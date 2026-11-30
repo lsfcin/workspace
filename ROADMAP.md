@@ -99,6 +99,7 @@ One delegation policy for outside workers and harness subagents: [core/ROADMAP-w
 
 Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMAP.md`. A tombstone stops earning its line once nobody who might revive the item remembers it, and this is the heaviest file in the workspace — one nobody needs is read by everyone. The six of 2026-09-14 and the four of 2026-09-15 joined them on 2026-09-17 (Lucas): the git log IS the other place, and this section keeps the pointer rather than the list.
 
+- **Ditado sempre no clipboard, ou só quando não há foco** — 2026-11-30 (Lucas + painel argon): sempre apaga o que estava copiado; o foco do IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
 - **A repo of its own for `code/aiwbot`** — 2026-09-17 (Lucas): it would not have closed the item.
   The wos clone would still carry a registry row naming a file it does not have.
 - **A `needs` column in the feature registry** — 2026-09-17: one `bot` row means no dependency left to declare, and a column with zero filled values is worse than one with a single case.
