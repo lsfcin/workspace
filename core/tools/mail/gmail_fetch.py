@@ -54,33 +54,37 @@ def _header(headers: list, name: str) -> str:
     return ""
 
 
+def message(raw: dict, alias: str, preview: int | None = 500) -> dict:
+    """One Gmail API message (format=full) as a flat record; preview=None keeps the whole body."""
+    headers = raw.get("payload", {}).get("headers", [])
+    body, attachments = _extract_parts(raw.get("payload", {}))
+    record = {"id": raw["id"], "alias": alias, "snippet": raw.get("snippet", ""), "attachments": attachments}
+    record.update({h: _header(headers, h) for h in ("from", "to", "subject", "date")})
+    if preview:
+        record["body_preview"] = body[:preview]
+    else:
+        record["body"] = body
+    return record
+
+
+def search(alias: str, q: str, max_results: int = 50, preview: int | None = 500) -> list:
+    """Messages matching a Gmail `q=` query (read or unread), newest first."""
+    service = get_service(alias)
+    result = service.users().messages().list(userId="me", q=q, maxResults=max_results).execute()
+    return [message(service.users().messages().get(userId="me", id=m["id"], format="full").execute(),
+                    alias, preview)
+            for m in result.get("messages", [])]
+
+
+def read(alias: str, msg_id: str) -> dict:
+    """One message with its whole body."""
+    raw = get_service(alias).users().messages().get(userId="me", id=msg_id, format="full").execute()
+    return message(raw, alias, preview=None)
+
+
 def fetch(alias: str, since_days: int = 7, max_results: int = 50) -> list:
     """Fetch recent unread emails for alias. Returns structured list."""
-    service = get_service(alias)
-    result = service.users().messages().list(
-        userId="me", q=f"is:unread newer_than:{since_days}d", maxResults=max_results
-    ).execute()
-
-    emails = []
-    for msg in result.get("messages", []):
-        raw = service.users().messages().get(
-            userId="me", id=msg["id"], format="full"
-        ).execute()
-        headers = raw.get("payload", {}).get("headers", [])
-        body, attachments = _extract_parts(raw.get("payload", {}))
-        emails.append({
-            "id": msg["id"],
-            "alias": alias,
-            "from": _header(headers, "from"),
-            "to": _header(headers, "to"),
-            "subject": _header(headers, "subject"),
-            "date": _header(headers, "date"),
-            "snippet": raw.get("snippet", ""),
-            "body_preview": body[:500],
-            "attachments": attachments,
-        })
-
-    return emails
+    return search(alias, f"is:unread newer_than:{since_days}d", max_results)
 
 
 def fetch_all(aliases: list, since_days: int = 7) -> list:
