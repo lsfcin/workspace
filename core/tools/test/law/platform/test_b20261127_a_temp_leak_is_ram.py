@@ -40,14 +40,15 @@ def test_a_tree_copy_goes_to_native_disk_outside_the_suite(monkeypatch):
     assert tree.is_dir() and platform_law.system_temp() not in tree.parents, 'a tree copy is never RAM'
 
 
-def test_sweep_takes_a_dead_runs_folder_and_spares_a_young_one_and_a_listening_one(tmp_path):
+def test_sweep_takes_a_dead_runs_folder_and_spares_a_young_one_and_a_listening_one(tmp_path, monkeypatch):
     prune = _hook('session_prune', 'session/session-prune.py')
     dead, young, live = tmp_path / 'mat-debug-1', tmp_path / 'video-2', tmp_path / 'tmux-1000'
     for folder in (dead, young, live):
         folder.mkdir()
     (dead / 'out.png').write_bytes(b'x')
     listener = socket.socket(socket.AF_UNIX)
-    listener.bind(str(live / 'default'))
+    monkeypatch.chdir(live)  # bind relative: AF_UNIX caps a path at 108 bytes, and xdist's gw17 tmp_path passed it (2026-12-02)
+    listener.bind('default')
     for path in (dead / 'out.png', dead, live / 'default', live):
         _age(path, 2 * DAY)
     _age(young, 0)

@@ -51,8 +51,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **Censo do docs-ufrpe.** `web/fetch`: UFRPE omite intermediário (RNP ICPEdu) e trava UA de curl (502 em 90 s); levar bundle de `verificar.py` (19–21 Nov). `b20261119-census-tool-gaps`
 
-- **`test_b20261127_a_temp_leak_is_ram.py` intermitente**: `test_sweep_takes_a_dead_runs_folder_and_spares_a_young_one_and_a_listening_one` falhou 1× no `verify.py fast` paralelo, passou 3× isolado; suspeita: corrida de xdist no mesmo temp. [src: agent 2026-11-30] `b20261130-temp-sweep-flaky`
-
 - **`gdrive download` quebra em nome com `:`** (`OSError: [Errno 22]`); passar por `attachments_util.safe_name`. [src: agent 2026-11-30] `b20261130-gdrive-colon-name`
 
 - **`checks/web-retry.py` só escuta o Claude Code.** Só `.claude/settings.json` registra `PostToolUseFailure`; conferir os outros shims (21 Nov). [src: agent 2026-11-21] `b20261121-web-retry-shims`
