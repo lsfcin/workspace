@@ -39,13 +39,16 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
     c = delegation.parse(text)
     delegation.validate(c, works, set(roles))
     inline, by_path = delegation.bundle(c['read_paths'], root)
+    repo, prefix = box.owner(root, c['write_paths'])  # the copy, the worker's paths and the checks all start at the owning repo
+    by_path = [p[len(prefix):] if p.startswith(prefix) else str(root / p) for p in by_path]
+    writes = [w[len(prefix):] for w in c['write_paths']]
     pre = f'{roles[c["role"]]}\n\n' if c['role'] != '-' else ''
     tried, last, of, start = [], c['sections'].get('Last Failure', ''), c['attempt'][1], datetime.datetime.now()
     for row in (rows if rows is not None else ladder())[:MAX_RUNGS]:
-        copy = box.make(root)
+        copy = box.make(repo)
         try:
             for n in range(1, of + 1):
-                cc = {**c, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
+                cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
                 r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path), c['role'],
                            cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
                 if r.status != 'ok':
@@ -54,9 +57,9 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                 seen, changed = delegation.read(r.text), box.changed(copy)
                 if seen['status'] in ('blocked', 'split'):
                     return report(c, seen['status'], tried + [f'{row["worker"]}: {seen["status"]}'], r.text, [], [], start)
-                out, failed = delegation.outside(changed, c['write_paths']), [x for x in box.check(copy, c['checks']) if x[1]]
+                out, failed = delegation.outside(changed, writes), [x for x in box.check(copy, c['checks']) if x[1]]
                 if changed and not out and not failed:
-                    files = box.bring(copy, root, changed)
+                    files = [(prefix + p, h) for p, h in box.bring(copy, repo, changed)]
                     return report(c, 'ok', tried + [f'{row["worker"]}: ok on try {n}'], r.text, files, c['checks'], start)
                 last = delegation.failure(out, failed, changed)
                 tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')

@@ -25,6 +25,24 @@ def _git(copy: pathlib.Path, *args: str) -> str:
     return subprocess.run([*_GIT, '-C', str(copy), *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
+def owner(root: pathlib.Path, write_paths: list) -> tuple[pathlib.Path, str]:
+    """(the repo that holds every write_path, its prefix under `root`, '' or ending in /): a nested
+    repo (code/isoroll-content) is copied alone, since `root`'s archive never holds it (2026-12-02)."""
+    repos = set()
+    for w in write_paths:
+        p = root / w
+        while not p.exists():
+            p = p.parent
+        top = subprocess.run(['git', '-C', str(p if p.is_dir() else p.parent), 'rev-parse', '--show-toplevel'],
+                             check=True, capture_output=True, text=True, encoding='utf-8').stdout.strip()
+        repos.add(pathlib.Path(top).resolve())
+    if len(repos) != 1:
+        raise ValueError(f'write_paths span {len(repos)} repos; one contract writes in one: {sorted(map(str, repos))}')
+    repo = repos.pop()
+    rel = repo.relative_to(root.resolve()).as_posix()
+    return repo, '' if rel == '.' else rel + '/'
+
+
 def make(root: pathlib.Path) -> pathlib.Path:
     """A copy of `root`'s tree as the orchestrator sees it — tracked files with their uncommitted
     edits, and new files not yet tracked (a worker once blocked on modules never committed,
