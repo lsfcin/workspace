@@ -19,8 +19,8 @@ codex	gpt-6.2-astra	codex	gpt-6.2-astra	high	critic-high	-	subscription	-	off PA
 sol	gpt-6.2-sol	codex	gpt-6.2-sol	medium	coder	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
 terra	gpt-6.1-terra	codex	gpt-6.1-terra	medium	vision	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
 luna	gpt-6-luna	codex	gpt-6-luna	low	describe	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
-argon	gemini-4-argon	agy	gemini-4-argon-high	high	critic-high	1	subscription	-	quota can lock out for days (73 h, 2026-11-04)	1.5.15	1.5.10	2026-11-20
-flash	gemini-3.8-flash	agy	gemini-3.8-flash-high	medium	critic-fast	3	subscription	-	its own bucket, so it stays up when argon is spent; same vendor, not a second voice	1.5.15	1.5.10	2026-11-20
+neon	gemini-4-neon	agy	gemini-4-neon-high	high	critic-high	1	subscription	-	agy quota can lock out for days (argon, 73 h, 2026-11-04)	1.5.22	1.5.22	2026-12-02
+hydrogen	gemini-4-hydrogen	agy	gemini-4-hydrogen-medium	medium	critic-fast	3	subscription	-	same vendor as neon, not a second voice; with --mode accept-edits it edits and runs checks, but a repo's branch lock refuses its commit	1.5.22	1.5.22	2026-12-02
 sonnet-agy	claude-sonnet-5.5	agy	claude-sonnet-5-5-medium	medium	coder	-	subscription	-	agy's third-party bucket, which can lock for days; its agent loop is unproven	1.5.15	1.5.15	2026-11-23
 deepseek	deepseek-v4.1-flash	opencode	opencode/deepseek-v4.1-flash-free	medium	critic-fast	2	free	-	-	1.18.25	1.18.25	2026-11-23
 nemotron	nemotron-3-ultra	opencode	nvidia/nvidia/nemotron-3-ultra-550b-a55b	high	critic-high	-	free	-	-	1.18.25	1.18.25	2026-11-23

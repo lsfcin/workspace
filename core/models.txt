@@ -1,7 +1,7 @@
 # What each model can do, whatever route reaches it: one row per model. Read by core/tools/workers.py, joined to core/workers.txt by `model`.
 #
 # Route facts (the id a CLI resolves, price, quota, CLI traps) live in core/workers.txt, never here.
-# vendor: two models with one vendor are ONE voice in a debate (argon and flash are both google).
+# vendor: two models with one vendor are ONE voice in a debate (neon and hydrogen are both google).
 # tools: tools = calls tools in an agent loop; text = answers text only.
 # intel / coding / agentic: ArtificialAnalysis indices, - when unmeasured; bench_date says how old they are.
 # model	vendor	tools	strength	weakness	intel	coding	agentic	bench_date
@@ -13,8 +13,8 @@ claude-sonnet-5.5	anthropic	tools	the host harness's medium level	-	-	-	-	-
 claude-haiku-5.5	anthropic	tools	the host harness's low level	-	-	-	-	-
 glm-5.3-flash	zhipu	tools	-	slow on the NIM free key	-	-	-	-
 nemotron-3.5-super-vl	nvidia	tools	vision-language, answers in seconds	-	-	-	-	-
-gemini-4-argon	google	tools	strong critic, long context	-	-	-	-	-
-gemini-3.8-flash	google	tools	fast	shallower than argon	-	-	-	-
+gemini-4-neon	google	tools	Opus-class by Lucas's read (2026-12-02); input cost 3 on his scale (sol 2)	-	-	-	-	-
+gemini-4-hydrogen	google	tools	Sonnet-class by Lucas's read; input cost 1.5 — cleaned a 13-file shader/UI batch first try, checks green (2026-12-02)	-	-	-	-	-
 deepseek-v4.1-flash	deepseek	tools	answers in seconds	flash model: weaker on deep critique	-	-	-	-
 qwen3.5-9b	alibaba	text	runs offline on this machine	9B: describes, does not judge	-	-	-	-
 claude-opus-5.5	anthropic	tools	the host harness's high level	-	-	-	-	-
@@ -25,4 +25,4 @@ deepseek-v4-pro	deepseek	tools	-	-	44.3	59.4	36.4	2026-07
 kimi-k2.6	moonshot	tools	agentic-emphasis alternative	-	44.2	61.8	30.3	2026-07
 deepseek-v4-flash	deepseek	tools	fastest, cheapest	-	40.3	56.2	31.1	2026-07
 claude-haiku-4.5	anthropic	tools	-	premium-level only	29.6	43.9	16.4	2026-07
-nemotron-3-ultra	nvidia	tools	reasoning-heavy fallback for unsolvable high-level cases	-	-	-	-	2026-07
+nemotron-3-ultra	nvidia	tools	reasoning-heavy fallback for unsolvable high-level cases	too weak for the outside panel: wrong on midpoint shadow maps and missed an existing static cache (Lucas, 2026-12-02)	-	-	-	2026-07
