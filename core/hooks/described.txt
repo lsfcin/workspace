@@ -34,3 +34,5 @@ test/fixtures/peak_hour.json	Cases for the peak hour that the Dart test and the 
 classes/techedu/2026-2-teste-prototipos.json	O questionário de teste de protótipos da turma 2026.2, uma resposta por protótipo testado, aplicado por gforms new.
 site/jsconfig.json	Diz ao editor que o viewer.js do docs-ufrpe é JavaScript de navegador, sem checagem de tipos.
 classes/ai4good/2026-2-banca-demonstracao.json	O formulário da banca da demonstração de 02/12, uma resposta por visita: a demo de 1 a 5 e quatro blocos do pitch de 1 a 3, aplicado por gforms new.
+studies/jsconfig.json	Editor settings for the studies pages: tells tsc these are ES2020 browser modules, so the generated .d.ts stubs are correct.
+studies/golden/budget.json	Draw-call budget per verifier shot (name to draws), written by verify_studies.py --update; a shot that draws more fails.

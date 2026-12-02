@@ -21,6 +21,7 @@
 | File | Interface | API | Description |
 |------|-----------|-----|-------------|
 | [`conftest.py`](conftest.py) | [`conftest.pyi`](conftest.pyi) | `floor_of`, `git_lines`, `needs`, `carries`, `pytest_configure` | conftest.py — the one place the suite learns where things are: workspace root, core/tools, and the enforcement layer. Also registers the network marker for the video tests. |
+| [`test_b20261130_perfil_name_rank.py`](test_b20261130_perfil_name_rank.py) | [`test_b20261130_perfil_name_rank.pyi`](test_b20261130_perfil_name_rank.pyi) | — | b20261130 perfil: OpenAlex put another person first for "Leandro de Almeida Melo"; the hit carrying the name's tokens leads. No network. |
 | [`test_caveman_compress.py`](test_caveman_compress.py) | [`test_caveman_compress.pyi`](test_caveman_compress.pyi) | — | T1 caveman compress: model output reaches disk as a text file, and the default id has one home. |
 | [`test_describe.py`](test_describe.py) | [`test_describe.pyi`](test_describe.pyi) | `backends` | T1 describe: an answer that ignores the image's own text is escalated, and a chain that runs out keeps its best answer flagged rather than nothing. Zero-token, no network. |
 | [`test_docx_template.py`](test_docx_template.py) | [`test_docx_template.pyi`](test_docx_template.pyi) | — | T1 docx template: a filled form reads back as the fields written, with the template's defaults gone and its table found even inside a content control. |

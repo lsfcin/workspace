@@ -1,5 +1,6 @@
 # openalex.py — who a researcher is and who works on a topic, from OpenAlex (Lattes refuses machines)
 import json
+import unicodedata
 import urllib.parse
 import urllib.request
 
@@ -17,6 +18,17 @@ def get(path: str, **params) -> dict:
 def short(url: str | None) -> str | None:
     """https://orcid.org/0000-... -> 0000-...; https://openalex.org/A1 -> A1."""
     return url.rsplit('/', 1)[-1] if url else None
+
+
+def _tokens(text: str) -> set:
+    plain = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower()
+    return set(plain.split())
+
+
+def rank_by_name(name: str, hits: list) -> list:
+    """OpenAlex's relevance order can put another person first; most query tokens in display_name wins, ties keep its order."""
+    want = _tokens(name)
+    return sorted(hits, key=lambda h: -len(want & _tokens(h.get('display_name') or '')))
 
 
 def profile(raw: dict, works: list | None = None) -> dict:

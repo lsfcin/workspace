@@ -8,7 +8,7 @@ import openalex  # noqa: E402
 
 
 def by_name(name: str, n: int) -> dict:
-    hits = openalex.get('authors', search=name, per_page=3).get('results', [])
+    hits = openalex.rank_by_name(name, openalex.get('authors', search=name, per_page=5).get('results', []))[:3]
     out = []
     for raw in hits:
         works = openalex.get('works', filter=f"author.id:{openalex.short(raw['id'])}",

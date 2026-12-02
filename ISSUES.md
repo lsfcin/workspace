@@ -53,6 +53,8 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **`test_b20261127_a_temp_leak_is_ram.py` intermitente**: `test_sweep_takes_a_dead_runs_folder_and_spares_a_young_one_and_a_listening_one` falhou 1 vez no `verify.py fast` paralelo e passou 3× isolado e na suíte seguinte; suspeita: corrida com outro worker do xdist no mesmo temp (30 Nov). [src: agent 2026-11-30] `b20261130-temp-sweep-flaky`
 
+- **`gdrive download` quebra em nome com `:`** (`OSError: [Errno 22]`); passar por `attachments_util.safe_name`. [src: agent 2026-11-30] `b20261130-gdrive-colon-name`
+
 - **`checks/web-retry.py` só escuta o Claude Code.** Só `.claude/settings.json` registra `PostToolUseFailure`; conferir os outros shims (21 Nov). [src: agent 2026-11-21] `b20261121-web-retry-shims`
 
 - **O pre-commit diz que `core/hooks/brain` é ignorado** ao re-stagear, mas `git check-ignore` diz que não; suspeita: o `.gitignore` de `brain/` (20 Nov). [src: agent 2026-11-20] `b20261120-brain-hooks-staged-as-ignored`
