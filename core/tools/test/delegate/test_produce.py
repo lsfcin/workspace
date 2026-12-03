@@ -190,7 +190,7 @@ def test_produced_keeps_the_root_unchanged_and_appends_one_row_when_every_check_
 
 
 def test_produced_passes_worker_deadline_to_prompt(root, monkeypatch):
-    monkeypatch.setattr(workers, 'deadline', lambda w: 420)
+    monkeypatch.setattr(workers, 'deadline', lambda w, role='-': 420)
     seen = []
     def caller(worker, prompt, role, *, cwd, write, judge):
         seen.append(prompt)

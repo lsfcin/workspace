@@ -90,9 +90,9 @@ def cooling(worker: str, now: str = '') -> str:
     return last if last and stamp(now or time.strftime('%Y-%m-%dT%H:%M')) - stamp(last) < hours * 3600 else ''
 
 
-def deadline(worker: str) -> int:
-    """min(ceiling, max(floor, 3 × p90)) of the worker's ok calls; the ceiling under MIN_OK of them."""
-    oks = [float(f[5]) for f in calls() if f[1] == worker and f[4] == 'ok']
+def deadline(worker: str, role: str = '-') -> int:
+    """min(ceiling, max(floor, 3 × p90)) of ok calls in this role (a draft outlasts a verdict); the ceiling under MIN_OK."""
+    oks = [float(f[5]) for f in calls() if f[1] == worker and f[3] == role and f[4] == 'ok']
     return TIMEOUT if len(oks) < MIN_OK else int(min(TIMEOUT, max(FLOOR_S, 3 * statistics.quantiles(oks, n=10)[-1])))
 
 
@@ -178,7 +178,7 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
     elif not exe:
         code, text = 127, f'{row["harness"]} not found (${PLACES[row["harness"]][0]}, PATH, app place)'
     else:
-        code, text = ADAPTERS[row['harness']](exe, model, prompt, cwd or str(ROOT), deadline(worker), write)
+        code, text = ADAPTERS[row['harness']](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write)
     result = Result(worker, model, classify(code, text), text.strip(), round(time.monotonic() - start, 1))
     record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
     return result
