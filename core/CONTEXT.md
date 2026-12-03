@@ -1,7 +1,7 @@
 # Core
 > Agent library: skills, agents, prompts, flows, tools. Provider-agnostic.
 
-**Runtime-agnostic** — no provider-specific code. Skills invoke via `/skill-name`. Tools call via bash. Flows orchestrate agents. `agents/lead.md` is the entrypoint for any research task; it plans and spawns the specialist workers beside it.
+**Runtime-agnostic** — no provider-specific code. Ask for skills by name in chat. Tools call via bash. Flows orchestrate agents. `agents/lead.md` is the entrypoint for any research task; it plans and spawns the specialist workers beside it.
 
 <!-- routing:start -->
 ## Routing
@@ -15,7 +15,7 @@
 | [`norms/`](norms/CONTEXT.md) | Rules obeyed rather than enforced. One file each; `AGENTS.md`'s rule block is generated from them. |
 | [`prompts/`](prompts/CONTEXT.md) | Prepared session prompts — copy-paste into parallel agent sessions. Each file notes target level/effort and deliverable. |
 | [`refs/`](refs/CONTEXT.md) | Captured references for the agent library — level-1 links in [REFS.md](refs/REFS.md). |
-| [`skills/`](skills/CONTEXT.md) | Agent skills — provider-agnostic workflows invoked as slash commands or by instruction. |
+| [`skills/`](skills/CONTEXT.md) | Provider-agnostic workflows you can request by name in chat. |
 | [`tools/`](tools/CONTEXT.md) | CLI tools callable via bash, one directory per family; routing block auto-synced on save. |
 
 | File | Description |

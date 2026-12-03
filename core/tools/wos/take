@@ -52,7 +52,7 @@ def main() -> int:
                 behind, orphans = reminders.publish_status(count_orphans=True)
                 if behind > 0 or (orphans or 0) > 0:
                     print(f'[Publish] {behind} commit(s) behind, {orphans or 0} orphan(s) '
-                          '— run /publish now while context is cheap.')
+                          '— offer to rebuild with the WOS publish skill.')
         except Exception:
             pass  # A publish reminder must not interfere with taking the lock.
     return 1 if refusal else 0

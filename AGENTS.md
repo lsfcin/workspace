@@ -15,7 +15,7 @@ Targets live in [`core/tools/links/links.txt`](core/tools/links/links.txt); a do
 - A FILE OVER THE CAP IS CUT, NOT SPLIT. A `TYPE-<name>.md` sibling is a last resort, and Lucas's explicit OK. Reflowing is not cutting (ruled 2026-08-31): a file is held to lines AND to characters, so reshaping the same words satisfies neither — the way out is deleting.
 - SYMMETRY IS A CORE VALUE, semantic and structural. When you find an asymmetry, write it down.
 - **DONE WORK IS DELETED. GIT IS THE HISTORY.** No strikethrough, no annotated dead items.
-- USE OUR TOOLS: use and refine them. For multi-step work, orchestrate: weigh `core/run tools/delegate/ask` (bounded contract, `checks`, short report, background task) or native subagents (≤2 at once, never waves, cheapest level in `core/levels.txt`). Pick workers by `ask --score`, try free on cheap steps, rate every −1 with a reason (`ask --rate`), and fix root cause, contract, or route.
+- USE OUR TOOLS: use WOS skills. Use provider skills for provider features and bring essential reusable guidance into WOS. For multi-step work, weigh `core/run tools/delegate/ask` (bounded contract, `checks`, short report, background task) or native subagents (≤2 at once, never waves, cheapest level in `core/levels.txt`). Pick by `ask --score`, try free on cheap steps, rate every −1 with a reason (`ask --rate`), and fix root cause, contract, or route.
 - REDUCING IS THE WAY: improve/extend by cutting size; growing the workspace takes Lucas's OK first.
 Cut where a line is READ, not where it merely sits — `core/run tools/wos/session/reads` ranks that.
 A weak feature is deleted whole, leaving one rejection note in its SPECS; while a design is still open, every variant stays until Lucas picks.

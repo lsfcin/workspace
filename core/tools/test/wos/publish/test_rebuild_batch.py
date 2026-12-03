@@ -118,7 +118,7 @@ def test_take_reports_publish_work_at_workspace_root(monkeypatch, capsys, take, 
     enabled.assert_called_once_with('publish')
     status.assert_called_once_with(count_orphans=True)
     lines = [line for line in capsys.readouterr().out.splitlines() if '[Publish]' in line]
-    assert lines == ([expected + ' — run /publish now while context is cheap.'] if expected else [])
+    assert lines == ([expected + ' — offer to rebuild with the WOS publish skill.'] if expected else [])
 
 
 @pytest.mark.parametrize('reason', ['nested', 'disabled', 'refused', 'error'])

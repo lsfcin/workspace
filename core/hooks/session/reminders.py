@@ -7,7 +7,7 @@
 # structural problem solved by asking nicely. Here the folding is the code: main() prints ONCE.
 #
 # TONE IS LOAD-BEARING AND LIVES IN brain/FOUNDATIONS.md — *what has good wind*, never guilt. A
-# reminder is ignorable by design: it says the number, offers the command, and never asks twice.
+# reminder is ignorable by design: it says the number, offers the action, and never asks twice.
 import json
 import os
 import re
@@ -65,7 +65,7 @@ def inbox() -> str:
     age = (time.time() - os.path.getmtime(INBOX)) / 86400
     level = 'LOUD' if n >= INBOX_LOUD else 'warn'
     return (f'INBOX [{level}]: {n} untriaged entries in brain/INBOX.md '
-            f'(threshold {INBOX_WARN}; last touched {age:.0f}d ago) — offer /inbox.')
+            f'(threshold {INBOX_WARN}; last touched {age:.0f}d ago) — offer to triage with the WOS inbox skill.')
 
 
 def compass() -> str:
@@ -79,7 +79,7 @@ def compass() -> str:
     days = (date.today() - last).days
     if days < COMPASS_STALE_DAYS:
         return ''
-    return f'COMPASS: last review was {days}d ago — offer /compass when it feels right.'
+    return f'COMPASS: last review was {days}d ago — offer a review with the WOS compass skill.'
 
 
 def roadmap() -> str:
@@ -118,9 +118,8 @@ def publish() -> str:
     behind, _ = publish_status(count_orphans=False)
     if behind < PUBLISH_WARN:
         return ''
-    return (f'PUBLISH: {behind} commits have touched trees that cross since the public repo was '
-            f'last rebuilt — the improvements are written but have not reached the clone. '
-            f'Offer /publish.')
+    return (f'PUBLISH: {behind} commits with public changes since the last rebuild '
+            f'— offer to rebuild with the WOS publish skill.')
 
 
 def disk() -> str:

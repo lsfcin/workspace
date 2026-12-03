@@ -1,7 +1,7 @@
 # skills
-> Agent skills — provider-agnostic workflows invoked as slash commands or by instruction.
+> Provider-agnostic workflows you can request by name in chat.
 
-`core/skills/<name>.md` is the only place to edit a skill — the `.opencode/skills/`, `.claude/skills/`, `.zcode/skills/` and `.claude/commands/` mirrors are generated copies that git does not track.
+`core/skills/<name>.md` is the source. The client mirrors in [harnesses.txt](../harnesses.txt) are generated.
 
 How to create or edit a skill, the sync commands, the case-sensitivity hazard, what's excluded from mirroring, and the folder-shaped global-skill pattern (`caveman/`): [`SPECS.md`](SPECS.md).
 
