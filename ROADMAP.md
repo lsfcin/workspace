@@ -101,6 +101,7 @@ Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMA
 
 - **Ditado sempre no clipboard, ou só quando não há foco** — 2026-11-30 (Lucas + painel argon): sempre apaga o que estava copiado; o foco do IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
 - **Naive Bayes nos .md do workspace para STT e streaming Whisper ao vivo (1B)** — 2026-12-03 (Lucas + painel sonnet-agy): o Naive Bayes aprendeu viés de registro ("tá"/"eu" → `sessão`) e errou `seção 3` no corpus real (14/14 acertos com regras declarativas 3A-1 em `vocab.json`); streaming ao vivo piora alucinação/pontuação e disputa foco e VRAM.
+- **Corte de silêncio final por RMS (`trim_trailing_silence`) e `hotwords` do Whisper junto com `initial_prompt` no `large-v3-turbo`** — 2026-12-03 (Lucas + painel sonnet-agy): limiar RMS fixo/adaptativo cortou finais válidos (10/10 amostras, voz em p50=60–235 RMS) onde o Silero VAD padrão (2000/400 ms) já trata silêncio; `hotwords` concatena lista seca em `<|startofprev|>` acima de 223 tokens, derrubando `avg_logprob` (-0,25 a -1,34) e induzindo loops.
 - **A repo of its own for `code/aiwbot`** — 2026-09-17 (Lucas): it would not have closed the item.
   The wos clone would still carry a registry row naming a file it does not have.
 - **A `needs` column in the feature registry** — 2026-09-17: one `bot` row means no dependency left to declare, and a column with zero filled values is worse than one with a single case.
