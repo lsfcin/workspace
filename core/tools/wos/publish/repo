@@ -72,6 +72,7 @@ __pycache__/
 outputs/
 core/state/
 core/scoreboard.tsv
+core/reads.tsv
 core/profile.local.txt
 .claude/skills/*/
 .claude/commands/*.md
@@ -85,7 +86,6 @@ core/profile.local.txt
 # absent keeps the pointer check green here without rewriting a line of the text upstream —
 # test_pointer_integrity asks `git check-ignore` in the repo being checked.
 """
-
 
 # A GENERATED BLOCK IS THE TARGET'S, not the sync's. AGENTS.md crosses whole and its routing table
 # is rewritten in the target by the same generator that wrote it here — correctly, because the
