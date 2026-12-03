@@ -144,14 +144,15 @@ def test_refine_polish_ollama_and_fail_safe(monkeypatch):
     assert refine.polish_ollama("texto original") == "texto original"
 
 
-def test_config_merge_and_conflict_detection(tmp_path):
+def test_config_merge_and_conflict_detection(tmp_path) -> None:
     import config
     import install
     d_path, l_path = tmp_path / "default.json", tmp_path / "local.json"
     d_path.write_text(json.dumps({"shortcuts": ["<Alt>v"], "idle_seconds": 300}), encoding="utf-8", newline="\n")
-    l_path.write_text(json.dumps({"shortcuts": ["<Alt>v", "<Super>r"], "polish": True}), encoding="utf-8", newline="\n")
+    l_path.write_text(json.dumps({"shortcuts": ["<Alt>v", "<Super>r"], "polish": True, "chunk_chars": 32}), encoding="utf-8", newline="\n")
     merged = config.load_config(d_path, l_path)
     assert merged["shortcuts"] == ["<Alt>v", "<Super>r"] and merged["idle_seconds"] == 300 and merged["polish"] is True
+    assert merged["chunk_chars"] == 32 and merged["chunk_delay_ms"] == 18
     assert merged["repeat_shortcuts"] == ["<Alt><Shift>v"]
     dump = (
         "org.gnome.desktop.wm.keybindings close ['<Alt>F4']\n"
@@ -161,3 +162,62 @@ def test_config_merge_and_conflict_detection(tmp_path):
     assert install.find_gnome_conflicts(["<Alt>v"], gsettings_dump=dump) == {}
     conflicts = install.find_gnome_conflicts(["<Control><Alt>t", "<Super>e"], gsettings_dump=dump)
     assert "<Control><Alt>t" in conflicts and "<Super>e" in conflicts
+
+
+def test_filter_segments_and_sttd_decode_params(tmp_path):
+    import stt
+    sttd = _load_sttd()
+    segs = [
+        stt._Segment("frase boa.", -0.25, no_speech_prob=0.1, compression_ratio=1.2),
+        stt._Segment("e aí e aí e aí e aí", -0.4, no_speech_prob=0.1, compression_ratio=2.8),
+        stt._Segment("Tchau, tchau.", -0.7, no_speech_prob=0.85, compression_ratio=1.1),
+        stt._Segment("lixo", -1.3, no_speech_prob=0.2, compression_ratio=1.1),
+    ]
+    kept, dropped = stt.filter_segments(segs)
+    assert [s.text for s in kept] == ["frase boa."]
+    assert [d["reason"] for d in dropped] == ["compression_ratio", "no_speech", "low_logprob"]
+
+    captured = {}
+    class _FullWhisper:
+        def transcribe(self, path, language="pt", initial_prompt=None, vad_filter=True,
+                       condition_on_previous_text=True, hotwords=None, vad_parameters=None):
+            captured.update({"cond": condition_on_previous_text, "hw": hotwords, "vad": vad_parameters})
+            return iter(segs), None
+
+    res = stt.run_detailed(tmp_path / "a.wav", _FullWhisper(), "Prompt.", decoder_hotwords="Claude Code.")
+    assert res["text"] == "frase boa." and len(res["dropped"]) == 3
+    assert captured["cond"] is False and captured["hw"] == "Claude Code."
+    assert captured["vad"]["min_silence_duration_ms"] == 500
+    engine = sttd.SttEngine(idle_seconds=60.0, loader=lambda: (_FullWhisper(), "fake"))
+    resp = engine.transcribe({"path": "/tmp/a.wav", "hotwords": "Three.js"})
+    assert resp["ok"] and len(resp["segments"]) == 4 and resp["segments"][1]["compression_ratio"] == 2.8
+
+
+def test_strip_hallucinations_and_3a1_context_rules():
+    import refine
+    cleaned, ev = refine.strip_hallucinations("é, é isso. E aí... E aí... Tchau. Tchau. Tchau.")
+    assert cleaned == "é, é isso." and len(ev) >= 2
+    loop_out, ev2 = refine.strip_hallucinations("no máximo 40 e 40 e 40 e 40 e 40. Repetido. Repetido.")
+    assert "40 e 40 e 40" not in loop_out and ev2
+    dup_out, ev3 = refine.strip_hallucinations("Primeira frase longa para testar. Primeira frase longa para testar.")
+    assert dup_out == "Primeira frase longa para testar." and ev3
+
+    vocab = refine.load_vocab(TOOLS / "audio" / "vocab.json", pathlib.Path("/nonexistent.json"))
+    cases = [
+        ("nessa seção do cloudcode vamos usar freejs com anti-elhas em",
+         "nessa sessão do Claude Code vamos usar Three.js com anti-aliasing"),
+        ("a sessão 3 de metodologia e o preâmbulo da sessão 4",
+         "a seção 3 de metodologia e o preâmbulo da seção 4"),
+        ("hospedei no Google Cloud usando cloud computing",
+         "hospedei no Google Cloud usando cloud computing"),
+        ("estourou minha cota do Cloud no chat.jpt depois do hand off",
+         "estourou minha cota do Claude no ChatGPT depois do handoff"),
+        ("quando passa uma nuvem no chão 3D vs nuvem code da antropic",
+         "quando passa uma nuvem no chão 3D vs Claude Code da Anthropic"),
+        ("aperto ao tv para o round up no randolph",
+         "aperto Alt+V para o roundup no handoff"),
+    ]
+    for raw, expected in cases:
+        once = refine.refine_text(raw, vocab)
+        assert once == expected, f"got {once!r}"
+        assert refine.refine_text(once, vocab) == expected  # idempotent

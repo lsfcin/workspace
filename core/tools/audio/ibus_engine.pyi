@@ -1,8 +1,5 @@
-import pathlib
 from _typeshed import Incomplete
 from gi.repository import IBus
-
-def default_socket_path() -> pathlib.Path: ...
 
 class WosDictateEngine(IBus.Engine):
     active_instance: WosDictateEngine | None
@@ -16,6 +13,6 @@ class IBusInjector:
     bus: Incomplete
     factory: Incomplete
     def __init__(self, bus=None, idle_add=..., timeout_add=...) -> None: ...
-    def inject(self, text: str, timeout: float = 1.5) -> dict: ...
+    def inject(self, text: str, timeout: float = 1.5, chunk_chars: int = 0, chunk_delay_ms: int = 0) -> dict: ...
 
 def main(argv: list[str] | None = None) -> int: ...

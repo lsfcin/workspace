@@ -37,10 +37,10 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — Lucas (INBOX 2026-09-30): ferramenta open-source promete reduzir em até ~30% o consumo de tokens/custos por tarefa ao entregar apenas os arquivos exatos ao contexto do modelo.
 *Done when* — teste comparativo medido em 3 tarefas de refatoração no WOS, registrando se houve ganho real sobre a navegação atual por `CONTEXT.md` + ferramentas de busca.
 
-**🟡 [stt-desktop-ux] ditado por voz local — próximas extensões (gatilho `"bot ..."` e Windows)**
-*What* — a feature `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus; `dictate install` recusa nos outros sistemas. Falta: gatilho por palavra-chave (`"bot ..."`) e backends Windows/macOS (gravação, injeção no cursor, atalho global, serviço). Decidido 2026-11-30 (Lucas + painel argon): a separação por plataforma só nasce junto com o segundo backend, testado numa máquina Windows real — nada escrito às cegas.
+**🟡 [stt-desktop-ux] ditado por voz local — próximas extensões (gatilho `"bot ..."`, polimento 3C e Windows)**
+*What* — a feature `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus; `dictate install` recusa nos outros sistemas. Falta: gatilho por palavra-chave (`"bot ..."`), polimento opcional via Ollama em segundo atalho (`3C`, adiado em 2026-12-03: risco de um modelo 4B obedecer prompts de agente e disputa pelos 6 GB de VRAM com o Whisper) e backends Windows/macOS (gravação, injeção no cursor, atalho global, serviço). Decidido 2026-11-30 (Lucas + painel argon): a separação por plataforma só nasce junto com o segundo backend, testado numa máquina Windows real — nada escrito às cegas.
 *Why* — o ditado é útil em qualquer máquina onde o workspace roda; hoje é assimétrico (só Linux).
-*Done when* — `dictate install` passa o Verify de `SETUP-dictation.md` numa máquina Windows, ou o gatilho `"bot ..."` é entregue.
+*Done when* — `dictate install` passa o Verify de `SETUP-dictation.md` numa máquina Windows, ou o gatilho `"bot ..."` / atalho `3C` é entregue.
 
 ## Legibility — can Lucas still read what he owns
 
@@ -100,6 +100,7 @@ One delegation policy for outside workers and harness subagents: [core/ROADMAP-w
 Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMAP.md`. A tombstone stops earning its line once nobody who might revive the item remembers it, and this is the heaviest file in the workspace — one nobody needs is read by everyone. The six of 2026-09-14 and the four of 2026-09-15 joined them on 2026-09-17 (Lucas): the git log IS the other place, and this section keeps the pointer rather than the list.
 
 - **Ditado sempre no clipboard, ou só quando não há foco** — 2026-11-30 (Lucas + painel argon): sempre apaga o que estava copiado; o foco do IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
+- **Naive Bayes nos .md do workspace para STT e streaming Whisper ao vivo (1B)** — 2026-12-03 (Lucas + painel sonnet-agy): o Naive Bayes aprendeu viés de registro ("tá"/"eu" → `sessão`) e errou `seção 3` no corpus real (14/14 acertos com regras declarativas 3A-1 em `vocab.json`); streaming ao vivo piora alucinação/pontuação e disputa foco e VRAM.
 - **A repo of its own for `code/aiwbot`** — 2026-09-17 (Lucas): it would not have closed the item.
   The wos clone would still carry a registry row naming a file it does not have.
 - **A `needs` column in the feature registry** — 2026-09-17: one `bot` row means no dependency left to declare, and a column with zero filled values is worse than one with a single case.

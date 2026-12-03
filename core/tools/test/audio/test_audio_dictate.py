@@ -25,10 +25,13 @@ def test_repeat_types_the_newest_dictation_again(tmp_path, monkeypatch, capsys):
     log.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8", newline="\n")
     assert dictate.last_dictation(log) == "Segundo."
     monkeypatch.setattr(dictate.refine, "state_dir", lambda: tmp_path)
-    typed: list[tuple[str, bool]] = []
-    monkeypatch.setattr(dictate.ibus_inject, "inject", lambda text, use_ibus=True: typed.append((text, use_ibus)) or "ibus")
+    typed: list[tuple[str, bool, int, int]] = []
+    monkeypatch.setattr(
+        dictate.ibus_inject, "inject",
+        lambda text, use_ibus=True, chunk_chars=0, chunk_delay_ms=0: typed.append((text, use_ibus, chunk_chars, chunk_delay_ms)) or "ibus",
+    )
     assert dictate.cmd_repeat(clipboard=False) == 0
-    assert typed == [("Segundo.", True)]
+    assert typed == [("Segundo.", True, 24, 18)]
     assert "[ibus] Segundo." in capsys.readouterr().out
 
 
@@ -81,3 +84,35 @@ def test_install_writes_only_changed_units(monkeypatch, tmp_path):
     second = install.install(pathlib.Path("/w"), CFG)
     assert second["units_changed"] == [] and not any("restart" in c for c in calls)
     assert second["shortcuts"] == ["wos-dictate", "wos-dictate-repeat"]
+
+
+def test_samples_trim_and_bounded_buckets(tmp_path):
+    import stat
+    import struct
+    import wave
+    import samples
+
+    wav = tmp_path / "rec.wav"
+    with wave.open(str(wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        speech = struct.pack("<8000h", *([2000] * 8000))  # 0.5 s speech
+        silence = struct.pack("<16000h", *([10] * 16000))  # 1.0 s trailing silence
+        wf.writeframes(speech + silence)
+
+    samples.trim_trailing_silence(wav)
+    with wave.open(str(wav), "rb") as wf:
+        assert 8000 <= wf.getnframes() <= 12000
+
+    sdir = tmp_path / "samples"
+    for i in range(7):
+        samples.save_sample(wav, {"raw": f"flag-{i}", "reason": "auto_filter"}, flagged=True, samples_dir=sdir)
+    for i in range(7):
+        samples.save_sample(wav, {"raw": f"rec-{i}", "reason": "recent"}, flagged=False, samples_dir=sdir)
+
+    counts = samples.count_samples(sdir)
+    assert counts == {"flagged": 5, "recent": 5, "total": 10}
+    assert stat.S_IMODE(sdir.stat().st_mode) == 0o700
+    assert len(list(sdir.glob("flagged-*.json"))) == 5
+    assert len(list(sdir.glob("recent-*.json"))) == 5
