@@ -1,5 +1,7 @@
 from _typeshed import Incomplete
+from test_context_chain_scope import full_context_chain as full_context_chain
 
+pytestmark: Incomplete
 CONTEXT_GATE: Incomplete
 BASH_GATE: Incomplete
 DEEP_FILE: Incomplete

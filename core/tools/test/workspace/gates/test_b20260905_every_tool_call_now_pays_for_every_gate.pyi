@@ -1,5 +1,6 @@
 import subprocess
 from _typeshed import Incomplete
+from test_context_chain_scope import full_context_chain as full_context_chain
 
 DISPATCH: Incomplete
 TABLE: Incomplete

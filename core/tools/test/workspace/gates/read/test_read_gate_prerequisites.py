@@ -19,6 +19,7 @@ import pytest
 
 from conftest import WORKSPACE_ROOT
 from platform_law import interpreter
+from test_context_chain_scope import full_context_chain  # noqa: F401 — registers the fixture
 
 sys.path.insert(0, str(WORKSPACE_ROOT / 'core/hooks/read'))
 from chain import blocking_interface, context_chain, interface_state  # noqa: E402
@@ -64,6 +65,7 @@ def _named(result: subprocess.CompletedProcess, candidates: list[Path]) -> set[s
 	return {p.name for p in candidates if p.name in result.stderr}
 
 
+@pytest.mark.usefixtures('full_context_chain')
 def test_both_read_gates_name_the_same_complete_set() -> None:
 	subject = _subject()
 	session = f'test-{uuid.uuid4()}'
@@ -80,6 +82,7 @@ def test_both_read_gates_name_the_same_complete_set() -> None:
 		f'the stub gate named a subset:\n{from_stub_gate.stderr}')
 
 
+@pytest.mark.usefixtures('full_context_chain')
 def test_a_satisfied_read_costs_no_further_round_trip() -> None:
 	"""Reading everything the first message named must be enough — one batch, then through."""
 	subject = _subject()
@@ -92,6 +95,7 @@ def test_a_satisfied_read_costs_no_further_round_trip() -> None:
 	assert _run(PRE_READ, subject, session).returncode == 0
 
 
+@pytest.mark.usefixtures('full_context_chain')
 def test_a_stub_is_demanded_of_a_read_and_of_nothing_else() -> None:
 	"""read/pre-read.py matches Read alone, so an Edit that demanded a stub would invent a rule."""
 	subject = _subject()

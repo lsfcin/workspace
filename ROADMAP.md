@@ -12,14 +12,9 @@
 
 - [wos-diet] — the workspace feels heavy, and every cut shrinks every future session
 - [delegate-v1] — half-proven; cutting the WOS is its workbench
-- [scoreboard-reading] — the baseline that tells which cut is a guess
+- [session-carry] — test NVIDIA's ~28k auto-compaction responsibly (unblocked now that gate-nearest cuts re-read overhead)
 
 ## Measurement — does any of this earn its keep
-
-**🟡 [scoreboard-reading] the scoreboard is running and owes its first reading**
-*What* — the two-week reading, and the cuts it justifies: `core/run tools/wos/features --scoreboard`, into `core/experiments/hook-scoreboard.md`. **Due 2026-09-28**; the tool prints its own start date, so check it rather than this line.
-*Why* — 82 features are on, so every cut is a guess and kept rules are paid on faith.
-*Done when* — the table is read after two weeks of ordinary use and each silent feature is a decision.
 
 **🟡 the ablation — the repo has never been measured against its own absence**
 *What* — variants of the public repo, one feature off in each, against one synthetic task suite.
@@ -27,10 +22,10 @@
 It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is what says which mechanism earns its keep. Unblocked 2026-09-16: the repo it varies is `lsfcin/wos`, public, synced one way by `core/run tools/wos/publish/repo` and green on its own suite.
 *Done when* — a **per-feature** verdict is readable. Runs outside this workspace (`academy/papers/wos-ablation/`).
 
-**🟡 what a session carries between turns and sessions — three mechanisms, none looked at**
-*What* — readings against what this workspace already does (the CONTEXT.md chain, the interface-first read, the handoff): `briefd` (a git-backed corpus compiled into one token-budgeted bundle per task over MCP), the cheap decide-only model (what to expand or contract per turn; does it also automate functional tests here?), the *state file* (GlitchCatClub): a compact file kept during work that the harness re-presents when it discards history, against native auto-compaction and the handoff, and aggressive low-threshold auto-compaction (~28k tokens, reported higher quality + steep cost cut; lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). All in `core/refs/REFS.md`.
-*Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; native compaction fires late and its opaque summaries rot the context. INBOX 2026-09-18, 09-21, 09-27, 09-29.
-*Done when* — each has a verdict against a measured number of ours (the state file on one long task: facts lost, integrity), and each loser is deleted from `REFS.md` with its reason.
+**🟡 [session-carry] what a session carries between turns and sessions — mechanisms to measure**
+*What* — benchmark against our baseline (`CONTEXT.md` chain, interface-first read, handoff): `briefd` (git-backed MCP corpus bundle), cheap decide-only model, GlitchCatClub *state file* (compact live state vs native compaction/handoff), and **NVIDIA's ~28k-token aggressive auto-compaction** (reported equal/better quality + steep cost cut; lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). Responsible WOS test protocol: (1) measure each harness's fixed prompt/tool overhead floor first (test fixed 28k vs floor+28k vs default); (2) account for `precompact-wipe.py` re-reads (now cheaper under `gate-nearest`); (3) paired A/B on 3 multi-step tasks measuring blind quality, fact/invariant loss, cache/total cost, and state-file vs native summaries; (4) check which harnesses expose an auto-compact threshold knob. Refs: `core/refs/REFS.md`.
+*Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
+*Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
 **🟡 avaliar jevgrep para seleção cirúrgica de arquivos para coding agents**
 *What* — testar o `jevgrep` (ou seu método de busca/indexação focada em agentes) contra os comandos de busca e leitura do WOS (`grep_search`, `find_by_name`, `session/reads`).

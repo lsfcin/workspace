@@ -59,7 +59,14 @@ Three readings, and the third is the one that decides anything:
 
 One contract green on two providers (sol, argon). The leak is the choice between two passing diffs: comparing them belongs to the reviewer step (iii), not the orchestrator.
 
-n = 1 task: no saving is claimed yet. The A/B (same task alone, clean session) is owed; the orchestrator's own session was already at ~150k from building the mode, which is the case for delegating from the start.
+2026-12-03, third contract (`outputs/delegate/gate-nearest-contract.md`): `context-chain-scope full|nearest`, default `nearest`, reviewed cross-vendor by `hydrogen` (`--role critic`).
+
+| Run | Route | Result | Seconds | ΔC_orch | Leak |
+|-----|-------|--------|--------:|--------:|------|
+| 8 | sol | ok on try 1, checks green (`gates/read`); **adopted** (with 4 minor critic fixes) | 572 | 486 | no (critic reviewed) |
+| 9 | sonnet-agy | ok on try 2 (try 1 edited `AGENTS.md`, caught by `write_paths`), checks green | 353 | 439 | no (critic reviewed; rejected `-1` for 7 bash-parsing bypasses, 5 unpinned tests, unauthorized env var) |
+
+n = 2 coding contracts: no paired alone-vs-delegated A/B yet. Both runs show `<500` report tokens into the orchestrator thread, and the cross-vendor critic caught real bash-parsing bypasses in Run 9 without the orchestrator reading full files.
 
 ## What changed
 

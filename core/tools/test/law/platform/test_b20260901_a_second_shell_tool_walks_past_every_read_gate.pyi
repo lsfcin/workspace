@@ -1,5 +1,6 @@
 from _typeshed import Incomplete
 from pathlib import Path as Path
+from test_context_chain_scope import full_context_chain as full_context_chain
 
 SETTINGS: Incomplete
 

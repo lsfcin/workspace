@@ -115,7 +115,10 @@ def main() -> int:
 	# and the harness reports only whichever lands first — measured 2026-09-01, both blocking on one
 	# payload and one message surfacing. A message naming only the stub sends the agent back for the
 	# CONTEXT.md chain on the NEXT turn: five tool calls to read one file, two of them pure retries.
-	needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id), True)
+	gate_context = (feature_law.is_enabled('context-chain')
+	                and feature_law.setting('context-chain-scope', 'full') == 'full')
+	needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id),
+	                       True, gate_context=gate_context)
 	print(f'⛔ READ INTERFACE FIRST — {target}\n'
 	      '   Read these first, in ONE parallel batch, then retry:', file=sys.stderr)
 	for path in needed:

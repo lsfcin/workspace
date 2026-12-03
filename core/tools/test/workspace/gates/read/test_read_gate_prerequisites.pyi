@@ -1,5 +1,6 @@
 from _typeshed import Incomplete
 from platform_law import interpreter as interpreter
+from test_context_chain_scope import full_context_chain as full_context_chain
 
 CONTEXT_GATE: Incomplete
 PRE_READ: Incomplete

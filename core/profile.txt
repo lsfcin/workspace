@@ -37,6 +37,7 @@ setting	permissions	open
 setting	links-base	https://lucassf.pages.dev
 setting	pr-watch	lsfcin/docs-ufrpe
 setting	github-owner	lsfcin
+setting	context-chain-scope	nearest
 toggle	context-chain	on
 toggle	interface-first-reads	on
 toggle	pdf-twin-reads	on

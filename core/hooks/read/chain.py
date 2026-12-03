@@ -24,15 +24,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'stubgen'))
 from stubs import GATE_ON  # noqa: E402
 
 
-def context_chain(target: Path) -> list[Path]:
-	"""CONTEXT.md files from the target's directory up to (excluding) the workspace root."""
+def context_chain(target: Path, *, nearest: bool = False) -> list[Path]:
+	"""The chain below the root, or the first context at or below the root in nearest mode."""
 	chain: list[Path] = []
 	current = target if target.is_dir() else target.parent
 	while current != WORKSPACE_ROOT and current != current.parent:
 		ctx = current / 'CONTEXT.md'
 		if ctx.is_file():
+			if nearest:
+				return [ctx]
 			chain.append(ctx)
 		current = current.parent
+	if nearest and current == WORKSPACE_ROOT and (ctx := current / 'CONTEXT.md').is_file():
+		return [ctx]
 	return chain
 
 
@@ -72,7 +76,8 @@ def blocking_interface(target: Path) -> Path | None:
 	return iface if state == 'current' else None
 
 
-def prerequisites(target: Path, seen: set[str], iface_seen: set[str], gate_interface: bool) -> list[Path]:
+def prerequisites(target: Path, seen: set[str], iface_seen: set[str], gate_interface: bool,
+                  gate_context: bool = True) -> list[Path]:
 	"""Everything a read of `target` must be preceded by, as ONE list.
 
 	WHY THIS IS ONE LIST AND NOT TWO MESSAGES. `context-gate.py` and `read/pre-read.py` are separate
@@ -85,9 +90,10 @@ def prerequisites(target: Path, seen: set[str], iface_seen: set[str], gate_inter
 	The stub sits in the target's own directory, so it shares the chain — no second walk.
 	`gate_interface` is the caller's answer to "does my tool gate on stubs at all": true for Read,
 	false for Edit/Write/Grep, and false whenever `interface-first-reads` is switched off. Asking the
-	law here instead would make this module the fourth place that reads the registry.
+	law here instead would make this module the fourth place that reads the registry. `gate_context`
+	is the symmetric answer for the chain itself: false when `context-chain` is off or `nearest`.
 	"""
-	needed = [c for c in context_chain(target) if str(c) not in seen]
+	needed = [c for c in context_chain(target) if str(c) not in seen] if gate_context else []
 	if gate_interface:
 		iface = blocking_interface(target)
 		# CONTEXT.md first: they are EXEMPT_NAMES, so they are free to read, while the stub itself

@@ -9,7 +9,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
 - **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]
 
-- **`context-chain off` não cala `pre-read.py`**: lista a cadeia; nomear só o stub. [src: agent 2026-11-27]
+- **`spec-read-gate` ignora `status: locked` inline** (`code/aiwbot/frontend/SPECS.md`): `STATUS_RE` (`^status:`) deixa 8/9 módulos `locked` como `draft`. [src: agent 2026-12-03]
+
+- **`core/tools/wos/spec/scan` quebra (`platform_law`)**: `parents[2]` em vez de `parents[3]` na linha 8. [src: agent 2026-12-03]
 
 - **`is_twin` só aceita `source: ../<stem>.pdf`**: twin de .doc/.docx não é isento dos tetos. Aceitar, com caso em `test_pdf_twin.py`. [src: agent 2026-11-26]
 
@@ -21,7 +23,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **`handoff --take` aceita o nome do repo, `wos/take` exige o caminho** (assimetria). Um resolvedor só. [src: agent 2026-11-26]
 
-- **Fios herdados sem detalhe** (handoffs até 26 Nov): token órfão; rótulo de segredo × INBOX; `outputs/codex-git-write/e2e.sh` só read-only; seção 7 atrás do roadmap. [src: agent 2026-11-26]
+- **Fios herdados sem detalhe** (26 Nov): token órfão; segredo × INBOX; `codex-git-write/e2e.sh` read-only; seção 7 atrás do roadmap. [src: agent 2026-11-26]
 - **O outbox é oferecido em vez de usado**: `/inbox` disse "podemos encaminhar" sem chamar `wos/note` (25 Nov). Refinar `core/norms/improve.md`. [src: agent 2026-11-25]
 - **Codex aberto de dentro do Claude herda `CLAUDE_CODE_SESSION_ID`**; `lock.SESSION_ENV` lê esse antes de `CODEX_THREAD_ID` (25 Nov). [src: agent 2026-11-25]
 - **Espelhos de skills não seguem `claim`/`switch`** (untracked): `inbox.md` diferente entre branches falha `test_a_mirror_dirtied_by_a_merge` até `sync-skills` (25 Nov). [src: agent 2026-11-25]

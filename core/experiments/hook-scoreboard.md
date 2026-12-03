@@ -25,10 +25,18 @@ The store is `core/scoreboard.tsv`, gitignored and per machine, one row per even
 | Date | Window | Features fired | Never fired | Blocks recorded | Notes |
 |------|--------|---------------|-------------|-----------------|-------|
 | 2026-09-14 | instrument landed | — | — | — | clock starts; the first reading is owed after two weeks of ordinary use |
+| 2026-12-03 | `2026-09-14..2026-12-03` | 107 declared (+9 retired) | 0 | 4,275 lifecycle blocks (1,587,688 events) | first full reading; all 107 declared features fired ≥1 time |
+
+**2026-12-03 breakdown (first reading):**
+- **Lifecycle blocking gates (11 in `gates.txt`):** all 11 blocked ≥1 time (`4,275` total). `context-chain` = **3,663 (85.7%)**; `first-line-comment` 148; `line-limit` 115; `branch-lock` 114; `interface-first-reads` 77; `facade-discipline` 73; `pdf-twin-reads` 43; `memory-gate` 21; `issues-gate` 11; `handoff-gate` 9; `spec-read-gate` **1**.
+- **`context-head-budget` (620,933 fired / 0 found = 39.1% of all events):** `entropy-dashboard.py` calls `check_misplaced_answer()` for every tracked file, and `entropy_context.py` asks `feature_law.is_enabled()` before checking `path.name != 'CONTEXT.md'`. It also never calls `scoreboard.record('context-head-budget', 'found')`, even though **24** `CONTEXT.md` files currently trip the warning (`limits.env`).
+- **`spec-read-gate` (13,510 fired / 1 blocked):** `STATUS_RE` (`^status:`) misses inline `spec-version: 0 status: locked` in `code/aiwbot/frontend/SPECS.md`, misclassifying **8 of 9** `locked` modules as `draft` (leaving only `code/spacemantics/dsl` armed out of 150 `code/` modules: 77 `none`, 63 `optout`, 9 `draft`, 1 `locked`).
+- **Blind spots & retired keys:** 11 non-dispatch `blocks` features (commit-side `pre-commit` gates + CLI `write-approval` / `publish`) structurally read `0` here. Only 3 of 18 non-norm `advises`/`warns` features call `record(..., 'found')` (`heredoc-gate` 1,032, `retired-tokens` 298, `web-retry` 12); the other 15 show `0` due to missing instrumentation. Nine retired keys remain in `core/scoreboard.tsv` with `?` enforcement (`gitflow-gate`, `branch-gate`, `panel`, `skill-mirrors`, `foundry`, `iso-visual`, `gmail`, plus two retired mail/bot aliases).
 
 ## What changed
 
-Nothing yet — the instrument is one session old and has no window to report. What it has already changed is [`core/hooks/gates.txt`](../hooks/gates.txt): asking every row to name its feature made three gates answer `-`. `checks/pre-edit.py`, `facade/facade-scan.py` and `facade/facade-tracker.py` consult no switch at all, so an ablation run that turns their feature off leaves them running. That was invisible until the column asked.
+- **2026-09-14:** asking every row in [`core/hooks/gates.txt`](../hooks/gates.txt) to name its feature surfaced three unswitched gates (`checks/pre-edit.py`, `facade/facade-scan.py`, `facade/facade-tracker.py`), now wired.
+- **2026-12-03:** `context-chain` accounting for 85.7% of all lifecycle blocks motivated landing `setting context-chain-scope nearest` as default (`core/profile.txt`). Filed `spec-read-gate` inline `status: locked` and `core/tools/wos/spec/scan` (`parents[2]`) in [`ISSUES.md`](../../ISSUES.md). Pending Lucas's OK: fix `context-head-budget` loop/recording, wire `found` on noisy advisors or cut silent reminders, and strip retired keys from `core/scoreboard.tsv`.
 
 ## Limitations
 
