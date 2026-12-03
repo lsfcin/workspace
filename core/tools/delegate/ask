@@ -142,7 +142,7 @@ def main() -> int:
     p.add_argument('prompt', nargs='?', help='a contract (YAML frontmatter) or a prompt file, or - for stdin')
     p.add_argument('--out', help='write the answer here, headed by who answered and when')
     p.add_argument('--only', choices=names, help='ask this worker alone, in the chain or not')
-    p.add_argument('--role', choices=sorted(ROLES), default='-')
+    p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-', help='the pre-prompt that opens the prompt; - for none')
     p.add_argument('--debate', action='store_true', help='advocate, opponent, mediator: three vendors')
     p.add_argument('--list', action='store_true', help='every worker: catalog, live check, call stats')
     p.add_argument('--check', action='store_true', help='exit 1 when a declared worker is gone')

@@ -181,6 +181,9 @@ def test_produced_keeps_the_root_unchanged_and_appends_one_row_when_every_check_
     assert asked == ['a', 'a', 'b', 'b']
     assert 'check failed (exit 1): test -f missing.txt' in delegation.sections(report)['Last Failure']
     assert subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=all'], cwd=root) == b''
+    kept_copy = pathlib.Path(next(x for x in report.splitlines() if x.startswith('kept: ')).split()[1])
+    assert (kept_copy / 'artifact.txt').read_text(encoding='utf-8') == 'unverified artifact\n'  # b's near miss stays readable
+    sandbox.drop(kept_copy)
     kept, added = produce.RUNS.read_text(encoding='utf-8').splitlines()
     assert kept == previous
     assert added.split('\t')[1:3] == ['test', 'fail']

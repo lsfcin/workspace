@@ -44,8 +44,9 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
     writes = [w[len(prefix):] for w in c['write_paths']]
     pre = f'{roles[c["role"]]}\n\n' if c['role'] != '-' else ''
     tried, last, of, start = [], c['sections'].get('Last Failure', ''), c['attempt'][1], datetime.datetime.now()
+    kept = None  # the last copy whose changes failed: kept until something better, so a near miss can be read, not redone
     for row in (rows if rows is not None else ladder())[:MAX_RUNGS]:
-        copy = box.make(repo)
+        copy, failed_edit, won = box.make(repo), False, False
         try:
             for n in range(1, of + 1):
                 cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
@@ -60,15 +61,24 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                 out, failed = delegation.outside(changed, writes), [x for x in box.check(copy, c['checks']) if x[1]]
                 if changed and not out and not failed:
                     files = [(prefix + p, h) for p, h in box.bring(copy, repo, changed)]
+                    won = True
                     return report(c, 'ok', tried + [f'{row["worker"]}: ok on try {n}'], r.text, files, c['checks'], start)
+                failed_edit = failed_edit or bool(changed)
                 last = delegation.failure(out, failed, changed)
                 tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
         finally:
-            box.drop(copy)
-    return report(c, 'fail', tried, last, [], [], start)
+            if failed_edit and not won:
+                if kept:
+                    box.drop(kept)
+                kept = copy
+            else:
+                box.drop(copy)
+            if won and kept:
+                box.drop(kept)
+    return report(c, 'fail', tried, last, [], [], start, kept=kept)
 
 
-def report(c: dict, status: str, tried: list, answer: str, files: list, passed: list, start, log=None) -> tuple:
+def report(c: dict, status: str, tried: list, answer: str, files: list, passed: list, start, log=None, kept=None) -> tuple:
     """What enters the orchestrator's context, and one row in core/state/delegations.tsv with its size in tokens."""
     s = delegation.sections(answer)
     lines = [f'status: {status}', 'route: ' + ' → '.join(tried or ['none left'])]
@@ -76,6 +86,7 @@ def report(c: dict, status: str, tried: list, answer: str, files: list, passed: 
     if status == 'ok':
         lines += [f'## {k}\n{s[k][:400]}' for k in delegation.LISTS if s.get(k, 'none').strip('-* .').lower() != 'none']
     elif status == 'fail':
+        lines += [f'kept: {kept} (the last failed copy; delete it when read)'] if kept else []
         lines += [f'## Last Failure\n{answer[-1200:]}']
     else:
         lines += [s.get('Questions') or s.get('Subtasks', '')]
