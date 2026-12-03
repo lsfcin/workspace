@@ -15,7 +15,7 @@ Targets live in [`core/tools/links/links.txt`](core/tools/links/links.txt); a do
 - A FILE OVER THE CAP IS CUT, NOT SPLIT. A `TYPE-<name>.md` sibling is a last resort, and Lucas's explicit OK. Reflowing is not cutting (ruled 2026-08-31): a file is held to lines AND to characters, so reshaping the same words satisfies neither — the way out is deleting.
 - SYMMETRY IS A CORE VALUE, semantic and structural. When you find an asymmetry, write it down.
 - **DONE WORK IS DELETED. GIT IS THE HISTORY.** No strikethrough, no annotated dead items.
-- USE OUR TOOLS: we want those to be useful and perfected — optional outside workers included (`core/run tools/delegate/ask --list`).
+- USE OUR TOOLS: we want those to be useful and perfected. A plan weighs handing each step to an outside worker (`core/run tools/delegate/ask`): a bounded contract, a report back instead of files, work held to `checks`, run in background so its deadline is the watch. Pick by `ask --score`, try a free worker on a cheap step, and give each −1 a reason (`ask --rate`), then fix it at the root, in the contract, or by switching worker.
 - REDUCING IS THE WAY: improve/extend by cutting size; growing the workspace takes Lucas's OK first.
 Cut where a line is READ, not where it merely sits — `core/run tools/wos/session/reads` ranks that.
 A weak feature is deleted whole, leaving one rejection note in its SPECS; while a design is still open, every variant stays until Lucas picks.

@@ -13,4 +13,6 @@
 | [`test_delegate.py`](test_delegate.py) | [`test_delegate.pyi`](test_delegate.pyi) | — | T1 delegate/ask: a spent quota or a broken call falls to the next model, the first verdict wins, none at all stops with every reason, and a debate never gives two roles to one vendor. Models faked. |
 | [`test_delegation.py`](test_delegation.py) | [`test_delegation.pyi`](test_delegation.pyi) | — | T1 delegate contract: a contract file reads as one frontmatter and its sections, a read-only v0 refuses what it cannot keep, context is inlined under its budget and pointed at above it, and a worker's return is read, flagged and cut without losing its fixed fields. |
 | [`test_produce.py`](test_produce.py) | [`test_produce.pyi`](test_produce.pyi) | `root` | T1 delegate produce: Artifact contracts restrict writes and publish checked changes after retries or escalation. |
+| [`test_rank.py`](test_rank.py) | [`test_rank.pyi`](test_rank.pyi) | — | T1 delegate rank: model names match Artificial Analysis items, indexes sort best first with nulls last, and the key comes from the environment or segredos.env. |
+| [`test_score.py`](test_score.py) | [`test_score.pyi`](test_score.pyi) | `log` | T1 delegate score: score failed routes and orchestrator verdicts from a temporary delegation log. |
 <!-- routing:end -->
