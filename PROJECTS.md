@@ -41,8 +41,9 @@ The table is kept by hand: a project joins with its `.gitignore` line, in the sa
 | `code/futebots` | — | — |
 | `code/gira` | [github](https://github.com/lsfcin/gira) | — |
 | `code/isometric-perspective` | — | — |
+| `code/isoroll` | [github](https://github.com/lsfcin/isoroll) | — |
 | `code/isoroll-content` | [github](https://github.com/lsfcin/isoroll-content) | — |
-| `code/isoroll-module` | [github](https://github.com/lsfcin/isoroll) | — |
+| `code/isoroll-module` | [github](https://github.com/lsfcin/isoroll-module) | — |
 | `code/laplata` | [github](https://github.com/lsfcin/laplata) | — |
 | `code/montagrade` | [github](https://github.com/lsfcin/montagrade) | — |
 | `code/obra` | [github](https://github.com/lsfcin/obra) | — |
@@ -52,7 +53,6 @@ The table is kept by hand: a project joins with its `.gitignore` line, in the sa
 | `code/voti` | [github](https://github.com/lsfcin/voti) | — |
 | `code/wos` | [github](https://github.com/lsfcin/wos) | — |
 
-`code/isoroll-module` is the one path whose repo carries another name: the remote is `lsfcin/isoroll`.
 
 One thing on this disk is deliberately not a row. `outputs/links` is a clone and not a project: it is the publish target [`core/tools/links/cfpages`](core/tools/links/CONTEXT.md) rebuilds whole from `links.txt`, and [`.gitignore`](.gitignore) keeps all of `outputs/` out of the workspace.
 
