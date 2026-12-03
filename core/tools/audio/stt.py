@@ -11,7 +11,7 @@ import socket
 import sys
 
 _MODEL_NAME = "large-v3-turbo"
-_DEFAULT_VAD = {"min_silence_duration_ms": 500, "speech_pad_ms": 200}
+_DEFAULT_VAD = {"min_silence_duration_ms": 2000, "speech_pad_ms": 400}
 _CUDA_LIBS = (
     "nvidia/cu13/lib/libcublas.so.13", "nvidia/cu13/lib/libcublasLt.so.13",
     "nvidia/cudnn/lib/libcudnn.so.9", "nvidia/cudnn/lib/libcudnn_ops.so.9",
@@ -86,7 +86,7 @@ class DaemonWhisper:
 
     def transcribe(self, path: str, language: str = "pt", initial_prompt: str | None = None,
                    vad_filter: bool = True, hotwords: str | None = None,
-                   condition_on_previous_text: bool = False, vad_parameters: dict | None = None):
+                   condition_on_previous_text: bool = True, vad_parameters: dict | None = None):
         resp = _rpc(self.sock_path, {
             "op": "transcribe",
             "path": str(path),
@@ -146,17 +146,20 @@ def model():
 
 
 def confident(segments: list) -> bool:
-    """Did the model believe what it just wrote? Mean avg_logprob over the segments."""
-    result = False
-    if segments:
-        total = sum(s.avg_logprob for s in segments)
-        mean = total / len(segments)
-        result = mean >= _MIN_LOGPROB
-    return result
+    """Did the model believe what it just wrote? Length-weighted mean avg_logprob."""
+    if not segments:
+        return False
+    total = 0.0
+    weights = 0
+    for s in segments:
+        w = max(1, len(str(getattr(s, "text", "")).strip()))
+        total += float(s.avg_logprob) * w
+        weights += w
+    return (total / weights) >= _MIN_LOGPROB
 
 
 def filter_segments(segments: list) -> tuple[list, list[dict]]:
-    """Drop individual hallucinated/no-speech/compressed segments before joining."""
+    """Drop individual hallucinated/compressed segments before joining."""
     kept: list = []
     dropped: list[dict] = []
     for seg in segments:
@@ -166,9 +169,7 @@ def filter_segments(segments: list) -> tuple[list, list[dict]]:
         reason = ""
         if comp > 2.4:
             reason = "compression_ratio"
-        elif no_sp > 0.6 and avg_lp < -0.5:
-            reason = "no_speech"
-        elif avg_lp < -1.0:
+        elif avg_lp < -1.2:
             reason = "low_logprob"
         if reason:
             dropped.append({
@@ -194,7 +195,7 @@ def serialize_segment(seg) -> dict:
 
 
 def transcribe_kwargs(fn, lang: str = "pt", prompt: str | None = None, vad_filter: bool = True,
-                      hotwords: str | None = None, condition_on_previous_text: bool = False,
+                      hotwords: str | None = None, condition_on_previous_text: bool = True,
                       vad_parameters: dict | None = None) -> dict:
     """Build Whisper.transcribe kwargs compatible with both faster-whisper and minimal test fakes."""
     kw: dict = {"language": lang, "initial_prompt": prompt or None, "vad_filter": bool(vad_filter)}
@@ -212,6 +213,9 @@ def transcribe_kwargs(fn, lang: str = "pt", prompt: str | None = None, vad_filte
     return kw
 
 
+# Never pass `hotwords` alongside `initial_prompt` on large-v3-turbo: faster-whisper
+# concatenates hotwords_tokens + previous_tokens[-223:] inside <|startofprev|>, overflowing
+# 223 tokens, injecting a bare word list, dropping avg_logprob by -0.25..-1.34, and inducing loops.
 def run_detailed(path: pathlib.Path, whisper, hotwords: str, lang: str = "pt",
                  decoder_hotwords: str | None = None) -> dict:
     """Transcribe one file, filter bad segments individually, and report dropped metrics."""
@@ -225,11 +229,12 @@ def run_detailed(path: pathlib.Path, whisper, hotwords: str, lang: str = "pt",
             joined = "".join(seg.text for seg in (kept or listed)).strip()
             if joined:
                 print(f"stt.run rejected a low-confidence transcript: {joined[:80]!r}")
-            return {"text": "", "dropped": dropped, "low_confidence": True}
-        return {"text": "".join(seg.text for seg in kept).strip(), "dropped": dropped, "low_confidence": False}
+            return {"text": "", "rejected_text": joined, "dropped": dropped, "low_confidence": True}
+        return {"text": "".join(seg.text for seg in kept).strip(), "rejected_text": "",
+                "dropped": dropped, "low_confidence": False}
     except Exception as e:
         print(f"stt.run failed: {e}")
-        return {"text": "", "dropped": [], "low_confidence": False}
+        return {"text": "", "rejected_text": "", "dropped": [], "low_confidence": False}
 
 
 def run(path: pathlib.Path, whisper, hotwords: str, lang: str = "pt",

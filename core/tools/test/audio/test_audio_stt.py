@@ -174,22 +174,25 @@ def test_filter_segments_and_sttd_decode_params(tmp_path):
         stt._Segment("lixo", -1.3, no_speech_prob=0.2, compression_ratio=1.1),
     ]
     kept, dropped = stt.filter_segments(segs)
-    assert [s.text for s in kept] == ["frase boa."]
-    assert [d["reason"] for d in dropped] == ["compression_ratio", "no_speech", "low_logprob"]
+    assert [s.text for s in kept] == ["frase boa.", "Tchau, tchau."]
+    assert [d["reason"] for d in dropped] == ["compression_ratio", "low_logprob"]
+    assert stt.confident([stt._Segment("x" * 60, -0.3), stt._Segment("tiny", -1.6)]) is True
 
     captured = {}
     class _FullWhisper:
         def transcribe(self, path, language="pt", initial_prompt=None, vad_filter=True,
-                       condition_on_previous_text=True, hotwords=None, vad_parameters=None):
+                       condition_on_previous_text=False, hotwords=None, vad_parameters=None):
             captured.update({"cond": condition_on_previous_text, "hw": hotwords, "vad": vad_parameters})
             return iter(segs), None
 
-    res = stt.run_detailed(tmp_path / "a.wav", _FullWhisper(), "Prompt.", decoder_hotwords="Claude Code.")
-    assert res["text"] == "frase boa." and len(res["dropped"]) == 3
-    assert captured["cond"] is False and captured["hw"] == "Claude Code."
-    assert captured["vad"]["min_silence_duration_ms"] == 500
+    res = stt.run_detailed(tmp_path / "a.wav", _FullWhisper(), "Prompt.")
+    assert res["text"] == "frase boa.Tchau, tchau." and len(res["dropped"]) == 2
+    assert captured["cond"] is True and captured["hw"] is None
+    assert captured["vad"] == {"min_silence_duration_ms": 2000, "speech_pad_ms": 400}
+    low = stt.run_detailed(tmp_path / "b.wav", _FakeWhisper([_FakeSeg("talvez fala", -1.05)]), "Prompt.")
+    assert low["low_confidence"] is True and low["text"] == "" and low["rejected_text"] == "talvez fala"
     engine = sttd.SttEngine(idle_seconds=60.0, loader=lambda: (_FullWhisper(), "fake"))
-    resp = engine.transcribe({"path": "/tmp/a.wav", "hotwords": "Three.js"})
+    resp = engine.transcribe({"path": "/tmp/a.wav"})
     assert resp["ok"] and len(resp["segments"]) == 4 and resp["segments"][1]["compression_ratio"] == 2.8
 
 
@@ -197,12 +200,24 @@ def test_strip_hallucinations_and_3a1_context_rules():
     import refine
     cleaned, ev = refine.strip_hallucinations("é, é isso. E aí... E aí... Tchau. Tchau. Tchau.")
     assert cleaned == "é, é isso." and len(ev) >= 2
+    assert refine.strip_hallucinations("Tudo certo. Tchau, tchau.")[0] == "Tudo certo."
+    assert refine.strip_hallucinations("Valeu. Obrigado, obrigado.")[0] == "Valeu. Obrigado, obrigado."
+    assert refine.strip_hallucinations("Valeu. Obrigado. Obrigado. Obrigado.")[0] == "Valeu."
+    assert refine.strip_hallucinations("Ok, entretanto. Ok, entretanto. Ok, entretanto. Ok, entretanto.")[0] == "Ok, entretanto."
+    vem_out, vem_ev = refine.strip_hallucinations("Então, vem aí... Vem aí... Vem aí...")
+    assert vem_out.lower().count("vem aí") == 1 and vem_ev
     loop_out, ev2 = refine.strip_hallucinations("no máximo 40 e 40 e 40 e 40 e 40. Repetido. Repetido.")
     assert "40 e 40 e 40" not in loop_out and ev2
     dup_out, ev3 = refine.strip_hallucinations("Primeira frase longa para testar. Primeira frase longa para testar.")
     assert dup_out == "Primeira frase longa para testar." and ev3
 
     vocab = refine.load_vocab(TOOLS / "audio" / "vocab.json", pathlib.Path("/nonexistent.json"))
+    prompt = refine.build_prompt(vocab["carrier"], refine.load_aiwbot_carrier(), ["handoff", "roundup"])
+    assert len(prompt) <= 600 and "roundup" in prompt
+    tok_files = list((TOOLS.parents[1] / "models" / "hf" / "hub").rglob("tokenizer.json"))
+    if tok_files:
+        import importlib
+        assert len(importlib.import_module("tokenizers").Tokenizer.from_file(str(tok_files[0])).encode(" " + prompt).ids) <= 220
     cases = [
         ("nessa seção do cloudcode vamos usar freejs com anti-elhas em",
          "nessa sessão do Claude Code vamos usar Three.js com anti-aliasing"),

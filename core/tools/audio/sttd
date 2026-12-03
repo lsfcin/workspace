@@ -25,7 +25,7 @@ def _req_kwargs(fn, req: dict) -> dict:
     return shared_stt.transcribe_kwargs(
         fn, lang=str(req.get("lang") or "pt"), prompt=req.get("prompt") or None,
         vad_filter=bool(req.get("vad_filter", True)), hotwords=req.get("hotwords") or None,
-        condition_on_previous_text=bool(req.get("condition_on_previous_text", False)),
+        condition_on_previous_text=bool(req.get("condition_on_previous_text", True)),
         vad_parameters=req.get("vad_parameters") or None,
     )
 
@@ -125,7 +125,7 @@ class SttEngine:
         payload = {"op": "transcribe", "path": path, "lang": str(req.get("lang") or "pt"),
                    "prompt": req.get("prompt") or "", "vad_filter": bool(req.get("vad_filter", True)),
                    "hotwords": req.get("hotwords") or "",
-                   "condition_on_previous_text": bool(req.get("condition_on_previous_text", False)),
+                   "condition_on_previous_text": bool(req.get("condition_on_previous_text", True)),
                    "vad_parameters": req.get("vad_parameters") or dict(shared_stt._DEFAULT_VAD)}
         with self._lock:
             if self._loader is None:

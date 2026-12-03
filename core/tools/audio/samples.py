@@ -1,59 +1,13 @@
-# Trailing-silence WAV trimming and automatic 10-sample error/recent audio archive
+# Bounded 10-sample error/recent audio archive (no RMS trimming: fixed RMS thresholds clip quiet endings; Silero VAD handles silence)
 from __future__ import annotations
 
 import json
-import math
 import os
 import pathlib
 import shutil
-import struct
 import time
-import wave
 
 import refine
-
-
-def trim_trailing_silence(wav_path: pathlib.Path, threshold: int = 350,
-                          pad_ms: int = 180, min_keep_ms: int = 400) -> pathlib.Path:
-    """Trim dead silence from the end of a 16-bit mono PCM WAV; fail-safe to original."""
-    try:
-        with wave.open(str(wav_path), "rb") as wf:
-            ch, sw, rate, nframes = wf.getnchannels(), wf.getsampwidth(), wf.getframerate(), wf.getnframes()
-            if ch != 1 or sw != 2 or rate <= 0 or nframes <= 0:
-                return wav_path
-            pcm = wf.readframes(nframes)
-    except (OSError, wave.Error, EOFError):
-        return wav_path
-
-    step = max(1, int(rate * 0.02))  # 20 ms frames
-    total_samples = len(pcm) // 2
-    if total_samples <= step:
-        return wav_path
-
-    last_active = 0
-    for start in range(0, total_samples, step):
-        end = min(total_samples, start + step)
-        chunk = struct.unpack(f"<{end - start}h", pcm[start * 2:end * 2])
-        rms = math.sqrt(sum(s * s for s in chunk) / len(chunk))
-        if rms >= threshold:
-            last_active = end
-
-    keep_samples = max(last_active + int(rate * pad_ms / 1000), int(rate * min_keep_ms / 1000))
-    keep_samples = min(total_samples, keep_samples)
-    if (total_samples - keep_samples) < int(rate * 0.25):
-        return wav_path
-
-    tmp = wav_path.with_suffix(".trim.wav")
-    try:
-        with wave.open(str(tmp), "wb") as out:
-            out.setnchannels(1)
-            out.setsampwidth(2)
-            out.setframerate(rate)
-            out.writeframes(pcm[:keep_samples * 2])
-        os.replace(tmp, wav_path)
-    except (OSError, wave.Error):
-        tmp.unlink(missing_ok=True)
-    return wav_path
 
 
 def _prune_bucket(samples_dir: pathlib.Path, prefix: str, keep: int) -> None:

@@ -88,17 +88,18 @@ def _finish_recording(state: dict, state_path: pathlib.Path, polish_flag: bool, 
         if not wav.is_file() or wav.stat().st_size < 512:
             ibus_inject.notify("Ditado vazio", "Nenhum áudio capturado", timeout_ms=1500)
             return 0
-        stt_samples.trim_trailing_silence(wav)
         vocab = refine.load_vocab()
         prompt = refine.build_prompt(vocab["carrier"], refine.load_aiwbot_carrier(), vocab["learned_terms"])
-        hw = vocab.get("hotwords_carrier") or None
-        res = stt.run_detailed(wav, stt.model(), prompt, lang="pt", decoder_hotwords=hw)
+        res = stt.run_detailed(wav, stt.model(), prompt, lang="pt")
         raw, dropped = res["text"], res["dropped"]
-        meta = {"model": stt._MODEL_NAME, "decode_params": {"condition_on_previous_text": False, "vad": stt._DEFAULT_VAD},
-                "prompt": prompt, "hotwords": hw or "", "raw": raw, "dropped_segments": dropped}
+        meta = {"model": stt._MODEL_NAME, "decode_params": {"condition_on_previous_text": True, "vad": stt._DEFAULT_VAD},
+                "prompt": prompt, "raw": raw, "dropped_segments": dropped}
         if not raw.strip():
-            stt_samples.save_sample(wav, {**meta, "corrected": "", "stripped_events": [], "reason": "low_confidence"}, flagged=True)
-            ibus_inject.notify("Ditado descartado", "Fala não reconhecida com confiança", timeout_ms=1800)
+            rej = str(res.get("rejected_text") or "").strip()
+            if rej:
+                refine.log_dictation(rej, "", source="desktop", dropped=len(dropped), rejected=True)
+            stt_samples.save_sample(wav, {**meta, "corrected": "", "rejected_text": rej, "stripped_events": [], "reason": "low_confidence"}, flagged=True)
+            ibus_inject.notify("Ditado descartado", "Fala de baixa confiança (Alt+Shift+V para recuperar)" if rej else "Fala não reconhecida com confiança", timeout_ms=1800)
             return 0
         use_polish = polish_flag or bool(state.get("polish")) or bool(cfg.get("polish")) or os.environ.get("WOS_STT_POLISH") == "1"
         no_ibus = no_ibus_flag or bool(state.get("no_ibus")) or bool(cfg.get("no_ibus"))

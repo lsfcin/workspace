@@ -155,7 +155,7 @@ def _pending_dictations(log_path: pathlib.Path, last_ts: float) -> tuple[list[tu
         try: row = json.loads(line)
         except ValueError: continue
         d_ts = float(row.get("ts") or 0.0)
-        if d_ts <= last_ts: continue
+        if d_ts <= last_ts or row.get("rejected"): continue
         max_ts = max(max_ts, d_ts)
         txt = str(row.get("corrected") or row.get("raw") or "").strip()
         if txt: pending.append((d_ts, txt))

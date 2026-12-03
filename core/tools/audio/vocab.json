@@ -135,7 +135,6 @@
       }
     }
   ],
-  "hotwords_carrier": "Claude Code, Anthropic, Three.js, anti-aliasing, handoff, roundup, Alt+V, ChatGPT, Antigravity IDE, isoroll, WOS, subagentes e ptyxis.",
   "carrier": [
     "Depois faz o roundup, gera o handoff e manda no terminal do ptyxis.",
     "Roda o codex, o agy, o ChatGPT ou o Claude Code da Anthropic aqui no Antigravity IDE com Alt+V.",

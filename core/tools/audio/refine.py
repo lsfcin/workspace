@@ -15,9 +15,11 @@ _DEFAULT_MANUAL = _HERE / "vocab.json"
 _AIWBOT_HOTWORDS = _ROOT / "code" / "aiwbot" / "frontend" / "voice" / "hotwords.py"
 
 _WORD_RE = re.compile(r"[^\W\d_]+|\d+", re.UNICODE)
-_NGRAM_LOOP_RE = re.compile(r"(\b\w+(?:\s+\w+){0,3}\b)(?:[\s,;:.!?…]+\1){3,}", re.IGNORECASE | re.UNICODE)
+_NGRAM_LOOP_RE = re.compile(r"(\b\w+(?:[,;:]?\s+\w+){0,3}\b)(?:[\s,;:.!?…]+\1){3,}", re.IGNORECASE | re.UNICODE)
+_PHRASE_LOOP_RE = re.compile(r"(\b\w+(?:[,;:]?\s+\w+){1,3}\b)(?:[\s,;:.!?…]+\1){2,}", re.IGNORECASE | re.UNICODE)
 _TRAIL_EAI_RE = re.compile(r"(?:^|\s+|[,;:]\s*)(?:e\s+aí[\s,;:.!?…]*){2,}$", re.IGNORECASE)
-_TRAIL_FILLER_RE = re.compile(r"(?:^|\s+|[,;:]\s*)(?:(?:tchau|obrigad[oa]|até\s+mais)[\s,;:.!?…]*){3,}$", re.IGNORECASE)
+_TRAIL_TCHAU_RE = re.compile(r"(?:^|\s+|[,;:]\s*)(?:tchau[\s,;:.!?…]*){2,}$", re.IGNORECASE)
+_TRAIL_FILLER_RE = re.compile(r"(?:^|\s+|[,;:]\s*)(?:(?:obrigad[oa]|até\s+mais)[\s,;:.!?…]*){3,}$", re.IGNORECASE)
 
 
 def state_dir() -> pathlib.Path:
@@ -62,7 +64,7 @@ def load_vocab(manual_path: pathlib.Path | None = None,
 
 
 def build_prompt(extra_carrier: list[str], base_carrier: list[str],
-                 learned_terms: list[str] | None = None, max_chars: int = 750) -> str:
+                 learned_terms: list[str] | None = None, max_chars: int = 600) -> str:
     """Build punctuated end-to-end prose (AD-21: never append a bare word list)."""
     sentences = [s.strip() for s in [*extra_carrier, *base_carrier] if s and s.strip()]
     joined_lower = " ".join(sentences).lower()
@@ -140,14 +142,14 @@ def apply_context_rules(text: str, rules: list[dict], window: int = 6) -> str:
 
 
 def strip_hallucinations(text: str) -> tuple[str, list[str]]:
-    """Remove trailing Whisper silence loops, 4x+ n-gram loops, and adjacent verbatim clauses."""
+    """Remove trailing Whisper silence loops, n-gram loops, and adjacent verbatim clauses."""
     out = text.strip()
     events: list[str] = []
     if not out:
         return "", events
     while True:
         matched = False
-        for label, rx in (("trailing_eai", _TRAIL_EAI_RE), ("trailing_filler", _TRAIL_FILLER_RE)):
+        for label, rx in (("trailing_eai", _TRAIL_EAI_RE), ("trailing_tchau", _TRAIL_TCHAU_RE), ("trailing_filler", _TRAIL_FILLER_RE)):
             m = rx.search(out)
             if m:
                 events.append(f"{label}:{m.group(0).strip()[:40]}")
@@ -155,27 +157,27 @@ def strip_hallucinations(text: str) -> tuple[str, list[str]]:
                 matched = True
         if not matched:
             break
-    if _NGRAM_LOOP_RE.search(out):
-        def _collapse(m: re.Match[str]) -> str:
-            events.append(f"ngram_loop:{m.group(1)[:40]}")
-            return m.group(1)
-        out = _NGRAM_LOOP_RE.sub(_collapse, out)
-    parts = re.split(r"(?<=[.!?])\s+", out)
+    for rx in (_NGRAM_LOOP_RE, _PHRASE_LOOP_RE):
+        out = rx.sub(lambda m: (events.append(f"ngram_loop:{m.group(1)[:40]}") or m.group(1)), out)
+    parts = re.split(r"(?<=[.!?…])\s+", out)
     kept: list[str] = []
-    prev_norm = ""
+    prev_norm, run_len = "", 0
     for part in parts:
         norm = re.sub(r"[\W_]+", " ", part.lower()).strip()
-        if norm and len(norm) >= 18 and norm == prev_norm:
-            events.append(f"dup_clause:{part[:40]}")
-            continue
+        if norm and norm == prev_norm:
+            run_len += 1
+            if len(norm) >= 18 or (len(norm) >= 4 and run_len >= 3):
+                events.append(f"dup_clause:{part[:40]}")
+                continue
+        else:
+            run_len = 1 if norm else 0
         kept.append(part)
         if norm:
             prev_norm = norm
     return " ".join(kept).strip(), events
 
 
-def polish_ollama(text: str, model: str = "gemma3:4b",
-                  url: str = "http://127.0.0.1:11434/api/generate",
+def polish_ollama(text: str, model: str = "gemma3:4b", url: str = "http://127.0.0.1:11434/api/generate",
                   timeout: float = 4.0, keep_alive: str = "60s") -> str:
     """Optional lightweight LLM cleanup for hesitations/punctuation; fails safe to original text."""
     stripped = text.strip()
@@ -184,8 +186,7 @@ def polish_ollama(text: str, model: str = "gemma3:4b",
     prompt = (
         "Limpe apenas hesitações, repetições e pontuação desta transcrição em português do Brasil. "
         "NÃO traduza nem altere termos técnicos em inglês, nomes próprios ou sentido. "
-        "Devolva somente o texto limpo, sem comentários.\n\n"
-        f"Texto: {stripped}"
+        f"Devolva somente o texto limpo, sem comentários.\n\nTexto: {stripped}"
     )
     body = json.dumps({"model": model, "prompt": prompt, "stream": False, "keep_alive": keep_alive}).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
@@ -203,12 +204,10 @@ def polish_ollama(text: str, model: str = "gemma3:4b",
 def refine_detailed(raw: str, vocab: dict, use_polish: bool = False) -> tuple[str, list[str]]:
     """Run hallucination trim, flat replacements, contextual disambiguation, and optional polish."""
     cleaned, stripped = strip_hallucinations(raw)
-    repl = vocab.get("replacements") or {}
-    rules = vocab.get("context_rules") or []
+    repl, rules = vocab.get("replacements") or {}, vocab.get("context_rules") or []
     cleaned = apply_context_rules(apply_replacements(cleaned, repl), rules)
     if use_polish and cleaned:
-        cleaned = polish_ollama(cleaned)
-        cleaned = apply_context_rules(apply_replacements(cleaned, repl), rules)
+        cleaned = apply_context_rules(apply_replacements(polish_ollama(cleaned), repl), rules)
     return cleaned, stripped
 
 
@@ -230,17 +229,15 @@ def add_manual_replacement(wrong: str, right: str, manual_vocab_path: pathlib.Pa
     return {"ok": True, "wrong": key, "right": repl[key], "total": len(repl)}
 
 
-def log_dictation(raw: str, corrected: str, source: str = "desktop",
-                  log_path: pathlib.Path | None = None,
-                  stripped: list[str] | None = None, dropped: int = 0) -> pathlib.Path:
+def log_dictation(raw: str, corrected: str, source: str = "desktop", log_path: pathlib.Path | None = None,
+                  stripped: list[str] | None = None, dropped: int = 0, rejected: bool = False) -> pathlib.Path:
     """Append one dictation record (no audio stored) for passive self-learning."""
     target = log_path or (state_dir() / "dictations.jsonl")
     target.parent.mkdir(parents=True, exist_ok=True)
     entry: dict = {"ts": round(time.time(), 3), "raw": raw, "corrected": corrected, "source": source}
-    if stripped:
-        entry["stripped"] = stripped
-    if dropped:
-        entry["dropped"] = int(dropped)
+    if stripped: entry["stripped"] = stripped
+    if dropped: entry["dropped"] = int(dropped)
+    if rejected: entry["rejected"] = True
     with target.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return target
