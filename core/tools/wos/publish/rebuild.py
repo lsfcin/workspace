@@ -114,10 +114,14 @@ def generators(target: pathlib.Path) -> list[str]:
     the target half-rebuilt with nothing said about which half. repo decides what a failure costs.
     """
     failed = []
-    for leaf in leaves(target):
-        done = _run(target, 'hooks/routing/context_synchronizer.py', leaf)
-        if done.returncode != 0:
-            failed.append(f'routing {leaf}: {done.stderr.strip() or done.stdout.strip()}')
+    all_leaves = leaves(target)
+    routing = 'hooks/routing/context_synchronizer.py'
+    if all_leaves and _run(target, routing, *all_leaves).returncode != 0:
+        # Retry individually to identify the failing targets.
+        for leaf in all_leaves:
+            done = _run(target, routing, leaf)
+            if done.returncode != 0:
+                failed.append(f'routing {leaf}: {done.stderr.strip() or done.stdout.strip()}')
     # Once, not per-directory: it publishes core/norms/*.md into the one always-loaded file, in the
     # order core/features.txt gives, reading the TARGET's registry and profile — so a norm the public
     # repo ships switched off leaves the public AGENTS.md rather than sitting inert in it.

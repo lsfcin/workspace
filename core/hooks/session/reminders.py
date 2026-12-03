@@ -97,24 +97,25 @@ def _git(*args, cwd=WORKSPACE_ROOT) -> str:
     return done.stdout.strip() if done.returncode == 0 else ''
 
 
-def publish() -> str:
-    """Work that landed here and has not reached the repo his students clone.
-
-    ASKED OF GIT, NOT OF THE SYNC: `publish/repo --check` takes 3.1 s and every session pays a
-    SessionStart (core/experiments/hook-latency.md); two `git log` calls take 16 ms and say whether
-    work COULD have crossed. The target is rebuilt, never edited, so its history IS the publish log.
-    """
+def publish_status(count_orphans: bool = False) -> tuple[int, int | None]:
+    """Count changes with two git logs and audit unclaimed files only on request."""
     sys.path.insert(0, str(WORKSPACE_ROOT / 'core/tools/wos/publish'))
     import crossing  # noqa: PLC0415 — only reached when the switch is on
     floor = crossing.floor()
     if not floor.target.is_dir():
-        return ''
+        return 0, None
     last = _git('log', '-1', '--format=%cI', cwd=floor.target)
     if not last:
-        return ''
+        return 0, None
     log = _git('log', f'--since={last}', '--format=%h', '--',
                *(floor.roots + floor.files + floor.trees))
     behind = len(log.split('\n')) if log else 0
+    orphans = len(crossing.report().orphans) if count_orphans else None
+    return behind, orphans
+
+
+def publish() -> str:
+    behind, _ = publish_status(count_orphans=False)
     if behind < PUBLISH_WARN:
         return ''
     return (f'PUBLISH: {behind} commits have touched trees that cross since the public repo was '
