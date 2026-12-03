@@ -18,5 +18,6 @@ b20260901 was a race between exactly those two, and a suite that filed them apar
 | [`test_handoff_gate.py`](test_handoff_gate.py) | [`test_handoff_gate.pyi`](test_handoff_gate.pyi) | `pending` | T0 the handoff gate: a handoff is opened by taking it, so Read, Write and a shell reader are each sent to `--take`. |
 | [`test_pdf_gate.py`](test_pdf_gate.py) | [`test_pdf_gate.pyi`](test_pdf_gate.pyi) | `session` | T0 the PDF read gate: a PDF is read through its twin, by Read and by a raw reader in the shell alike, and reading the twin is what unlocks the PDF. Zero-token, runs in verify-fast. |
 | [`test_read_gate_prerequisites.py`](test_read_gate_prerequisites.py) | [`test_read_gate_prerequisites.pyi`](test_read_gate_prerequisites.pyi) | — | T0: a blocking read gate names every prerequisite of the read, not the one it happens to own. |
+| [`test_spec_read_gate.py`](test_spec_read_gate.py) | [`test_spec_read_gate.pyi`](test_spec_read_gate.pyi) | — | T0 spec-read-gate and spec/scan (inline `status: locked` + `parents[3]`): locked specs arm the gate. |
 | [`test_subagent_gate.py`](test_subagent_gate.py) | [`test_subagent_gate.pyi`](test_subagent_gate.pyi) | — | T0 the subagent exemption (core/hooks/SPECS.md): a worker is not made to read the routing chain. |
 <!-- routing:end -->

@@ -1,4 +1,4 @@
-# workers.py — the one way a tool calls an outside worker (another harness's model): find it, call it, classify what came back, and log who answered.
+# workers.py — unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log.
 #
 # WHY ONE MODULE. delegate/ask and describe.py each built their own vendor call — two ideas of where
 # a binary lives, of what a spent quota looks like, of what a timeout leaves running.

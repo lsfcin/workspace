@@ -60,6 +60,19 @@ Lucas, watching a session open all seven parts: *"we splited those to avoid read
 
 What the corpus does hold, read on 2026-09-11 over 97 sessions: the whole family cost **1,743k chars**, `ROADMAP.md` 1,127k of it, and every part shows 1.0–2.2 reads per session in its one week alive. A session really did open several of them, which is what Lucas saw. Cutting moves cost between family members, and nothing here shows it lowered the total.
 
+## Session floor diet (2026-12-03)
+
+Measured the fixed floor loaded per session / post-compaction (`chars / 3.6` tok per [`limits.env`](../hooks/limits.env)) while tightening `core/norms/*.md`, `AGENTS.md`, Top-6 root `CONTEXT.md` heads + routing sources, and Antigravity per-turn reminders:
+
+| Surface | Before | After | Delta | Note |
+|---|---:|---:|---:|---|
+| `AGENTS.md` (every turn) | 4,779 chars (1,328 tok) | 3,836 chars (1,066 tok) | −943 (−19.7%) | 9 norms tightened + middle links compressed |
+| Top-6 root `CONTEXT.md` | 35,069 chars (9,741 tok) | 29,742 chars (8,262 tok) | −5,327 (−15.2%) | Heads 4,154→2,254 (−45.7%); routing 30,915→27,488 (−11.1%) |
+| `core/tools/test/workspace/CONTEXT.md` | 4,665 chars (1,296 tok) | 4,159 chars (1,155 tok) | −506 (−10.8%) | Head 888→382 (−57.0%) |
+| Antigravity `SessionStart` reminders | ~615 chars/turn | 1×/conversation | −615/turn after turn 1 | `antigravity_policy.py` dedups per `conversationId` |
+
+`hoist.DESC_LIMIT` remains at `360`: 4 nested git repos under `academy/papers/` hoist 253–316-char blurbs into root-tracked `academy/papers/CONTEXT.md`, so lowering `DESC_LIMIT` below `320` without editing nested repos would fail `test_no_routing_block_publishes_half_a_sentence`.
+
 ## What changed
 
 - **This is the measurement behind cutting the list.** A line removed from `ROADMAP.md` is not removed once; at 2.5 reads per session it is removed 2.5 times per session, forever. The drain on 2026-08-17 took the file 971 → 828 lines in one sitting.

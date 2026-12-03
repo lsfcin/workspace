@@ -1,6 +1,4 @@
-# Every toggleable feature this workspace has, declared: what group it belongs to, how hard it
-# enforces, whether it is general or Lucas-specific, and whether it can actually be switched off.
-# Read by core/hooks/feature_law.py; the answers live in core/profile.txt.
+# Toggleable feature registry: group, enforcement, scope, switchability; answers live in `core/profile.txt` (`feature_law.py`).
 #
 # WHY THIS FILE EXISTS: the ablation bench ran once and produced no signal for exactly one reason —
 # there was no clean way to turn a single feature off. No feature in this workspace has ever been

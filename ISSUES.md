@@ -5,13 +5,11 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **RTK (`compact/bash-compact-rewrite.py`) só roda no Claude Code e no Codex**: `antigravity_policy.py`, Copilot e opencode deixam comandos shell sem compactação de saída. [src: agent 2026-12-03]
+
 - **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso no id antigo até `claim`. Fazer `take`/`claim` seguir conversa retomada ou nomear a causa. [src: agent 2026-11-30]
 - **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
 - **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]
-
-- **`spec-read-gate` ignora `status: locked` inline** (`code/aiwbot/frontend/SPECS.md`): `STATUS_RE` (`^status:`) deixa 8/9 módulos `locked` como `draft`. [src: agent 2026-12-03]
-
-- **`core/tools/wos/spec/scan` quebra (`platform_law`)**: `parents[2]` em vez de `parents[3]` na linha 8. [src: agent 2026-12-03]
 
 - **`is_twin` só aceita `source: ../<stem>.pdf`**: twin de .doc/.docx não é isento dos tetos. Aceitar, com caso em `test_pdf_twin.py`. [src: agent 2026-11-26]
 

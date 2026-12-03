@@ -37,6 +37,7 @@ The store is `core/scoreboard.tsv`, gitignored and per machine, one row per even
 
 - **2026-09-14:** asking every row in [`core/hooks/gates.txt`](../hooks/gates.txt) to name its feature surfaced three unswitched gates (`checks/pre-edit.py`, `facade/facade-scan.py`, `facade/facade-tracker.py`), now wired.
 - **2026-12-03:** `context-chain` accounting for 85.7% of all lifecycle blocks motivated landing `setting context-chain-scope nearest` as default (`core/profile.txt`). Filed `spec-read-gate` inline `status: locked` and `core/tools/wos/spec/scan` (`parents[2]`) in [`ISSUES.md`](../../ISSUES.md). Pending Lucas's OK: fix `context-head-budget` loop/recording, wire `found` on noisy advisors or cut silent reminders, and strip retired keys from `core/scoreboard.tsv`.
+- **2026-12-03 (Fase 2):** Closed P1 bugs (`spec-read-gate` & `spec/scan` inline `status: locked` header match + `parents[3]`, raising detected `locked` modules `1 → 17`; `entropy_context.check_misplaced_answer` filters `CONTEXT.md` before `feature_law.is_enabled()` and records `found`; `antigravity_policy.py` runs `SessionStart` once per `conversationId`) and stripped 12,798 retired rows (9 keys) from local `core/scoreboard.tsv`.
 
 ## Limitations
 

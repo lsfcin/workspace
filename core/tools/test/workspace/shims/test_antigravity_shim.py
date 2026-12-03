@@ -1,5 +1,6 @@
 # T0: Antigravity provider shim unit test suite.
 import json
+import os
 import subprocess
 import uuid
 from pathlib import Path
@@ -121,6 +122,18 @@ def test_pre_invocation_returns_dict():
         "invocationNum": 2,
     })
     assert isinstance(res, dict)
+
+
+def test_pre_invocation_runs_session_start_once_per_conversation(tmp_path):
+    sid = str(uuid.uuid4())
+    env = {**os.environ, "WOS_SESSION_STATE": str(tmp_path)}
+    first = _run_shim("PreInvocation", {"conversationId": sid, "invocationNum": 1}, env=env)
+    second = _run_shim("PreInvocation", {"conversationId": sid, "invocationNum": 1}, env=env)
+    assert (tmp_path / f"agy_session_start_{sid}").exists()
+    # First turn may inject SessionStart reminders; second turn with invocationNum=1 must not repeat them.
+    second_text = "\n".join(s.get("ephemeralMessage", "") for s in second.get("injectSteps", []))
+    assert "REMINDER —" not in second_text
+    assert isinstance(first, dict)
 
 
 @pytest.mark.usefixtures('full_context_chain')

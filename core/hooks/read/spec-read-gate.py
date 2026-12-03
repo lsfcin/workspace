@@ -18,7 +18,7 @@ CODE_ROOT = WORKSPACE_ROOT / 'code'
 EXEMPT_NAMES = {'CONTEXT.md', 'AGENTS.md', 'CLAUDE.md', 'README.md'}
 SKIP_PARTS = {'.git', 'node_modules', 'dist', '.codegraph', '__pycache__', '.vscode'}
 SPEC_LINE_RE = re.compile(r'^>\s*spec:\s*(\S.*?)\s*$', re.MULTILINE)
-STATUS_RE = re.compile(r'^status:\s*(\w+)', re.MULTILINE)
+STATUS_RE = re.compile(r'(?:^|\s)status:\s*(\w+)', re.MULTILINE)
 
 
 def find_spec_module(target: Path):
@@ -39,7 +39,8 @@ def find_spec_module(target: Path):
 					spec_path = (current / spec_val).resolve()
 					status = 'draft'
 					if spec_path.is_file():
-						status_match = STATUS_RE.search(spec_path.read_text(errors='ignore', encoding='utf-8'))
+						header = spec_path.read_text(errors='ignore', encoding='utf-8').split('\n## ', 1)[0]
+						status_match = STATUS_RE.search(header)
 						if status_match:
 							status = status_match.group(1).lower()
 					result = (current, spec_path, status)

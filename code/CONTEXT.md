@@ -2,25 +2,11 @@
 > Software projects developed under this workspace
 > spec: none
 
-You are a SENIOR software architect, your code WILL be evaluated!
+Read target files, grep callers, and read module facades (`index.ts` / `__init__.py`) before editing. Enforced by review: single responsibility per file, reuse over copy-paste, guessable names, refactor after each coding prompt.
 
-**Before editing any file:** read it first, grep for every caller before changing a function, and read the facade (`index.ts` / `__init__.py`) of every module you will touch.
-
-**You enforce this — no hook can:**
-- REUSE always. NEVER copy-paste: refactor, extract a function or class.
-- ONE responsibility per file — SMALL IS BETTER.
-- REFACTOR after each coding prompt, and report only *after* refactoring.
-- Names must be guessable without reading files, functions, or inspecting variables.
-
-**Language rules, file templates, and the R1–R6 style table:** [SPECS-style.md](SPECS-style.md) § Style Rules (R1-R6).
-
-**Git flow**, the branch lock and the push policy: [`core/hooks/git/SPECS.md`](../core/hooks/git/SPECS.md).
-
-**Hooks block automatically** — each explains itself and names the fix when it fires, so nothing about them is restated here. Every numeric limit lives in `core/hooks/limits.env`, and a copy of one here went five days stale before it was deleted. Reasoning: [ROADMAP-verify.md](ROADMAP-verify.md).
-
-**New project**: needs `CONTEXT.md` + `README.md`. Templates: [`_templates/`](_templates/).
-
-**CONTEXT.md files**: line 2 = `> description`, line 3 = `> spec:` for a module. The routing block is auto-managed — never edit it by hand.
+- **Style (R1–R6), specs, structure:** [SPECS.md](SPECS.md) · [SPECS-style.md](SPECS-style.md) · [SPECS-structure.md](SPECS-structure.md)
+- **Git flow/lock:** [`core/hooks/git/SPECS.md`](../core/hooks/git/SPECS.md) · **Limits:** `core/hooks/limits.env` · **Verify rationale:** [ROADMAP-verify.md](ROADMAP-verify.md)
+- **New project/CONTEXT.md:** [`_templates/`](_templates/) (line 2 `> description`, line 3 `> spec:`; routing block auto-synced).
 
 <!-- routing:start -->
 ## Routing
@@ -33,10 +19,11 @@ You are a SENIOR software architect, your code WILL be evaluated!
 | [`corpora/`](corpora/CONTEXT.md) | Real-time 3D computer vision pipeline — depth, pose, segmentation from webcam |
 | [`cria/`](cria/CONTEXT.md) | Workflow executável de ideação híbrida (motores de criatividade + score de fronteira semântica + kill-tests). Twin de pesquisa: `academy/papers/2027-CHI-cria/`. |
 | [`dobra/`](dobra/CONTEXT.md) | Context folding + small local models: task-tree runner where SLMs do leaf work under folded context. Paper twin: `academy/papers/2027-ICLR-dobra`. |
-| [`docs-ufrpe/`](docs-ufrpe/CONTEXT.md) | Documentos oficiais da UFRPE em Markdown, um lote por vez (o 1º: progressão, promoção e PDA/RDA), cada um com a fonte oficial e a data de captura. |
+| [`docs-ufrpe/`](docs-ufrpe/CONTEXT.md) | Documentos oficiais da UFRPE em Markdown, um setor por vez, cada um com a fonte oficial e a data de captura. |
 | [`flows/`](flows/CONTEXT.md) | Graph-based workflow engine — typed slots, YAML-defined flows, pluggable agents |
 | [`freeai/`](freeai/CONTEXT.md) | Mapa das opções gratuitas para codar com IA — harnesses de CLI e IDE, provedores com camada gratuita e modelos open-weights, em tabelas comparativas com limites reais e links oficiais. |
 | [`gira/`](gira/CONTEXT.md) | Protocolo + plataforma de crédito mútuo local com matching por agentes de IA — motor do núcleo circuito do instituto (Sardex×Mumbuca com clearing multi-hop). Primeira vertical: feira agroecológica (da-feirinha). |
+| [`isoroll/`](isoroll/CONTEXT.md) | Fast browser tabletop: real-time 3D that reads as 2D NPR (ink, hard light bands), 8+1 views, D&D grid play on phone and PC. |
 | [`isoroll-content/`](isoroll-content/CONTEXT.md) | Offline asset generation pipeline for the isoroll Foundry VTT module |
 | [`isoroll-module/`](isoroll-module/CONTEXT.md) | Foundry VTT v14 isometric projection module — TypeScript + Vite + SCSS. |
 | [`laplata/`](laplata/CONTEXT.md) | Mapa vivo dos fluxos de dinheiro no Brasil — pipeline de dados abertos (BCB, IBGE) + visualizações que revelam ralos. Infraestrutura do programa instituto (núcleo 4) e estágio 1 do motor de ideação. |

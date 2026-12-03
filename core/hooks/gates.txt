@@ -1,5 +1,4 @@
-# Every lifecycle gate, the moment and the capability that select it. Read by core/hooks/dispatch.py
-# (which runs them) and by core/hooks/trigger/trigger_law.py (which reports when they fire).
+# Lifecycle gate table (moment + capability) read by `dispatch.py` and `trigger_law.py`.
 #
 # WHY THIS FILE EXISTS. Each gate used to be its own `command` in each harness's config, so a
 # tool call spawned all nine and every one of them asked the same capability question over the

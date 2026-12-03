@@ -9,7 +9,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import feature_law
-from platform_law import WORKSPACE_ROOT, interpreter
+from platform_law import WORKSPACE_ROOT, interpreter, session_state
 
 HOOKS = Path(__file__).resolve().parents[1]
 
@@ -116,11 +116,25 @@ def post_tool(call: dict[str, Any], sid: str) -> dict[str, Any]:
     return {}
 
 
+def _first_turn_of_session(sid: str, inv_num: int) -> bool:
+    """Antigravity resets invocationNum to 1 on every user turn, so track SessionStart per sid."""
+    if not sid:
+        return inv_num == 1
+    marker = session_state(f"agy_session_start_{sid}")
+    if marker.exists():
+        return False
+    try:
+        marker.touch()
+    except OSError:
+        pass
+    return True
+
+
 def pre_invocation(data: dict[str, Any]) -> dict[str, Any]:
     msgs: list[str] = []
     sid = str(data.get("conversationId", ""))
     inv_num = data.get("invocationNum", 0)
-    if inv_num == 1:
+    if _first_turn_of_session(sid, inv_num):
         run_gate("session/session-prune.py", {}, "SessionStart")
         for script in ("session/mirror-heal.py", "session/reminders.py"):
             _, msg = run_gate(script, {}, "SessionStart")
