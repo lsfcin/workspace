@@ -51,7 +51,7 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
             for n in range(1, of + 1):
                 before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                 cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
-                r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path), c['role'],
+                r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'])), c['role'],
                            cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
                 after = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                 if escaped := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)):
