@@ -67,6 +67,21 @@ def make(root: pathlib.Path) -> pathlib.Path:
     return copy
 
 
+def snapshot(root: pathlib.Path) -> dict[str, str]:
+    """{rel_path: status+hash} of dirty or untracked files in `root`, so escapes into the real tree show."""
+    out = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '-uall', '--no-renames'],
+                         check=True, capture_output=True, text=True, encoding='utf-8').stdout
+    seen = {}
+    for line in out.splitlines():
+        if len(line) < 4:
+            continue
+        p = line[3:].strip('"')
+        f = root / p
+        sig = hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else 'missing'
+        seen[p] = f'{line[:2]}:{sig}'
+    return seen
+
+
 def changed(copy: pathlib.Path) -> list[str]:
     """Every path the worker modified, created or deleted, relative to the copy."""
     out = []

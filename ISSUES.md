@@ -5,7 +5,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou o `claude` em uso ativo (1,6% CPU) e o `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime do transcript/CPU) e tratar/encerrar daemon ocioso do Codex automaticamente. [src: agent 2026-12-03]
+- **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso no id antigo até `claim`. Fazer `take`/`claim` seguir conversa retomada ou nomear a causa. [src: agent 2026-11-30]
+- **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
+- **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]
 
 - **`context-chain off` não cala `pre-read.py`**: lista a cadeia; nomear só o stub. [src: agent 2026-11-27]
 
@@ -19,25 +21,16 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **`handoff --take` aceita o nome do repo, `wos/take` exige o caminho** (assimetria). Um resolvedor só. [src: agent 2026-11-26]
 
-- **Fios herdados sem detalhe** (handoffs até 26 Nov): token órfão; rótulo de segredo × INBOX; `outputs/codex-git-write/e2e.sh` só read-only de `/tmp`; seção 7 atrás do roadmap. [src: agent 2026-11-26]
-
-- **O outbox é oferecido em vez de usado**: no /inbox, disse "podemos encaminhar" sem chamar `wos/note` (25 Nov). Refinar `core/norms/improve.md`. [src: agent 2026-11-25]
-
-- **Codex aberto de dentro do Claude herda `CLAUDE_CODE_SESSION_ID`**; `lock.SESSION_ENV` lê esse antes do `CODEX_THREAD_ID` e confunde as sessões (25 Nov). [src: agent 2026-11-25]
-
-- **Espelhos de skills não seguem `claim`/`switch`** (untracked): com `inbox.md` diferente entre branches, o close falha `test_a_mirror_dirtied_by_a_merge` até o `sync-skills` (25 Nov). [src: agent 2026-11-25]
-
-- **verify fast checa a forma da árvore inteira**: um commit paralelo em `code/docs-ufrpe` deu 13 erros falsos (25 Nov). [src: agent 2026-11-25]
-
-- **`routing()` só re-sincroniza o pai imediato** (`commit/generators.py` 43-44): em `<pasta>/<nome>/<nome>.md` (docs-ufrpe modelos/), 30 formulários no disco e 5 na tabela. Subir até o ancestral com CONTEXT.md (24 Nov). [src: agent 2026-11-24]
-
-- `session/context` despeja as pastas `-tmp-describe-*`; `gforms.md` foge do padrão de nome das skills (25 Nov). [src: agent 2026-11-25]
-
-- **Roundup stats and cost messages missing after an apparent fix (Lucas, twice).** Only Claude Code has user-only Stop delivery (`close-report`); reproduce per harness and verify delivery. [src: agent 2026-11-23]
-
-- **`context_synchronizer.py code` gravou `code/wos/CONTEXT.md`** no clone público. Pular os `WORKSPACE_MARKERS`, como `_under_code`. [src: agent 2026-11-23]
-
-- **Os workers do painel não leem a web**: Codex (`Internal Error`) e argon (sem rede) falharam numa página pública (23/11). Declarar em `core/workers.txt` ou dar rede. [src: agent 2026-11-23]
+- **Fios herdados sem detalhe** (handoffs até 26 Nov): token órfão; rótulo de segredo × INBOX; `outputs/codex-git-write/e2e.sh` só read-only; seção 7 atrás do roadmap. [src: agent 2026-11-26]
+- **O outbox é oferecido em vez de usado**: `/inbox` disse "podemos encaminhar" sem chamar `wos/note` (25 Nov). Refinar `core/norms/improve.md`. [src: agent 2026-11-25]
+- **Codex aberto de dentro do Claude herda `CLAUDE_CODE_SESSION_ID`**; `lock.SESSION_ENV` lê esse antes de `CODEX_THREAD_ID` (25 Nov). [src: agent 2026-11-25]
+- **Espelhos de skills não seguem `claim`/`switch`** (untracked): `inbox.md` diferente entre branches falha `test_a_mirror_dirtied_by_a_merge` até `sync-skills` (25 Nov). [src: agent 2026-11-25]
+- **verify fast checa a árvore inteira**: commit paralelo em `code/docs-ufrpe` deu 13 erros falsos (25 Nov). [src: agent 2026-11-25]
+- **`routing()` só re-sincroniza o pai imediato** (`commit/generators.py` 43-44): em `<pasta>/<nome>/<nome>.md`, 30 no disco e 5 na tabela; subir até ancestral com CONTEXT.md (24 Nov). [src: agent 2026-11-24]
+- `session/context` despeja `-tmp-describe-*`; `gforms.md` foge do padrão de nome das skills (25 Nov). [src: agent 2026-11-25]
+- **Roundup stats and cost messages missing after an apparent fix (Lucas, twice).** Only Claude Code has Stop delivery (`close-report`); verify per harness. [src: agent 2026-11-23]
+- **`context_synchronizer.py code` gravou `code/wos/CONTEXT.md`** no clone público; pular `WORKSPACE_MARKERS` como `_under_code`. [src: agent 2026-11-23]
+- **Workers do painel não leem a web**: Codex (`Internal Error`) e argon falharam em página pública (23/11); declarar em `core/workers.txt` ou dar rede. [src: agent 2026-11-23]
 
 - **O wrapper do git deixa passar o Copilot** (`outputs/lock-facade/e2e.sh`, 24/11): `-p` pula hooks sem raiz em `trustedFolders` (falta OK de Lucas). `ancestors()` dá [] fora do Linux. `b20261124-git-wrapper-harnesses`
 
@@ -91,15 +84,11 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **Não se sabe se o `session_id` do Codex é o `CODEX_THREAD_ID`.** O pre-commit reconhece um commit de agente pela variável de ambiente; o gate do dispatcher não depende dela (10 Nov). `b20261110-codex-session-id`
 
-- Two verify-fast failures on 17 Nov in tests since deleted (test_branch_gate.py, test_b20260902_…); recheck that nothing intermittent remains. `b20261117-verify-intermittent`
-
-- **Processo morto com 137, sem rastro**: a suíte no pre-commit (10 Nov) e o roundup (16 Nov). Causa desconhecida. `b20261110-exit-137`
-
-- **Gate pós-chamada do plugin opencode sem teste**: o after-hook não repassa shell, e hoje nenhum gate pós-shell existe para provar o caminho (10 Nov). `b20261110-opencode-post-gate`
-
-- **O `handoff-gate` recusa comando que só CITA um handoff** em prosa; o pdf-gate já tira o heredoc de prosa e os dois podiam dividir a função (10 Nov). `b20261110-handoff-gate-prose`
-
-- **O `handoff-gate` trata todo `outputs/handoff-*.md` como handoff**, e bloqueou a saída de um painel (10 Nov). `b20261110-handoff-gate-prefix`
+- **Two verify-fast failures on 17 Nov in deleted tests**; recheck nothing intermittent remains. `b20261117-verify-intermittent`
+- **Processo morto com 137, sem rastro**: suíte no pre-commit (10 Nov) e roundup (16 Nov). `b20261110-exit-137`
+- **Gate pós-chamada do plugin opencode sem teste**: after-hook não repassa shell (10 Nov). `b20261110-opencode-post-gate`
+- **O `handoff-gate` recusa comando que só CITA um handoff** em prosa; dividir helper com `pdf-gate` (10 Nov). `b20261110-handoff-gate-prose`
+- **O `handoff-gate` trata todo `outputs/handoff-*.md` como handoff** e bloqueou saída de painel (10 Nov). `b20261110-handoff-gate-prefix`
 
 - **`core/run -m pytest` quebra** com "can't open core/-m" (10 Nov; de novo 19 Nov). `b20261110-core-run-module`
 

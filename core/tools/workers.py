@@ -87,9 +87,7 @@ def cooling(worker: str, now: str = '') -> str:
             last, run = (f[0], run + 1) if f[4] == 'quota' else ('', 0)
     stamp = lambda s: time.mktime(time.strptime(s, '%Y-%m-%dT%H:%M'))  # noqa: E731
     hours = COOLDOWNS_H[min(run, len(COOLDOWNS_H)) - 1] if run else 0
-    if last and stamp(now or time.strftime('%Y-%m-%dT%H:%M')) - stamp(last) < hours * 3600:
-        return last
-    return ''
+    return last if last and stamp(now or time.strftime('%Y-%m-%dT%H:%M')) - stamp(last) < hours * 3600 else ''
 
 
 def deadline(worker: str) -> int:
@@ -144,7 +142,9 @@ def _codex(exe, model, prompt, cwd, timeout, write=False):
 
 def _opencode(exe, model, prompt, cwd, timeout, write=False):
     """--format json: the answer is the text parts of the event stream, never the pretty print."""
-    code, raw = run([exe, 'run', '--pure', '--format', 'json', *['--auto'][:write], '-m', model, prompt], cwd=cwd, timeout=timeout)
+    perms = json.dumps({'external_directory': 'deny', **({} if write else {'edit': 'deny'})})
+    code, raw = run(['env', f'OPENCODE_PERMISSION={perms}', exe, 'run', '--pure', '--format', 'json',
+                     *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt], cwd=cwd, timeout=timeout)
     parts = []
     for line in raw.splitlines():
         try:

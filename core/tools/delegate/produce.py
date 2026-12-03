@@ -49,9 +49,15 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
         copy, failed_edit, won = box.make(repo), False, False
         try:
             for n in range(1, of + 1):
+                before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                 cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
                 r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path), c['role'],
                            cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
+                after = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
+                if escaped := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)):
+                    last = f'sandbox escape: worker modified {", ".join(escaped)} in the real tree outside the copy'[-1200:]
+                    tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
+                    break
                 if r.status != 'ok':
                     tried.append(f'{row["worker"]}: {r.status}')
                     break
