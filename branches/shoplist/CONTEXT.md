@@ -6,5 +6,5 @@
 
 | File | Description |
 |------|-------------|
-| [`REFS.md`](REFS.md) | O que comprar quando houver dinheiro e vontade. Uma linha por item: link, preço visto, data. |
+| `REFS.md` | O que comprar quando houver dinheiro e vontade. Uma linha por item: link, preço visto, data. |
 <!-- routing:end -->

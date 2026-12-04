@@ -1,5 +1,5 @@
-# Every role a delegated worker can be given, and the pre-prompt that opens its prompt. Read by core/tools/delegate/ask.
-# The pre-prompt is the stable head of every prompt, so a change here re-bills every provider's prefix cache once.
+# Worker roles and stable pre-prompts read by `core/tools/delegate/ask` (head prefix-cached per provider).
+#
 # A repeated failure becomes one line here only once it passes the logged cases (core/ROADMAP-workers.md § v2).
 # role	pre
 advocate	Argue FOR the proposal below as strongly as the evidence allows; name its best case.

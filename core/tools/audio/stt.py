@@ -1,4 +1,5 @@
-# stt.py — speech-to-text boundary: faster-whisper large-v3-turbo, lazy-loaded; fails safe to "" .
+# stt.py — speech-to-text boundary: faster-whisper large-v3-turbo, lazy-loaded; fails safe to "".
+#
 # Priming is the CALLER's data — a domain passes its own carrier prose to `run`, because the
 # prompt is what buys both vocabulary and punctuation, and no two domains share one.
 from __future__ import annotations

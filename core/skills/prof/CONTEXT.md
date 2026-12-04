@@ -4,16 +4,16 @@
 <!-- routing:start -->
 ## Routing
 
-| Subskill | Arquivo | Finalidade & Autores de Apoio |
-| :--- | :--- | :--- |
-| `transformacao` | [`transformacao.md`](transformacao.md) | Conscientização, práxis libertadora e Construcionismo Freireano (Freire, Blikstein, Mezirow, hooks). |
-| `construcionismo` | [`construcionismo.md`](construcionismo.md) | Objects-to-think-with, debugging epistêmico e low floor/high ceiling (Papert, Resnick, SICP). |
-| `gamificacao-seria` | [`gamificacao-seria.md`](gamificacao-seria.md) | Motivação intrínseca, XP cumulativo e maestria privada sem infantilização (Deci & Ryan, Sheldon, Kapp, Foldit). |
-| `pbl-cbl` | [`pbl-cbl.md`](pbl-cbl.md) | Aprendizagem por projetos e desafios em 4 Arcos, Productive Failure e bancas (Dewey, Apple CBL, Olin, Aalborg). |
-| `maestria-online` | [`maestria-online.md`](maestria-online.md) | Desmistificação técnica, micro-aulas e hospitalidade radical (Andrew Ng, David Malan CS50, Fast.ai). |
-| `grafo-conhecimento` | [`grafo-conhecimento.md`](grafo-conhecimento.md) | DAGs conceituais, âncoras cognitivas, WHY-WHAT-HOW e Peer Instruction (Novak, Gagné, KST, Mazur, Simon & Porter). |
-| `ia-critica-antislop` | [`ia-critica-antislop.md`](ia-critica-antislop.md) | Combate ao workslop, dívida cognitiva, Tríade de Materiais e tutoria socrática (Doshi & Hauser, Choudhuri, CS50.ai). |
-| `acolhimento-autoeficacia` | [`acolhimento-autoeficacia.md`](acolhimento-autoeficacia.md) | Segurança psicológica, 4 fontes de autoeficácia e UDL para empoderar alunos (Bandura, Edmondson, CMU). |
-| `operacao-materiais` | [`operacao-materiais.md`](operacao-materiais.md) | Publicação Cloudflare Pages, dual-view humanos/agentes, gforms, QR codes e áudio (CS61A, Git courseware). |
-| `avaliacao-maestria` | [`avaliacao-maestria.md`](avaliacao-maestria.md) | Critérios atômicos binários, Rito dos 10 min de feedback em tempo real, painel e folha de banca (Wiliam, Panadero). |
+| File | Description |
+|------|-------------|
+| `acolhimento-autoeficacia.md` | Acolhimento radical, autoeficácia e segurança psicológica — Bandura, Edmondson e UDL para empoderar alunos sonhadores. |
+| `avaliacao-maestria.md` | Arquitetura de avaliação e feedback contínuo — critérios atômicos, feedback em tempo real em sala, painel e bancas. |
+| `construcionismo.md` | Construcionismo e epistemologia da computação — Papert, Resnick e SICP: objects-to-think-with, debugging epistêmico e low floor/high ceiling. |
+| `gamificacao-seria.md` | Gamificação séria e motivação intrínseca — Teoria da Autodeterminação, Lee Sheldon e progressão por maestria sem infantilização. |
+| `grafo-conhecimento.md` | Grafos e árvores do conhecimento — Novak, Gagné, KST e Peer Instruction: DAGs conceituais, âncoras cognitivas e passos WHY-WHAT-HOW. |
+| `ia-critica-antislop.md` | IA crítica, consciência técnica e combate ao slop — Doshi & Hauser, Choudhuri et al., Tríade de Materiais e combate à educação faz-de-conta. |
+| `maestria-online.md` | Mestres da educação online de excelência — Andrew Ng, David Malan (CS50) e Jeremy Howard (Fast.ai) em escala e calor humano. |
+| `operacao-materiais.md` | Operação docente e distribuição de materiais — Cloudflare Pages, dual-view humanos/agentes, gforms, QR codes e áudio. |
+| `pbl-cbl.md` | Aprendizagem baseada em projetos e desafios reais — PBLWorks, Apple CBL, Olin College e Productive Failure. |
+| `transformacao.md` | Pedagogia transformadora, conscientização e práxis libertadora — Freire, Blikstein, Mezirow e hooks no ensino de tecnologia. |
 <!-- routing:end -->

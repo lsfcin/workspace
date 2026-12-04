@@ -12,5 +12,5 @@ O *porquê*, os compromissos e as decisões ainda abertas ficam no goal:
 
 | File | Description |
 |------|-------------|
-| [`ROADMAP.md`](ROADMAP.md) | Fila de download (cin → workspace local) |
+| `ROADMAP.md` | Fila de download (cin → workspace local) |
 <!-- routing:end -->

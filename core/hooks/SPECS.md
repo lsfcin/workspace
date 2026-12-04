@@ -11,7 +11,7 @@ Applied globally via `core.hooksPath`, so it fires on every `git commit` in **ev
 
 - Warns and then blocks on the length of any authored file, code and writing alike, via `checks/line_counts.py` over staged files — the same module that runs standalone. Both thresholds are [`limits.env`](limits.env)'s answer and which files are authored is [`file_law.py`](file_law.py)'s, never a checker's: the copy that stood here named the old pair for five days after the law moved. A file waives the **warn** — never the block — with a `warn-exempt: <reason>` line of its own.
 - Hard-blocks cross-module imports that bypass the facade, via `facade/check-facade-imports.py`.
-- Auto-syncs each staged directory's `CONTEXT.md` routing block, and generates `.pyi`, `.d.ts` and `.dart.api` — all staged with the commit.
+- Auto-syncs each staged directory's `CONTEXT.md` routing block, and refreshes local gitignored `.d.ts`, `.dart.api` and `.texif` caches without staging them (Python uses on-the-fly AST).
 - `verify:fast` contract: a project declaring that script must be green, or the commit is blocked.
 - `checks/check-duplication.py`: jscpd over the repo, blocking clones that involve a staged file.
 - Spec-driven module gate: a new `CONTEXT.md` under `code/` must declare `> spec: <file>` or `> spec: none`. Gradual — existing modules are grandfathered.
@@ -46,7 +46,7 @@ Four rules survive the collapse, and `test_b20260905_*` holds each. **A blocking
 | Script | Selected by | Behaviour |
 |--------|-------------|-----------|
 | `read/context-gate.py` | read, write | **Blocks** until the target folder's `CONTEXT.md` chain was Read this session; on a read it also names the current stub, so one batch clears both read gates. Session-deduped; `CONTEXT.md`/`AGENTS.md` exempt |
-| `read/pre-read.py` | read | **Rewrites** an unbounded source Read to an ephemeral `wos-lod/` `interface` wrapper with a footer pointing to `summary` (`.py` AST with line ranges/docstrings/constants), `slice`, or `full`; also generates `.py` AST interfaces on `stale`/`absent` stubs (still emitting the status warning). Falls back to exit 2 in `full` scope or `WOS_NO_READ_REWRITE=1`; bounded reads pass through |
+| `read/pre-read.py` | read | **Rewrites** an unbounded source Read to an ephemeral `wos-lod/` `interface` wrapper with a footer pointing to `summary` (`.py` AST with line ranges/docstrings/constants), `slice`, or `full`; Python uses on-the-fly AST without disk `.pyi` (warning only if a stale `.pyi` remains on disk). Falls back to exit 2 in `full` scope or `WOS_NO_READ_REWRITE=1`; bounded reads pass through |
 | `read/md-read-lod.py` | read | **Rewrites** an unbounded Read of a long `.md` (≥150 lines or ≥6 KB; `CONTEXT.md`/`AGENTS.md`/`CLAUDE.md` exempt) to a scratch `summary` outline with a footer pointing to `slice` or `full`. Repeat Read unlocks ≤50 KB; >50 KB demands `offset`/`limit` or `grep`. `context-tracker.py` ignores `wos-lod/` and pending rewrites so outlines never satisfy `spec-read-gate`; `lod-events.tsv` + `scoreboard` track usage |
 | `read/pdf-gate.py` | read, shell | **Blocks** a Read of a PDF, or a raw reader of one in the shell, until its twin was Read — the twin is the PDF's interface and unlocks it. A missing or stale twin is **refused** with the command that makes it (a stub only warns: it regenerates for free, a twin does not). No subagent exemption |
 | `checks/first-line-gate.py` | write | **Blocks** a new file whose first line does not say what it is, and a new `CONTEXT.md` with no `>` description on line 2 |

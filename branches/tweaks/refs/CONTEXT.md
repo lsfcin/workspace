@@ -6,5 +6,5 @@
 
 | File | Description |
 |------|-------------|
-| [`REFS.md`](REFS.md) | Device-configuration sources; operational assessments are tracked in core/ROADMAP.md. |
+| `REFS.md` | Device-configuration sources; operational assessments are tracked in core/ROADMAP.md. |
 <!-- routing:end -->

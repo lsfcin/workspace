@@ -32,7 +32,7 @@ ROUTING_START = '<!-- routing:start -->'
 ROUTING_END = '<!-- routing:end -->'
 # The first cell of a truncated row, so the finding names the file whose description to shorten
 # rather than the row it was rendered into.
-TRUNCATED_ROW = re.compile(r'^\|\s*\[`([^`]+)`\]')
+TRUNCATED_ROW = re.compile(r'^\|\s*\[?`([^`]+)`\]?')
 TREE_GLYPH = re.compile(r'[├└│]──')
 PATH_BULLET = re.compile(r'^\s*[-*]\s+[`\[]+([\w./-]+\.\w+|[\w./-]+/)', re.M)
 # The same list, drawn as a table. Anchored at the FIRST cell, because a path named in a

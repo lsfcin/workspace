@@ -1,6 +1,6 @@
-# T0 interface-generator invariants: a generated stub must land beside its source, and a
-# jsconfig.json must never pretend to be a build config. Both bugs this guards were silent —
-# the JS declaration path exited 0 and emitted nothing for years (ROADMAP Batch B item 6).
+# T0 interface-generator invariants: stubs land beside sources; jsconfig.json never acts as build config.
+#
+# Both bugs this guards were silent — the JS declaration path exited 0 and emitted nothing for years (ROADMAP Batch B item 6).
 import json
 import re
 import subprocess
@@ -179,8 +179,7 @@ def test_no_generated_stub_sits_in_a_doubled_path() -> None:
     )
 
 
-def test_no_tracked_stub_outlives_its_source() -> None:
-    # `rm` is no Edit, so only the commit's interfaces stage can take a deleted source's stub along;
-    # four .pyi outlived their tests by days before it did (2026-11-19).
-    orphans = [p for p in _tracked("*.pyi") if not (p.with_suffix(".py").exists() or p.with_suffix("").exists())]
-    assert not orphans, "\n".join(rel(p) for p in orphans)
+def test_no_generated_stub_is_tracked() -> None:
+    """Generated interface stubs belong in local gitignored caches, never tracked in git."""
+    tracked = _tracked("*.pyi", "*.d.ts", "*.dart.api", "*.texif")
+    assert not tracked, "\n".join(rel(p) for p in tracked)

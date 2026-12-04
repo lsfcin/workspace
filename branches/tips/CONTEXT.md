@@ -6,5 +6,5 @@
 
 | File | Description |
 |------|-------------|
-| [`REFS.md`](REFS.md) | As indicações do Lucas, uma linha por item: link, nota, preço quando importa, e por que vale. |
+| `REFS.md` | As indicações do Lucas, uma linha por item: link, nota, preço quando importa, e por que vale. |
 <!-- routing:end -->

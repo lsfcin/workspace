@@ -54,10 +54,8 @@ def routing(commit):
             _stage(commit, commit.root / 'AGENTS.md')
 
     for source in commit.existing(commit.matching('.tex')):
-        if spawn(commit, 'core/hooks/stubgen/tex-interface-gen.py', source).returncode == 0:
-            _stage(commit, Path(source).with_suffix('.texif'))
-        else:
-            print(f'⚠  tex-interface-gen failed for {source} — .texif not staged\n')
+        if spawn(commit, 'core/hooks/stubgen/tex-interface-gen.py', source).returncode != 0:
+            print(f'⚠  tex-interface-gen failed for {source}\n')
 
 
 def _sweep(commit, staged, pattern, exclude=()):
@@ -79,42 +77,27 @@ def _sweep(commit, staged, pattern, exclude=()):
 
 
 def _typescript(commit, staged):
-    """Declarations once per tsconfig project, not once per file. The tsc call itself is stubs.py's,
-    which is where every stub-generator invocation lives; this stage owns only what to stage."""
+    """Declarations once per tsconfig project as local gitignored caches."""
     tsc = stubs.find_tsc()
     if not tsc:
         print('⚠  tsc not found — .d.ts not generated. Install: npm install -g typescript\n')
         return
     roots = {stubs.project_root(Path(p), commit.toplevel) for p in staged} - {None}
     for project in sorted(roots):
-        _stage(commit, *stubs.emit_project_dts(project, tsc))
+        written = stubs.emit_project_dts(project, tsc)
+        if written and written[0].name == '.gitignore' and written[0].is_file():
+            if git('ls-files', '--', rel(written[0], commit.toplevel), cwd=commit.toplevel):
+                _stage(commit, written[0])
         print(f'✓ .d.ts generated: {project}')
 
 
 def interfaces(commit):
-    """.pyi, .d.ts and .dart.api, generated and staged into this commit.
+    """Refresh local gitignored .d.ts and .dart.api caches without staging them.
 
-    `interface-stubs` names TWO paths in core/features.txt -- this one and postedit/interfaces.sh.
-    Not a duplicate trigger: this one stages the stub and sweeps stubless siblings, post-edit keeps
-    the stub current inside the session so read/pre-read.py never serves a stale interface.
+    Python uses on-the-fly AST in core/hooks/read/code_lod.py, so no .pyi is generated.
     """
     if not feature_law.is_enabled('interface-stubs'):
         return
-
-    # A deleted source takes its stub along: `rm` is no Edit, so nothing else ever saw it, and four
-    # .pyi outlived their tests by days (2026-11-19).
-    for source in (Path(p) for p in commit.deleted if not p.endswith('.d.ts')):
-        suffix = {'.py': '.pyi', '.js': '.d.ts', '.ts': '.d.ts', '.tsx': '.d.ts'}.get(source.suffix)
-        stub = source.with_suffix(suffix) if suffix else Path(f'{source}.api') if source.suffix == '.dart' else None
-        if stub:
-            git('rm', '-q', '--ignore-unmatch', '--', stub.as_posix(), cwd=commit.toplevel)
-
-    python =[p for p in commit.matching('.py') if '__pycache__' not in p]
-    for source in commit.existing(_sweep(commit, python, '*.py')):
-        if stubs.emit_pyi(commit.toplevel / source):
-            _stage(commit, Path(source).with_suffix('.pyi'))
-        else:
-            print(f'⚠  stubgen failed for {source} — .pyi not staged\n')
 
     skip = ('.min.js', '.config.js')
     javascript = _sweep(commit, commit.matching('.js', exclude=skip), '*.js', exclude=skip)
@@ -124,20 +107,16 @@ def interfaces(commit):
             print('⚠  tsc not found — .d.ts not generated for JS. Install: npm i -g typescript\n')
         else:
             for source in commit.existing(javascript):
-                if stubs.emit_dts(commit.toplevel / source, tsc):
-                    _stage(commit, Path(source).with_suffix('.d.ts'))
-                else:
-                    print(f'⚠  tsc failed for {source} — .d.ts not staged\n')
+                if not stubs.emit_dts(commit.toplevel / source, tsc):
+                    print(f'⚠  tsc failed for {source}\n')
 
     typescript = commit.existing(commit.matching('.ts', '.tsx', exclude=('.d.ts',)))
     if typescript:
         _typescript(commit, typescript)
 
     for source in commit.existing(commit.matching('.dart')):
-        if spawn(commit, 'core/hooks/stubgen/dart-api-extract.py', source).returncode == 0:
-            _stage(commit, f'{source}.api')
-        else:
-            print(f'⚠  dart-api-extract failed for {source} — .dart.api not staged\n')
+        if spawn(commit, 'core/hooks/stubgen/dart-api-extract.py', source).returncode != 0:
+            print(f'⚠  dart-api-extract failed for {source}\n')
 
 
 def skills(commit):

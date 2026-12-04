@@ -83,7 +83,8 @@ def test_python_absent_and_stale_stubs_use_ast_without_touching_repo(tmp_path: P
 
     r_abs = _run(PRE_READ, {'session_id': _sid('abs'), 'tool_input': {'file_path': str(src)}}, env)
     hso_abs = json.loads(r_abs.stdout)['hookSpecificOutput']
-    assert 'NO INTERFACE' in hso_abs['additionalContext']
+    assert 'NO INTERFACE' not in hso_abs['additionalContext']
+    assert 'LOD: interface (AST)' in hso_abs['additionalContext']
     assert 'def alpha(n: int) -> int: ...' in Path(hso_abs['updatedInput']['file_path']).read_text(encoding='utf-8')
     assert not (tmp_path / 'mod.pyi').exists()
 

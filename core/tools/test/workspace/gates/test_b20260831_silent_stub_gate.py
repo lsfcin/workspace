@@ -46,8 +46,8 @@ def _read(path, session: str) -> subprocess.CompletedProcess:
 
 
 def test_a_missing_stub_is_announced_and_the_read_is_allowed(tmp_path):
-    source = tmp_path / 'nostub.py'
-    source.write_text('def f(x):\n    return x\n', encoding='utf-8', newline='\n')
+    source = tmp_path / 'nostub.ts'
+    source.write_text('export const f = (x: number): number => x;\n', encoding='utf-8', newline='\n')
 
     result = _read(source, _session('missing-stub'))
 
@@ -56,11 +56,17 @@ def test_a_missing_stub_is_announced_and_the_read_is_allowed(tmp_path):
         f'the gate was OFF for {source.name} and said nothing:\n{result.stdout!r}')
     assert 'stubs.py' in result.stdout, 'the message must name the command that fixes it'
 
+    py_src = tmp_path / 'nostub.py'
+    py_src.write_text('def f(x):\n    return x\n', encoding='utf-8', newline='\n')
+    py_res = _read(py_src, _session('py-ast'))
+    assert py_res.returncode == 0
+    assert 'NO INTERFACE' not in py_res.stdout
+
 
 def test_the_announcement_is_made_once_per_file_per_session(tmp_path):
     """A loop over one file says this once — the codegraph reminder's rule, for the same reason."""
-    source = tmp_path / 'nostub.py'
-    source.write_text('def f(x):\n    return x\n', encoding='utf-8', newline='\n')
+    source = tmp_path / 'nostub.ts'
+    source.write_text('export const f = (x: number): number => x;\n', encoding='utf-8', newline='\n')
 
     session = _session('dedup-session')
     _read(source, session)
@@ -117,10 +123,10 @@ def test_a_present_stub_rewrites_and_fallback_blocks(tmp_path, monkeypatch):
 
 
 def test_the_interface_map_answers_for_javascript(tmp_path):
-    """M2's premise: .js was unreachable to the sweep, and 31 of the 200 were isoroll-module's."""
+    """M2's premise: .js/.ts emit local .d.ts caches; .py uses on-the-fly AST (no disk stub)."""
     assert interface_for(tmp_path / 'a.js').name == 'a.d.ts'
     assert interface_for(tmp_path / 'a.ts').name == 'a.d.ts'
-    assert interface_for(tmp_path / 'a.py').name == 'a.pyi'
+    assert interface_for(tmp_path / 'a.py') is None
     assert interface_for(tmp_path / 'a.md') is None
 
 
@@ -151,14 +157,14 @@ def test_the_counter_names_the_interface_the_source_actually_wants(tmp_path):
     path reports a .ts source as wanting '.ts'. It is read by whoever is about to fix the finding.
     """
     (tmp_path / 'a.ts').write_text('export const a = 1;\n', encoding='utf-8', newline='\n')
-    (tmp_path / 'b.py').write_text('def f():\n    return 1\n', encoding='utf-8', newline='\n')
-    (tmp_path / 'c.py').write_text('def g():\n    return 2\n', encoding='utf-8', newline='\n')
-    (tmp_path / 'c.pyi').write_text('def g(): ...\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'b.js').write_text('export const f = () => 1;\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'c.ts').write_text('export const g = () => 2;\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'c.d.ts').write_text('export declare const g: () => number;\n', encoding='utf-8', newline='\n')
 
-    signals = stub_signals([tmp_path / 'a.ts', tmp_path / 'b.py', tmp_path / 'c.py'])
+    signals = stub_signals([tmp_path / 'a.ts', tmp_path / 'b.js', tmp_path / 'c.ts'])
 
-    assert [s.rsplit('—', 1)[1].strip() for s in signals] == ['no .d.ts', 'no .pyi']
-    assert not any('c.py' in s for s in signals), 'a stubbed source is not a finding'
+    assert [s.rsplit('—', 1)[1].strip() for s in signals] == ['no .d.ts', 'no .d.ts']
+    assert not any('c.ts' in s for s in signals), 'a stubbed source is not a finding'
 
 
 def test_a_facade_is_not_a_finding(tmp_path):

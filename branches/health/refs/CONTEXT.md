@@ -6,5 +6,5 @@
 
 | File | Description |
 |------|-------------|
-| [`REFS.md`](REFS.md) | Captured references for health. |
+| `REFS.md` | Captured references for health. |
 <!-- routing:end -->

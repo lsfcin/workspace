@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# SessionStart — the soft reminders, in one voice: what has piled up, what has gone unreviewed, what
-# has not reached the public repo, a disk filling up, and the PRs waiting on a watched repo. One file,
-# switches per reminder, and at most one message.
+# SessionStart — emit soft reminders in one voice (inbox, compass, publish, memory, outbox).
+#
+# One file, switches per reminder, and at most one combined message.
 #
 # THREE FILES BECAME ONE ON 2026-09-17: each asked the model to "fold both into one gentle line", a
 # structural problem solved by asking nicely. Here the folding is the code: main() prints ONCE.

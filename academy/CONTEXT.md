@@ -17,5 +17,5 @@ Environment setup (LaTeX toolchain, papers compilation): [SETUP.md](SETUP.md)
 
 | File | Description |
 |------|-------------|
-| [`SETUP.md`](SETUP.md) | LaTeX toolchain and papers compilation workflow for academy/papers |
+| `SETUP.md` | LaTeX toolchain and papers compilation workflow for academy/papers |
 <!-- routing:end -->

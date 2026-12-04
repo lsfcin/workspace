@@ -10,5 +10,5 @@
 
 | File | Description |
 |------|-------------|
-| [`SETUP.md`](SETUP.md) | Como configurar as máquinas e os apps de Lucas; cada ajuste registra a decisão. |
+| `SETUP.md` | Como configurar as máquinas e os apps de Lucas; cada ajuste registra a decisão. |
 <!-- routing:end -->

@@ -65,7 +65,7 @@ def remind(session_id: str, target: Path, state: str, iface: Path | None) -> Non
 	the harness shows stderr there and a reminder that marked itself said on a turn nobody saw it is
 	the same defect one layer down.
 	"""
-	if state == 'absent' and not announced(session_id, 'nostub', str(target)):
+	if state == 'absent' and target.suffix != '.py' and not announced(session_id, 'nostub', str(target)):
 		print(f'ℹ️ NO INTERFACE — {target} (run: core/run hooks/stubgen/stubs.py {target})')
 	elif state == 'stale':
 		print(f'⚠️ INTERFACE STALE: {iface} — reading source; save to regenerate.')
@@ -174,9 +174,7 @@ def main() -> int:
 			mark_lod_pending(session_id, str(target))
 			record_lod_event(session_id, 'code', 'interface', target, orig_sz, lod_iface.stat().st_size)
 			notes: list[str] = []
-			if state == 'absent' and not announced(session_id, 'nostub', str(target)):
-				notes.append(f'ℹ️ NO INTERFACE — {target} (run: core/run hooks/stubgen/stubs.py {target})')
-			elif state == 'stale':
+			if state == 'stale':
 				notes.append(f'⚠️ INTERFACE STALE: {iface} — reading AST interface; save to regenerate.')
 			levels = 'summary/slice/full' if lod_summary else 'slice/full'
 			notes.append(f'LOD: interface (AST) of {target.name} — see footer for {levels}.')

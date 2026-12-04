@@ -1,25 +1,21 @@
-# Regenerate the interface next to the file just edited — .pyi, .d.ts, .dart.api, .texif.
-# Sourced by core/hooks/post-edit.sh — a FRAGMENT, not a standalone script:
-# it relies on $file, $dir, $TSC and find_tsconfig from the caller.
+# Regenerate local gitignored interface caches next to the file just edited — .d.ts, .dart.api, .texif.
 #
-# The second of `interface-stubs`' two paths (core/SPECS.md § AD-14). This half is what
-# keeps the stub current WITHIN a session; generators/interfaces.sh is what stages it into
-# the commit. Switch off only one and read/pre-read.py silently stops enforcing, because it
-# blocks a source read only while the stub beside it is current.
+# Python (.py) uses on-the-fly AST in core/hooks/read/code_lod.py (no .pyi written on disk).
+# Sourced by core/hooks/post-edit.sh — relies on $file, $dir, $TSC and find_tsconfig from the caller.
+#
+# The second of `interface-stubs`' two paths (core/SPECS.md § AD-14). This half keeps local
+# non-Python stubs current WITHIN a session; commit/generators.py refreshes them on commit without
+# staging them.
 if sh "$RUN" hooks/feature_law.py --enabled interface-stubs; then
 
 # The stub generators live in Python now (stubgen/stubs.py), which is the ONE copy of every
-# stubgen and tsc invocation -- the reason the sourced fragment existed at all. These two shims keep
-# this file's call sites unchanged while that copy stays single; both resolve the interpreter
+# tsc invocation -- the reason the sourced fragment existed at all. This shim keeps
+# this file's call sites unchanged while that copy stays single; it resolves the interpreter
 # through `run`, so no venv layout is named here.
-emit_pyi() { sh "$RUN" hooks/stubgen/stubs.py "$1"; }
 emit_dts() { TSC="$2" sh "$RUN" hooks/stubgen/stubs.py "$1"; }
 
 # ── Interface regeneration ──────────────────────────────────────────────────────
 case "$file" in
-	*.py)
-		emit_pyi "$file" && printf "✓ .pyi: ${file%.py}.pyi\n"
-		;;
 	*.js)
 		if [ -n "$TSC" ]; then
 			emit_dts "$file" "$TSC" && printf "✓ .d.ts: ${file%.js}.d.ts\n"

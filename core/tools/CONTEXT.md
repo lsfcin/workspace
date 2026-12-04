@@ -31,21 +31,21 @@ Run: `core/run tools/<family>/<provider> <args>` (e.g. `core/run tools/files/gdr
 | [`web/`](web/CONTEXT.md) | Reach the open web: search, fetch a page as text, browse and search code hosts, render a page as PNG. |
 | [`wos/`](wos/CONTEXT.md) | Tools that act on the workspace itself: spec list, contract check, skill mirrors. |
 
-| File | Interface | API | Description |
-|------|-----------|-----|-------------|
-| [`SPECS.md`](SPECS.md) | — | — | Rules for `core/tools/` features: family/provider naming, auth-failure protocol, batching, and agent boundaries. |
-| [`attachments_util.py`](attachments_util.py) | [`attachments_util.pyi`](attachments_util.pyi) | `safe_name`, `month_dir`, `unique_path`, `prune_old_attachments` | attachments_util.py — shared filename/dir helpers for Core/tools attachment downloaders (gmail, telegram) |
-| [`auth/gauth.py`](auth/gauth.py) | [`auth/gauth.pyi`](auth/gauth.pyi) | `grants`, `config_dir`, `get_accounts`, `primary_aliases`, `home_alias` | gauth.py — Google's leaf of the auth family: shared OAuth2 for every Google-backed tool |
-| [`auth/grants.txt`](auth/grants.txt) | — | — | Per-tool Google OAuth scopes (`read`, `write`, `consent CLI`), read by `core/tools/auth/gauth.py`. |
-| [`deps.txt`](deps.txt) | — | — | External `core/tools` deps (installer, check, feature, symptom); checked by `tools/wos/deps` and `test_deps.py`. |
-| [`describe.py`](describe.py) | [`describe.pyi`](describe.pyi) | `Description`, `ocr`, `overlap`, `agy_logged_in`, `describe` | describe.py — shared image describer (`pdf` figures, `video` frames) with OCR overlap check. |
-| [`gcli.py`](gcli.py) | [`gcli.pyi`](gcli.pyi) | `run`, `aliases`, `auth_command` | gcli.py — the two things every Google-backed CLI does identically: consent, and fan out over accounts |
-| [`notify/telegram`](notify/telegram) | — | — | tell Lucas, on the chat he already reads |
-| [`phone/adb`](phone/adb) | — | — | drive an Android phone over adb for design rounds: scroll-capture a screen, set an app's prefs and screenshot it, tile shots into one sheet |
-| [`secret_law.py`](secret_law.py) | [`secret_law.pyi`](secret_law.pyi) | `redact_line`, `redact`, `Finding`, `scan_text`, `scan` | secret_law.py — shared secret patterns: transcript `redact()` and file-blocking `scan()`. |
-| [`short_name.py`](short_name.py) | [`short_name.pyi`](short_name.pyi) | `mint` | short_name.py — the one line a tool spends on offering `--short-name`: mint a short link for what it created |
-| [`tool_law.py`](tool_law.py) | [`tool_law.pyi`](tool_law.pyi) | `require` | tool_law.py — the feature switch for core/tools features: the one guard every CLI entrypoint calls |
-| [`worker_guard.py`](worker_guard.py) | [`worker_guard.pyi`](worker_guard.pyi) | `contain`, `memory`, `strays`, `kill_tree`, `guard` | worker_guard.py — kill worker process tree when caller dies or deadline passes. |
-| [`workers.py`](workers.py) | [`workers.pyi`](workers.pyi) | `Result`, `table`, `catalog`, `calls`, `cooling` | workers.py — unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log. |
-| [`write_approval.py`](write_approval.py) | [`write_approval.pyi`](write_approval.pyi) | `take_code`, `pending_path`, `turn`, `digest`, `request_lines` | write_approval.py — no write token loads until Lucas approved the exact plan it carries out |
+| File | API | Description |
+|------|-----|-------------|
+| `SPECS.md` | — | Rules for `core/tools/` features: family/provider naming, auth-failure protocol, batching, and agent boundaries. |
+| `attachments_util.py` | `safe_name`, `month_dir`, `unique_path`, `prune_old_attachments` | shared filename/dir helpers for Core/tools attachment downloaders (gmail, telegram) |
+| `auth/gauth.py` | `grants`, `config_dir`, `get_accounts`, `primary_aliases`, `home_alias` | Google's leaf of the auth family: shared OAuth2 for every Google-backed tool |
+| `auth/grants.txt` | — | Per-tool Google OAuth scopes (`read`, `write`, `consent CLI`), read by `core/tools/auth/gauth.py`. |
+| `deps.txt` | — | External `core/tools` deps (installer, check, feature, symptom); checked by `tools/wos/deps` and `test_deps.py`. |
+| `describe.py` | `Description`, `ocr`, `overlap`, `agy_logged_in`, `describe` | shared image describer (`pdf` figures, `video` frames) with OCR overlap check. |
+| `gcli.py` | `run`, `aliases`, `auth_command` | the two things every Google-backed CLI does identically: consent, and fan out over accounts |
+| `notify/telegram` | — | tell Lucas, on the chat he already reads |
+| `phone/adb` | — | drive an Android phone over adb for design rounds: scroll-capture a screen, set an app's prefs and screenshot it, tile shots into one sheet |
+| `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan` | shared secret patterns: transcript `redact()` and file-blocking `scan()`. |
+| `short_name.py` | `mint` | the one line a tool spends on offering `--short-name`: mint a short link for what it created |
+| `tool_law.py` | `require` | the feature switch for core/tools features: the one guard every CLI entrypoint calls |
+| `worker_guard.py` | `contain`, `memory`, `strays`, `kill_tree`, `guard` | kill worker process tree when caller dies or deadline passes. |
+| `workers.py` | `Result`, `table`, `catalog`, `calls`, `cooling` | unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log. |
+| `write_approval.py` | `take_code`, `pending_path`, `turn`, `digest`, `request_lines` | no write token loads until Lucas approved the exact plan it carries out |
 <!-- routing:end -->

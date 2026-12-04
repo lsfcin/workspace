@@ -26,14 +26,14 @@ protocols: [core/flows/](../../core/flows/CONTEXT.md).
 | [`2027-ICLR-dobra/`](2027-ICLR-dobra/CONTEXT.md) | Context folding + SLMs on consumer hardware — research twin of `code/dobra`. Target: ICLR 2027 (~Sep 2026 deadline). |
 | [`ai4good/`](ai4good/CONTEXT.md) | Visão + sistema + piloto: o papel moral da IA — da captura de atenção e da guerra à reconfiguração das lógicas sociais. Sessão Opus dedicada pendente. |
 | [`back2dsl/`](back2dsl/CONTEXT.md) | Research program: a verifiable DSL is the only interface that makes an agent's output checkable — between agent and tool, and between agent and human |
-| [`mechanism-search/`](mechanism-search/CONTEXT.md) | Paper embrião: busca de mecanismos sociais com LLMs ancorada em dados de fluxo financeiro — método do motor de ideação do instituto (`branches/instituto/MOTOR.md`), flagship metodológico do LIH.DD. Alvo: EAAMO / CSCW / Collective Intelligence. Estágio: pré-venue, sem LaTeX. |
-| [`mutual-credit-ai/`](mutual-credit-ai/CONTEXT.md) | Paper embrião: agentes de IA resolvendo a iliquidez de moedas complementares — clearing multi-hop e matching contínuo em circuito local (feira agroecológica). Twin de pesquisa do núcleo circuito (`branches/instituto/nucleo-circuito.md`) e de `code/gira`. Alvo: EAAMO / complexity econ. Estágio: pré-venue, sem LaTeX. |
-| [`pls-pix/`](pls-pix/CONTEXT.md) | Paper embrião: prize-linked savings via Pix contra o dreno das bets no Brasil — desenho de mecanismo + piloto. Twin de pesquisa do núcleo virada (`branches/instituto/nucleo-virada.md`). Alvo: EAAMO / dev econ. Estágio: pré-venue, sem LaTeX (rodar paper-template.py ao promover). |
+| [`mechanism-search/`](mechanism-search/CONTEXT.md) | Paper embrião: busca de mecanismos sociais com LLMs ancorada em dados de fluxo financeiro — método do motor de ideação do instituto (`branches/instituto/MOTOR.md`). Alvo: EAAMO / CSCW / Collective Intelligence (pré-venue, sem LaTeX). |
+| [`mutual-credit-ai/`](mutual-credit-ai/CONTEXT.md) | Paper embrião: agentes de IA resolvendo iliquidez em moedas complementares (clearing multi-hop e matching contínuo). Twin do núcleo circuito (`branches/instituto/nucleo-circuito.md`) e de `code/gira`. Alvo: EAAMO (pré-venue, sem LaTeX). |
+| [`pls-pix/`](pls-pix/CONTEXT.md) | Paper embrião: prize-linked savings via Pix contra o dreno das bets no Brasil (desenho de mecanismo + piloto). Twin do núcleo virada (`branches/instituto/nucleo-virada.md`). Alvo: EAAMO / dev econ (pré-venue, sem LaTeX). |
 | [`spacemantics/`](spacemantics/CONTEXT.md) | Benchmark+method paper: a verifiable spatial DSL lifts LLM spatial capability across 2D/2.5D/3D/4D and across models |
-| [`wos-ablation/`](wos-ablation/CONTEXT.md) | Paper embrião: does an enforced agent workspace actually make an AI coding agent better? Ablation over this repo's own gates, skills and hooks. Alvo: AIware / ICSE-SEIP / FSE-Industry. Estágio: pré-venue, sem LaTeX (rodar paper-template.py ao promover). |
+| [`wos-ablation/`](wos-ablation/CONTEXT.md) | Paper embrião: does an enforced agent workspace actually make an AI coding agent better? Ablation over this repo's gates, skills, and hooks. Alvo: AIware / ICSE-SEIP / FSE-Industry (pré-venue, sem LaTeX). |
 
 | File | Description |
 |------|-------------|
-| [`ROADMAP.md`](ROADMAP.md) | Papers Roadmap |
-| [`SPECS.md`](SPECS.md) | What must be true of every paper under `academy/papers/`, and why. Extracted from `CONTEXT.md` on 2026-07-30: `context-gate` forces the whole CONTEXT.md chain before any file access, so a constraint written there was a tax on every session in the subtree — opening one `.tex` cost 2.4k tokens. SPECS is loaded on demand. |
+| `ROADMAP.md` | Papers Roadmap |
+| `SPECS.md` | Rules for every paper under `academy/papers/`: naming, size, comments, `.texif`, `refs/`, writing, and git. Extracted from `CONTEXT.md` so opening a `.tex` does not charge the chain. |
 <!-- routing:end -->

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # PreToolUse: Bash — send every line of a multi-line command through rtk, not just the first.
+#
 # rtk parses line 1 only, so `cd x\ngit status` reaches the context uncompacted; measured at
 # 23.4% of Bash calls (first line is `cd`) plus 1,249 rewritable commands stranded on lines 2+.
 # Delegates verbatim to `rtk hook claude` for every shape it cannot split safely.

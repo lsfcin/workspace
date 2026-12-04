@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# PreToolUse, capability write — an agent's fact goes to the file that owns it, never to a store:
-# a harness memory store is refused outright, and brain/INBOX.md (Lucas's capture, AGENTS.md
+# PreToolUse, capability write — an agent's fact goes to the file that owns it, never to a memory store.
+#
+# Harness memory stores are refused outright, and brain/INBOX.md (Lucas's capture, AGENTS.md
 # § IMPROVE) only lets an agent DELETE — triage passes, a new or reworded line is refused.
 #
 # WHY. A harness memory index is folded into the system prompt of EVERY session, including the nine

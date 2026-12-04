@@ -12,5 +12,5 @@ Each file is a single piece. Filename = short name. No required format — write
 
 | File | Description |
 |------|-------------|
-| [`mantras.md`](mantras.md) | mantras |
+| `mantras.md` | mantras |
 <!-- routing:end -->

@@ -27,24 +27,24 @@ Wired via `core.hooksPath` (`pre-commit` across all repos) and per-harness shims
 | [`stubgen/`](stubgen/CONTEXT.md) | Interface stubs and paper templates, generated on save and on commit. |
 | [`trigger/`](trigger/CONTEXT.md) | When a feature fires, read from the registrations rather than from where its file sits. |
 
-| File | Interface | API | Description |
-|------|-----------|-----|-------------|
-| [`SPECS.md`](SPECS.md) | — | — | What each gate blocks, what the hooks write, and the contract a new agent's shim must satisfy. |
-| [`described.txt`](described.txt) | — | — | Descriptions (`<path>\t<description>`) for files that cannot carry comments (`workspace_meta.py`). |
-| [`dispatch.py`](dispatch.py) | [`dispatch.pyi`](dispatch.pyi) | `table_path`, `load_table`, `run_gate`, `emit`, `collect` | PreToolUse, PostToolUse: one process for every gate — read stdin once, ask the moment and the capability once, run what they select. |
-| [`extensionless.txt`](extensionless.txt) | — | — | Extensionless filenames dictated outside the workspace (`test_every_extensionless_tracked_file_is_explained`). |
-| [`feature_law.py`](feature_law.py) | [`feature_law.pyi`](feature_law.pyi) | `load_registry`, `names`, `load_profile`, `needs`, `is_enabled` | Live feature switches (`core/features.txt` + `core/profile.txt`), never restated elsewhere. |
-| [`file_law.py`](file_law.py) | [`file_law.pyi`](file_law.pyi) | `is_tool_entrypoint`, `is_code_file`, `load_limits`, `allowed_extensionless`, `is_vendored` | File-shape law for size, crowding, and line-count checks (`limits.env`, `vendored.txt`, `generated.txt`). |
-| [`gates.txt`](gates.txt) | — | — | Lifecycle gate table (moment + capability) read by `dispatch.py` and `trigger_law.py`. |
-| [`generated.txt`](generated.txt) | — | — | Generated files (each naming its generator), exempt from authoring rules (`core/hooks/SPECS.md`). |
-| [`gitignore-exceptions.txt`](gitignore-exceptions.txt) | — | — | Reviewed `<domain>/<dir>` subdirs intentionally kept out of the `.gitignore` allowlist. |
-| [`hook_input.py`](hook_input.py) | [`hook_input.pyi`](hook_input.pyi) | `parse_stdin`, `capability`, `command_only`, `is_bounded_read`, `is_subagent` | Shared parser for Claude Code hook stdin JSON — nested (current) and flat (legacy shim) schemas. |
-| [`limits.env`](limits.env) | — | — | Numeric thresholds for the workspace, read solely through `core/hooks/file_law.py`. |
-| [`platform_law.py`](platform_law.py) | [`platform_law.pyi`](platform_law.pyi) | `venv_script`, `interpreter`, `session_state`, `system_temp`, `scratch_root` | The platform boundary: the one file in this workspace allowed to know what an operating system is. |
-| [`post-commit`](post-commit) | — | — | auto-push feature/*. Same handoff as pre-commit beside it. Never blocks: git ignores a post-commit's exit status, and every failure here is a warning. |
-| [`post-edit.sh`](post-edit.sh) | — | — | PostToolUse, capability `write` — regenerates interfaces, checks first-line comment, syncs CONTEXT.md |
-| [`pre-commit`](pre-commit) | — | — | Workspace pre-commit hook. Applied globally: git config --global core.hooksPath <this directory> |
-| [`schema_law.py`](schema_law.py) | [`schema_law.pyi`](schema_law.pyi) | `load_law`, `load_scopes`, `load_retired`, `load_retired_exceptions` | Parser for `core/SCHEMA.md`, shared by every Level 0 check so no rule is copied twice. |
-| [`scoreboard.py`](scoreboard.py) | [`scoreboard.pyi`](scoreboard.pyi) | `path`, `enabled`, `record`, `tally`, `started` | Runtime event tally (`fired` / `blocked` / `found`) per feature, read by `tools/wos/features --scoreboard`. |
-| [`vendored.txt`](vendored.txt) | — | — | Third-party files we did not author, exempt from every authoring rule for the reason core/hooks/SPECS.md § Generated artifacts gives. |
+| File | API | Description |
+|------|-----|-------------|
+| `SPECS.md` | — | What each gate blocks, what the hooks write, and the contract a new agent's shim must satisfy. |
+| `described.txt` | — | Descriptions (`<path>\t<description>`) for files that cannot carry comments (`workspace_meta.py`). |
+| `dispatch.py` | `table_path`, `load_table`, `run_gate`, `emit`, `collect` | PreToolUse, PostToolUse: one process for every gate — read stdin once, ask the moment and the capability once, run what they select. |
+| `extensionless.txt` | — | Extensionless filenames dictated outside the workspace (`test_every_extensionless_tracked_file_is_explained`). |
+| `feature_law.py` | `load_registry`, `names`, `load_profile`, `needs`, `is_enabled` | Live feature switches (`core/features.txt` + `core/profile.txt`), never restated elsewhere. |
+| `file_law.py` | `is_tool_entrypoint`, `is_code_file`, `load_limits`, `allowed_extensionless`, `is_vendored` | File-shape law for size, crowding, and line-count checks (`limits.env`, `vendored.txt`, `generated.txt`). |
+| `gates.txt` | — | Lifecycle gate table (moment + capability) read by `dispatch.py` and `trigger_law.py`. |
+| `generated.txt` | — | Generated files (each naming its generator), exempt from authoring rules (`core/hooks/SPECS.md`). |
+| `gitignore-exceptions.txt` | — | Reviewed `<domain>/<dir>` subdirs intentionally kept out of the `.gitignore` allowlist. |
+| `hook_input.py` | `parse_stdin`, `capability`, `command_only`, `is_bounded_read`, `is_subagent` | Shared parser for Claude Code hook stdin JSON — nested (current) and flat (legacy shim) schemas. |
+| `limits.env` | — | Numeric thresholds for the workspace, read solely through `core/hooks/file_law.py`. |
+| `platform_law.py` | `venv_script`, `interpreter`, `session_state`, `system_temp`, `scratch_root` | The platform boundary: the one file in this workspace allowed to know what an operating system is. |
+| `post-commit` | — | auto-push feature/*. Same handoff as pre-commit beside it. Never blocks: git ignores a post-commit's exit status, and every failure here is a warning. |
+| `post-edit.sh` | — | PostToolUse, capability `write` — regenerates interfaces, checks first-line comment, syncs CONTEXT.md |
+| `pre-commit` | — | Workspace pre-commit hook. Applied globally: git config --global core.hooksPath <this directory> |
+| `schema_law.py` | `load_law`, `load_scopes`, `load_retired`, `load_retired_exceptions` | Parser for `core/SCHEMA.md`, shared by every Level 0 check so no rule is copied twice. |
+| `scoreboard.py` | `path`, `enabled`, `record`, `tally`, `started` | Runtime event tally (`fired` / `blocked` / `found`) per feature, read by `tools/wos/features --scoreboard`. |
+| `vendored.txt` | — | Third-party files we did not author, exempt from every authoring rule for the reason core/hooks/SPECS.md § Generated artifacts gives. |
 <!-- routing:end -->

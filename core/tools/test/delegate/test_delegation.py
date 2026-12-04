@@ -1,4 +1,4 @@
-# T1 delegate contract: a contract file reads as one frontmatter and its sections, a read-only v0 refuses what it cannot keep, context is inlined under its budget and pointed at above it, and a worker's return is read, flagged and cut without losing its fixed fields.
+# T1 delegate contract: frontmatter parsing, read-only v0 guards, bounded context, and return cutting.
 import pathlib
 import sys
 

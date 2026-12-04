@@ -48,6 +48,6 @@ PDFs e twins com CPF ficam fora do git (`.gitignore`).
 
 | File | Description |
 |------|-------------|
-| [`conversas/cti.txt`](conversas/cti.txt) | WhatsApp com a CTI Imobiliária (Débora) sobre a saída do apto 305 |
-| [`saida-cassilandia.md`](saida-cassilandia.md) | Saída do apto 305 — entrega das chaves seg 16/11/2026 |
+| `conversas/cti.txt` | WhatsApp com a CTI Imobiliária (Débora) sobre a saída do apto 305 |
+| `saida-cassilandia.md` | Saída do apto 305 — entrega das chaves seg 16/11/2026 |
 <!-- routing:end -->

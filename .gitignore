@@ -51,10 +51,8 @@ code/*
 !code/SPECS.md
 !code/SPECS-*.md
 !code/ROADMAP-*.md
-# The shared ESLint rules AND the stub that declares them, as one glob. `eslint.shared.js` was
-# named alone, so the `.d.ts` beside it stayed ignored while every other interface stub in the
-# workspace is tracked — code/CONTEXT.md's Interface column linked a file a clone never got.
-!code/eslint.shared.*
+# The shared ESLint rules (generated .d.ts declarations are local gitignored caches).
+!code/eslint.shared.js
 # aiwbot is versioned HERE (2026-09-12), alone among code/ projects, because it is WOS
 # infrastructure rather than one of Lucas's projects: the `bot` feature's switch could not be
 # written at all while its code sat in a repo this one does not carry, and a `wired` path into a
@@ -268,3 +266,10 @@ _material/previews/
 .codex/config.toml
 !core/hooks/codex/
 !branches/moradia/
+
+# Generated interface stubs — local cache only (Python uses on-the-fly AST in wos-lod/;
+# .csvif/.tsvif stay tracked because they hold hand-authored description fields).
+**/*.pyi
+**/*.d.ts
+**/*.dart.api
+**/*.texif

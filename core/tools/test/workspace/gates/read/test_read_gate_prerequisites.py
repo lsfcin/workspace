@@ -28,16 +28,23 @@ CONTEXT_GATE = WORKSPACE_ROOT / 'core/hooks/read/context-gate.py'
 PRE_READ = WORKSPACE_ROOT / 'core/hooks/read/pre-read.py'
 
 
-def _subject() -> Path:
-	"""A real source file with a current stub AND a CONTEXT.md chain — both gates must want it.
-
-	Chosen from the tree rather than spelled, because the state under test is a *relationship*
-	between three files on disk, and a name pinned here would rot the first time one of them moved.
-	"""
+@pytest.fixture
+def subject_with_stub() -> Path:
+	"""A real source file with a CONTEXT.md chain >= 2 and a temporary current stub on disk."""
 	for source in sorted((WORKSPACE_ROOT / 'core/hooks').rglob('*.py')):
-		if blocking_interface(source) is not None and len(context_chain(source)) >= 2:
-			return source
-	pytest.skip('no source file in core/hooks/ currently carries both a stub and a chain')
+		if source.name == '__init__.py' or len(context_chain(source)) < 2:
+			continue
+		stub = source.with_suffix('.pyi')
+		created = not stub.exists()
+		if created:
+			stub.write_text('# temp test stub\n', encoding='utf-8', newline='\n')
+		try:
+			yield source
+		finally:
+			if created and stub.exists():
+				stub.unlink()
+		return
+	pytest.skip('no source file in core/hooks/ currently carries a chain >= 2')
 
 
 def _run(gate: Path, target: Path, session: str, tool: str = 'Read') -> subprocess.CompletedProcess:
@@ -66,8 +73,8 @@ def _named(result: subprocess.CompletedProcess, candidates: list[Path]) -> set[s
 
 
 @pytest.mark.usefixtures('full_context_chain')
-def test_both_read_gates_name_the_same_complete_set() -> None:
-	subject = _subject()
+def test_both_read_gates_name_the_same_complete_set(subject_with_stub: Path) -> None:
+	subject = subject_with_stub
 	session = f'test-{uuid.uuid4()}'
 	expected = context_chain(subject) + [blocking_interface(subject)]
 
@@ -83,9 +90,9 @@ def test_both_read_gates_name_the_same_complete_set() -> None:
 
 
 @pytest.mark.usefixtures('full_context_chain')
-def test_a_satisfied_read_costs_no_further_round_trip() -> None:
+def test_a_satisfied_read_costs_no_further_round_trip(subject_with_stub: Path) -> None:
 	"""Reading everything the first message named must be enough — one batch, then through."""
-	subject = _subject()
+	subject = subject_with_stub
 	session = f'test-{uuid.uuid4()}'
 	tracker = WORKSPACE_ROOT / 'core/hooks/read/context-tracker.py'
 	for prerequisite in context_chain(subject) + [blocking_interface(subject)]:
@@ -96,9 +103,9 @@ def test_a_satisfied_read_costs_no_further_round_trip() -> None:
 
 
 @pytest.mark.usefixtures('full_context_chain')
-def test_a_stub_is_demanded_of_a_read_and_of_nothing_else() -> None:
+def test_a_stub_is_demanded_of_a_read_and_of_nothing_else(subject_with_stub: Path) -> None:
 	"""read/pre-read.py matches Read alone, so an Edit that demanded a stub would invent a rule."""
-	subject = _subject()
+	subject = subject_with_stub
 	result = _run(CONTEXT_GATE, subject, f'test-{uuid.uuid4()}', tool='Edit')
 
 	assert result.returncode == 2, 'the chain is still owed on an Edit'
@@ -109,7 +116,7 @@ def test_a_stub_is_demanded_of_a_read_and_of_nothing_else() -> None:
 @pytest.mark.parametrize('state,expected_rc,marker', [
 	('current', 0, 'LOD: interface'),
 	('stale', 0, 'INTERFACE STALE'),
-	('absent', 0, 'NO INTERFACE'),
+	('absent', 0, 'LOD: interface (AST)'),
 	('none', 0, ''),
 ])
 def test_the_state_a_gate_acts_on_is_the_state_the_chain_reports(state, expected_rc, marker,

@@ -169,34 +169,29 @@ def test_disabled_feature_allows_writes(context_chain_scope, monkeypatch, sessio
 
 def test_pre_read_omits_context_chain_when_off_or_nearest(context_chain_scope, monkeypatch, session):
     """pre-read.py rewrites transparently when no CONTEXT.md chain is owed, and blocks with chain in full mode."""
-    read = {'file_path': str(TARGET)}
-    stub = TARGET.with_suffix('.pyi')
-    assert stub.is_file()
-
-    context_chain_scope('nearest')
-    res_nearest = _run('pre-read', 'Read', read, session)
-    assert res_nearest.returncode == 0
-    ui_nearest = json.loads(res_nearest.stdout)['hookSpecificOutput']['updatedInput']
-    rewritten = Path(ui_nearest['file_path'])
-    assert rewritten.parent.name == 'wos-lod' and stub.read_text(encoding='utf-8').strip() in rewritten.read_text(encoding='utf-8')
-
-    monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
-    res_fallback = _run('pre-read', 'Read', read, f'{session}-fb')
-    assert res_fallback.returncode == 2
-    assert [line for line in _required(res_fallback) if not line.startswith('(')] == [
-        f'{stub} (interface)']
-
-    context_chain_scope('full')
-    monkeypatch.setenv('WOS_FEATURES_OFF', 'context-chain')
-    res_off = _run('pre-read', 'Read', read, f'{session}-off')
-    assert res_off.returncode == 2
-    assert [line for line in _required(res_off) if not line.startswith('(')] == [
-        f'{stub} (interface)']
-
-    monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
-    res_full = _run('pre-read', 'Read', read, f'{session}-full')
-    assert res_full.returncode == 2
-    listed = _required(res_full)
-    assert any(str(NEAREST) in line for line in listed)
-    assert any(str(PARENT) in line for line in listed)
-    assert any(str(stub) in line for line in listed)
+    read, stub = {'file_path': str(TARGET)}, TARGET.with_suffix('.pyi')
+    created = not stub.exists()
+    if created:
+        stub.write_text('def render(findings: dict) -> str: ...\n', encoding='utf-8', newline='\n')
+    try:
+        context_chain_scope('nearest')
+        res_nearest = _run('pre-read', 'Read', read, session)
+        assert res_nearest.returncode == 0
+        rewritten = Path(json.loads(res_nearest.stdout)['hookSpecificOutput']['updatedInput']['file_path'])
+        assert rewritten.parent.name == 'wos-lod' and 'def render' in rewritten.read_text(encoding='utf-8')
+        monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
+        for label, scope, off in [('fb', 'nearest', None), ('off', 'full', 'context-chain')]:
+            context_chain_scope(scope)
+            if off:
+                monkeypatch.setenv('WOS_FEATURES_OFF', off)
+            res = _run('pre-read', 'Read', read, f'{session}-{label}')
+            assert res.returncode == 2
+            assert [l for l in _required(res) if not l.startswith('(')] == [f'{stub} (interface)']
+        monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
+        res_full = _run('pre-read', 'Read', read, f'{session}-full')
+        assert res_full.returncode == 2
+        listed = _required(res_full)
+        assert all(any(str(p) in l for l in listed) for p in (NEAREST, PARENT, stub))
+    finally:
+        if created and stub.exists():
+            stub.unlink()

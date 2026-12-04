@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [wos-diet] — Session 2 next: `CONTEXT.md` structural hygiene after transparent Read rewrite + Markdown LOD, before `layagrep` calibration and `[session-carry]`
+- [wos-diet] — Session 3 next: `layagrep` + RLCD calibration (after Session 2 `CONTEXT.md` hygiene & unversioned stubs), before `[session-carry]`
 - [delegate-v1] — half-proven; cutting the WOS is its workbench
 - [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `CONTEXT.md` hygiene and `layagrep`
 

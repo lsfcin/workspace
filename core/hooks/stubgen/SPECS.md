@@ -6,17 +6,18 @@ Companion to [`CONTEXT.md`](CONTEXT.md), which routes into this directory. Moved
 
 ## Interface files
 
-Every save of a supported source file produces its interface unconditionally — universal, no per-project config. `stubs.py` holds the single copy of every generator invocation; `post-edit.sh` calls it on save and the pre-commit `interfaces` stage calls it again on what is staged.
+Generated interfaces are **local gitignored caches**, never tracked in git (`**/*.pyi`, `**/*.d.ts`, `**/*.dart.api`, `**/*.texif` in `.gitignore`). Python uses on-the-fly AST stubs in `wos-lod/` (`core/hooks/read/code_lod.py`) with no `.pyi` written on disk; `stubs.py` holds the single copy of every generator invocation (`post-edit.sh` calls it on save for JS/TS and `commit/generators.py` refreshes local non-Python caches on commit without staging). `.csvif`/`.tsvif` stay tracked because they carry hand-authored `description:` lines.
 
 | Language | Output | Tool | Notes |
 |----------|--------|------|-------|
-| Python | `.pyi` | `stubgen` | on every edit and every commit |
-| JavaScript | `.d.ts` | `tsc --allowJs --emitDeclarationOnly` | `jsconfig.json` created automatically if missing (IDE use only) |
-| TypeScript | `.d.ts` | `tsc --emitDeclarationOnly` | `tsconfig.json` created automatically if no ancestor config is found |
-| Dart | `.dart.api` | `dart-api-extract.py` | public class/mixin/method signatures; needs Python 3 only, no Dart SDK |
-| LaTeX | `.texif` | `tex-interface-gen.py` | structure, equations, floats, citations, TODOs, opening sentences. Also regenerates `labels.md`; a `.bib` edit warns about missing `reviews/<key>.yaml` |
+| Python | ephemeral AST | `code_lod.py` (`ast.parse`) | on-the-fly in `wos-lod/` on Read (no `.pyi` on disk) |
+| JavaScript | `.d.ts` | `tsc --allowJs --emitDeclarationOnly` | local gitignored cache; `jsconfig.json` created if missing (IDE use only) |
+| TypeScript | `.d.ts` | `tsc --emitDeclarationOnly` | local gitignored cache; `tsconfig.json` created if no ancestor config is found |
+| Dart | `.dart.api` | `dart-api-extract.py` | local gitignored cache; public class/mixin/method signatures, Python 3 only |
+| LaTeX | `.texif` | `tex-interface-gen.py` | local gitignored cache; structure, equations, floats, citations, TODOs, opening sentences. Also regenerates `labels.md`; a `.bib` edit warns about missing `reviews/<key>.yaml` |
+| CSV / TSV | `.csvif` / `.tsvif` | `tools/assets/inspect` | tracked — holds shape/columns + hand-authored `description:` |
 
-The stub is what the interface-first read gate hands back in place of the source ([`../SPECS.md`](../SPECS.md) § One dispatcher), so a language with no row here has that gate switched **off** for its files — `read/pre-read.py` says so out loud rather than passing silently.
+The interface (or AST for `.py`) is what the interface-first read gate hands back in place of the source ([`../SPECS.md`](../SPECS.md) § One dispatcher), so a language with no row here has that gate switched **off** for its files — `read/pre-read.py` says so out loud rather than passing silently.
 
 ## Lifting the size cap while you work
 

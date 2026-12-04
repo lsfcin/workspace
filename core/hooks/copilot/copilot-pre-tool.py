@@ -1,7 +1,7 @@
-# Copilot PreToolUse hook: enforce workspace read/edit/terminal policy via the canonical
-# core/hooks scripts. The gates are located relative to THIS file, never from the workspace
-# root: pointing at a spelled-out directory is what left this shim calling a dead `.hooks/`
-# for a full day after the hooks moved into core/ (2026-07-31).
+# Copilot PreToolUse hook: enforce workspace read/edit/terminal policy via canonical core/hooks.
+#
+# The gates are located relative to THIS file, never from the workspace root: pointing at a
+# spelled-out directory left this shim calling a dead `.hooks/` after the hooks moved into core/.
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# PostToolUse: Read — record CONTEXT.md/SPEC.md reads (consumed by context-gate.py /
-# bash-context-gate.py / spec-read-gate.py) and interface-file reads (consumed by pre-read.py:
-# interface read unlocks its source; and by pdf-gate.py: a PDF's twin read unlocks the PDF). ROADMAP-verify.md W1.
+# PostToolUse: Read — record CONTEXT.md, SPEC.md, interface, and PDF-twin reads (ROADMAP-verify.md W1).
+#
+# Consumed by context-gate.py, bash-context-gate.py, spec-read-gate.py, pre-read.py, and pdf-gate.py.
 import sys
 from pathlib import Path
 

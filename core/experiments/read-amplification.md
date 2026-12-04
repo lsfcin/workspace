@@ -94,6 +94,16 @@ Measured across harnesses before `[session-carry]` (`core/tools/wos/session/trac
   - **T3 (`core/hooks/SPECS.md` 16.7 KB, `--tools Read`):** OFF `3` turns, `1` Read (`16,956` chars, `$0.0542`) vs ON `4` turns, `2` Reads (`14,562` chars, **−14.1%**, `$0.0372`) — read `summary` (`1,625 B`) then surgical slice (`offset=32, limit=66`).
   - **T4 (`60 KB` `transformers-guia-acessivel-slides.md`, `--tools Read,Grep`):** both chose `Grep` + bounded `Read` (`0` LOD events; OFF `2,178` Read chars `$0.0647`, ON `4,341` Read chars `$0.0308` with prefix cache).
 
+## CONTEXT.md hygiene & unversioned interfaces (2026-12-04)
+
+- **Generated stubs unversioned:** Moved `**/*.pyi`, `**/*.d.ts`, `**/*.dart.api`, and `**/*.texif` out of git across the root workspace (**527** stubs) and **16** clean nested repos (**643** stubs; **1,170** total; `.csvif`/`.tsvif` stay tracked for their hand-authored `description:`), while retiring disk `.pyi` in favor of `code_lod.py` AST (`0.79 ms`, eliminating `NO INTERFACE` spam and `~780 ms` `stubgen` per Python edit).
+- **`CONTEXT.md` routing hygiene (`143` tracked files):** Dropped the `Interface` column (`93` tables), deduplicated `` [`file`](file) `` → `` `file` `` (`1,072` rows), stripped redundant `<name> — ` prefixes (`182` rows), and lowered `hoist.DESC_LIMIT` `360 → 240` (`47` root sources + `4` paper blurbs tightened to `0` truncations):
+
+| Surface | Before | After | Delta | Note |
+|---|---:|---:|---:|---|
+| All `143` tracked `CONTEXT.md` | 340,591 chars (94,609 tok) | 278,890 chars (77,469 tok) | −61,701 (−18.1%) | Routing tables: 242,471 → 180,770 chars (**−25.4%**) |
+| Top-6 `CONTEXT.md` | 25,635 chars (7,121 tok) | 23,734 chars (6,593 tok) | −1,901 (−7.4%) | 5 root-tracked ones: 22,727 → 20,826 (−8.4%) |
+
 ## What changed
 
 - **This is the measurement behind cutting the list.** A line removed from `ROADMAP.md` is not removed once; at 2.5 reads per session it is removed 2.5 times per session, forever. The drain on 2026-08-17 took the file 971 → 828 lines in one sitting.

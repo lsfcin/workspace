@@ -1,8 +1,6 @@
 # Papers — Specs
-> What must be true of every paper under `academy/papers/`, and why. Extracted from
-> `CONTEXT.md` on 2026-07-30: `context-gate` forces the whole CONTEXT.md chain before any file
-> access, so a constraint written there was a tax on every session in the subtree — opening one
-> `.tex` cost 2.4k tokens. SPECS is loaded on demand.
+> Rules for every paper under `academy/papers/`: naming, size, comments, `.texif`, `refs/`, writing,
+> and git. Extracted from `CONTEXT.md` so opening a `.tex` does not charge the chain.
 
 ## Starting a new paper
 
