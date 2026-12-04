@@ -64,10 +64,9 @@ def main() -> int:
 	if not needed:
 		return 0
 
-	print('CONTEXT GATE - subtree context not yet loaded this session.', file=sys.stderr)
-	print('Read these first, in ONE parallel batch, then retry:', file=sys.stderr)
+	print('⛔ CONTEXT GATE — Read in 1 batch, then retry:', file=sys.stderr)
 	for path in needed:
-		note = '' if path.name in EXEMPT_NAMES else '   <- interface; reading it unlocks the source'
+		note = '' if path.name in EXEMPT_NAMES else ' (interface)'
 		print(f'   {path}{note}', file=sys.stderr)
 	return 2
 

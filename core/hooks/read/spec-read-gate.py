@@ -50,17 +50,13 @@ def find_spec_module(target: Path):
 
 
 def block(module_dir: Path, spec_path: Path) -> int:
-	print('SPEC GATE - module is spec-locked; read its SPEC.md before editing its code.', file=sys.stderr)
-	print(f'   Module:      {module_dir}', file=sys.stderr)
-	print(f'   Read first:  {spec_path}', file=sys.stderr)
-	print('   The SPEC is the contract — its inputs/outputs/invariants govern this change.', file=sys.stderr)
+	print(f'⛔ SPEC GATE — Read {spec_path} before editing {module_dir}.', file=sys.stderr)
 	return 2
 
 
 def remind() -> None:
-	print('SPEC REMINDER - this code/ module has no SPECS.md.', file=sys.stderr)
-	print('   Author one (code/_templates/SPECS-module.md) and add `> spec: SPECS.md` to its', file=sys.stderr)
-	print('   CONTEXT.md to spec-lock it. Non-blocking — coverage grows as modules are touched.', file=sys.stderr)
+	print('ℹ️ SPEC REMINDER — no SPECS.md (copy code/_templates/SPECS-module.md + add `> spec: SPECS.md` in CONTEXT.md).',
+	      file=sys.stderr)
 
 
 def main() -> int:
@@ -90,8 +86,7 @@ def main() -> int:
 				if status == 'optout':
 					result = 0
 				elif spec_path is None or not spec_path.is_file():
-					print('SPEC GATE - CONTEXT.md declares `> spec:` but the spec file is missing.', file=sys.stderr)
-					print(f'   Expected: {spec_path}', file=sys.stderr)
+					print(f'⛔ SPEC GATE — missing spec (`> spec:`): {spec_path}', file=sys.stderr)
 					result = 2
 				elif status != 'locked' or target == spec_path:
 					result = 0

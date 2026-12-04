@@ -64,7 +64,7 @@ def _read(context, session):
 
 
 def _required(result):
-    return [line.strip() for line in result.stderr.splitlines()[2:]]
+    return [line.strip() for line in result.stderr.splitlines()[1:]]
 
 
 @pytest.mark.parametrize('tool,tool_input', [
@@ -176,14 +176,14 @@ def test_pre_read_omits_context_chain_when_off_or_nearest(context_chain_scope, m
     res_nearest = _run('pre-read', 'Read', read, session)
     assert res_nearest.returncode == 2
     assert [line for line in _required(res_nearest) if not line.startswith('(')] == [
-        f'{stub}   <- interface; all public signatures without implementation noise']
+        f'{stub} (interface)']
 
     context_chain_scope('full')
     monkeypatch.setenv('WOS_FEATURES_OFF', 'context-chain')
     res_off = _run('pre-read', 'Read', read, session)
     assert res_off.returncode == 2
     assert [line for line in _required(res_off) if not line.startswith('(')] == [
-        f'{stub}   <- interface; all public signatures without implementation noise']
+        f'{stub} (interface)']
 
     monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
     res_full = _run('pre-read', 'Read', read, session)

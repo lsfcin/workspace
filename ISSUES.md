@@ -5,8 +5,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **RTK (`compact/bash-compact-rewrite.py`) só roda no Claude Code e no Codex**: `antigravity_policy.py`, Copilot e opencode deixam comandos shell sem compactação de saída. [src: agent 2026-12-03]
-
 - **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso no id antigo até `claim`. Fazer `take`/`claim` seguir conversa retomada ou nomear a causa. [src: agent 2026-11-30]
 - **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
 - **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]
@@ -229,7 +227,5 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - Paper search has no working service: Semantic Scholar 429, arXiv timeout (13 Sep). `b20260913-paper-search-has-no-arm`
 
 - scoreboard.tsv grows append-only; test markers accumulate in core/state (16 Oct). `b20260922-state-stores`
-
-- **`git commit` (via rtk, or with `-q`) reports success after a pre-commit refusal** (24 Sep, 11 and 16 Nov). Verify the git log after every commit. `b20260924-rtk-commit-false-ok`
 
 - Empty .git/.codex/.agents/.aws directories appear after Codex runs (7/23 Oct). `b20261007-empty-git-dirs`

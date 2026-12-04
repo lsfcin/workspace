@@ -59,25 +59,13 @@ def remind(session_id: str, target: Path, state: str, iface: Path | None) -> Non
 	the same defect one layer down.
 	"""
 	if state == 'absent' and not announced(session_id, 'nostub', str(target)):
-		# NAMED BUT ABSENT was silent until 2026-08-31, and it is the worst of the states: a current
-		# stub blocks, a stale one warns, and a missing one switches the gate OFF for that file while
-		# the hook still reads as passing. 200 files sat in it across the nested repos. Allow the
-		# read — blocking a reader because a GENERATOR never ran punishes the wrong side — but never
-		# in silence. An EMPTY stub counts as absent: tsc emits a zero-byte .d.ts for a module that
-		# exports nothing, and blocking the source to hand back a blank file is worse than no gate.
-		print(f'ℹ️  NO INTERFACE — {target}\n'
-		      '   Nothing generated a stub, so the interface-first gate is OFF for this file.\n'
-		      f'   Generate: core/run hooks/stubgen/stubs.py {target}')
+		print(f'ℹ️ NO INTERFACE — {target} (run: core/run hooks/stubgen/stubs.py {target})')
 	elif state == 'stale':
-		print(f'⚠️  INTERFACE STALE: {iface}\n'
-		      '   Source was modified after interface was generated.\n'
-		      '   Reading source directly — save the file to regenerate the interface.')
+		print(f'⚠️ INTERFACE STALE: {iface} — reading source; save to regenerate.')
 
 	root = codegraph_root(target)
 	if root is not None and not announced(session_id, 'cg_reminded', str(root)):
-		print('💡 codegraph indexed — explore before reading source:\n'
-		      f'   codegraph explore "<question>" {root}\n'
-		      f'   codegraph query "<symbol>" {root}')
+		print(f'💡 codegraph indexed: codegraph explore "<question>" {root} | query "<symbol>" {root}')
 
 
 def main() -> int:
@@ -119,13 +107,10 @@ def main() -> int:
 	                and feature_law.setting('context-chain-scope', 'full') == 'full')
 	needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id),
 	                       True, gate_context=gate_context)
-	print(f'⛔ READ INTERFACE FIRST — {target}\n'
-	      '   Read these first, in ONE parallel batch, then retry:', file=sys.stderr)
+	print(f'⛔ READ INTERFACE FIRST — {target}: read in 1 batch, then retry:', file=sys.stderr)
 	for path in needed:
-		note = '' if path.name in EXEMPT_NAMES else \
-			'   <- interface; all public signatures without implementation noise'
+		note = '' if path.name in EXEMPT_NAMES else ' (interface)'
 		print(f'   {path}{note}', file=sys.stderr)
-	print('   (Reading the interface unlocks the source for this session.)', file=sys.stderr)
 	return 2
 
 

@@ -167,8 +167,7 @@ def main() -> int:
 				unseen.append(str(ctx))
 	if not unseen:
 		return 0
-	print('CONTEXT GATE (Bash) - command touches files in a subtree whose context', file=sys.stderr)
-	print('is not loaded. Read these CONTEXT.md files with the Read tool, then retry:', file=sys.stderr)
+	print('⛔ CONTEXT GATE (Bash) — Read in 1 batch, then retry:', file=sys.stderr)
 	for ctx in sorted(unseen):
 		print(f'   {ctx}', file=sys.stderr)
 	return 2

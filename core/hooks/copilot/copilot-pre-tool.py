@@ -24,14 +24,17 @@ from copilot_shared import (
 import json
 
 
-def emit_allow(message: str = "") -> None:
+def emit_allow(message: str = "", modified_args: dict[str, Any] | None = None) -> None:
     output: dict[str, Any] = {"continue": True}
     if message:
         output["systemMessage"] = message
+    if modified_args is not None:
+        output["modifiedArgs"] = modified_args
     print(json.dumps(output, ensure_ascii=False))
 
 
 DISPATCH = Path(__file__).resolve().parents[1] / "dispatch.py"
+COMPACT = Path(__file__).resolve().parents[1] / "compact/bash-compact-rewrite.py"
 
 
 def gate(payload: dict[str, Any], tool: str, root: Path, messages: list[str]) -> bool:
@@ -67,7 +70,19 @@ def main() -> int:
         if gate(payload, tool_name, workspace_root, messages):
             return 2
 
-    emit_allow("\n\n".join(messages))
+    modified_args: dict[str, Any] | None = None
+    if command:
+        compact = run_script(COMPACT, {"command": command, "session_id": session_id()}, "Bash", workspace_root)
+        if compact.returncode == 0 and compact.stdout.strip():
+            try:
+                rewritten = json.loads(compact.stdout)["hookSpecificOutput"]["updatedInput"]["command"]
+            except (ValueError, KeyError, TypeError):
+                rewritten = ""
+            if isinstance(rewritten, str) and rewritten and rewritten != command:
+                cmd_key = next((k for k in COMMAND_KEYS if isinstance(tool_input.get(k), str)), "command")
+                modified_args = {**tool_input, cmd_key: rewritten}
+
+    emit_allow("\n\n".join(messages), modified_args=modified_args)
     return 0
 
 

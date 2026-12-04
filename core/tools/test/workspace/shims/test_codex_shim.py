@@ -231,6 +231,17 @@ def test_generator_progress_does_not_enter_model_context(tmp_path, monkeypatch, 
     monkeypatch.setattr(policy.dispatch, 'run_gate', lambda _: (0, '', ''))
     monkeypatch.setattr(policy.subprocess, 'run', lambda *a, **k:
                         subprocess.CompletedProcess([], 0, 'Interface regenerated\n', ''))
-    assert policy.main() == 0
+    monkeypatch.delenv('CLAUDE_TOOL_INPUT', raising=False)
+    monkeypatch.delenv('CLAUDE_TOOL_NAME', raising=False)
+    orig_input = os.environ.get('CLAUDE_TOOL_INPUT')
+    orig_name = os.environ.get('CLAUDE_TOOL_NAME')
+    try:
+        assert policy.main() == 0
+    finally:
+        for k, v in (('CLAUDE_TOOL_INPUT', orig_input), ('CLAUDE_TOOL_NAME', orig_name)):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
     output = json.loads(capsys.readouterr().out)
     assert output == {'systemMessage': 'Interface regenerated'}

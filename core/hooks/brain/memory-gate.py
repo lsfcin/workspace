@@ -50,13 +50,7 @@ def added(data: dict, path: Path) -> list:
 
 inbox = written == 'brain/INBOX.md' and added(data, Path(file_path))
 if written.startswith('brain/memory/') or inbox:
-    block(f"⛔ MEMORY GATE — {written}: " + ("INBOX.md is Lucas's capture; an agent only deletes "
-          "from it." if inbox else "this workspace keeps no memory store."),
-          "   Put the fact where its readers already are:",
-          "     a rule the agent must obey      -> core/norms/, or the SPECS.md that owns it",
-          "     something untrue about the repo -> ISSUES.md",
-          "     work still to do                -> ROADMAP.md",
-          "     what a folder holds or routes   -> that folder's CONTEXT.md",
-          "   Pick the destination yourself and write it there. Do not ask Lucas about memory.")
+    kind = "INBOX.md is Lucas's capture (delete-only)." if inbox else "no memory store."
+    block(f"⛔ MEMORY GATE — {written}: {kind} Route to: core/norms/ | ISSUES.md | ROADMAP.md | CONTEXT.md. Do not ask Lucas.")
 
 sys.exit(0)

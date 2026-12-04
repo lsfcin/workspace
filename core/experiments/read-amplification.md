@@ -73,6 +73,15 @@ Measured the fixed floor loaded per session / post-compaction (`chars / 3.6` tok
 
 `hoist.DESC_LIMIT` remains at `360`: 4 nested git repos under `academy/papers/` hoist 253–316-char blurbs into root-tracked `academy/papers/CONTEXT.md`, so lowering `DESC_LIMIT` below `320` without editing nested repos would fail `test_no_routing_block_publishes_half_a_sentence`.
 
+## Tool-output & gate diet (2026-12-03)
+
+Measured across harnesses before `[session-carry]` (`core/tools/wos/session/trace --commands`, last 8 Antigravity transcripts >150 KB, Codex `session/context`, and `scratch/measure_gates.py` over 17 gate payloads):
+
+- **Baseline volumes:** Claude Code (`18,882` calls / `100,394` stages) is led by `Read` (`18.36M` chars, avg `2,752`) and `Bash` (`16.12M`, avg `1,490`; `head` `6.72M` across `12,576` stages, where `1,053/1,075` = **98%** of recent `head` calls are `| head` pipes rather than file-peek workarounds). Antigravity (`2.72M` compact transcript chars): `read_file` `1.43M`, `run_command` `635k` (`0%` RTK), `SYSTEM_MESSAGE` `392k`. Codex (`21` sessions): `tool exec` `4.77M` (`68.1%`).
+- **5-harness RTK & `git commit` guard (`b20260924-rtk-commit-false-ok`):** Wired [`bash-compact-rewrite.py`](../hooks/compact/bash-compact-rewrite.py) (`has_git_commit()` segment-aware shell parser via `shlex`) into Antigravity (`overwrite.CommandLine`), opencode (`args.command`/`cmd`), and Copilot (`modifiedArgs`), matching Claude and Codex. Live Antigravity `overwrite` added a **90-char** prefix (`A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine.`), so single-line `git status` (`81` chars avg) is skipped there.
+- **Gate message compression:** Shortened the 17 lifecycle gates to 1–2 lines while keeping all gate tags and 1-batch unlock paths: **3,599 → 1,625 chars (−54.8%)** across the measured gate payload suite (`445 passed, 1 skipped` in `gates/` + `shims/`).
+- **Chewer wrappers verdict — none added:** Both external panelists (`sol`, `sonnet-agy` via `delegate/ask`) and the `98%` `| head` finding ruled against new composite wrappers or blind `tool.execute.after` truncation.
+
 ## What changed
 
 - **This is the measurement behind cutting the list.** A line removed from `ROADMAP.md` is not removed once; at 2.5 reads per session it is removed 2.5 times per session, forever. The drain on 2026-08-17 took the file 971 → 828 lines in one sitting.

@@ -141,6 +141,7 @@ export function run(script, payload, canonical, { stdin } = {}) {
   if (!py) return { status: 1, stdout: "", stderr: "workspace-policy: no venv interpreter — run /install" }
   const argv = script.endsWith(".sh") ? ["bash", script] : [py, script]
   if (stdin) {
+    delete env.CLAUDE_TOOL_INPUT
     return spawnSync(argv[0], argv.slice(1), {
       input: json, env, cwd: WORKSPACE, encoding: "utf8",
     })

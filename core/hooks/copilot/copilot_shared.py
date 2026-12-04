@@ -120,6 +120,8 @@ def run_script(script: Path, payload: dict[str, Any], tool_name: str, workspace_
     serialized = json.dumps(payload)
     if via_env:
         env["CLAUDE_TOOL_INPUT"] = serialized
+    else:
+        env.pop("CLAUDE_TOOL_INPUT", None)
     return subprocess.run(
         [interpreter(), str(script)] if script.suffix == ".py" else ["bash", str(script)],
         input=None if via_env else serialized,

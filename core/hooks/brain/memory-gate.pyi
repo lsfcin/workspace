@@ -8,3 +8,4 @@ written: Incomplete
 def added(data: dict, path: Path) -> list: ...
 
 inbox: Incomplete
+kind: Incomplete
