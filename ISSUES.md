@@ -5,6 +5,8 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **Worker com Playwright Firefox estoura 2 GiB do cgroup (`wos-worker`)**: OOM matou Firefox (~230 MB RSS); subir teto p/ browser ou orientar contratos ao Chromium. [src: agent 2026-12-04]
+- **Mensagem do `BRANCH LOCK` não cita o outbox**: recusa nomeia `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]
 - **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso no id antigo até `claim`. Fazer `take`/`claim` seguir conversa retomada ou nomear a causa. [src: agent 2026-11-30]
 - **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
 - **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]

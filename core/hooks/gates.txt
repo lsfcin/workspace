@@ -63,6 +63,7 @@ pre	shell	30	read/pdf-gate.py	blocks	pdf-twin-reads
 pre	read	5	read/handoff-gate.py	blocks	handoff-gate
 pre	read	10	read/context-gate.py	blocks	context-chain
 pre	read	20	read/pre-read.py	blocks	interface-first-reads
+pre	read	25	read/md-read-lod.py	blocks	md-surgical-reads
 pre	read	30	read/pdf-gate.py	blocks	pdf-twin-reads
 pre	write	5	read/handoff-gate.py	blocks	handoff-gate
 pre	write	10	read/context-gate.py	blocks	context-chain

@@ -97,6 +97,9 @@ def first_string(value: Any, keys: tuple[str, ...]) -> str:
 
 def build_payload(file_path: str, tool_input: dict[str, Any]) -> dict[str, Any]:
     payload: dict[str, Any] = {"file_path": file_path, "session_id": session_id()}
+    for key in ("offset", "limit", "startLine", "endLine", "start_line", "end_line"):
+        if tool_input.get(key) not in (None, ""):
+            payload[key] = tool_input[key]
     content = first_string(tool_input, CONTENT_KEYS)
     if content:
         payload["content"] = content

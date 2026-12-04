@@ -95,16 +95,23 @@ def test_a_type_with_no_interface_convention_stays_silent(tmp_path):
     assert result.stdout == '', f'a .md has no interface to miss:\n{result.stdout!r}'
 
 
-def test_a_present_stub_still_blocks(tmp_path):
-    """Guards the guard: if the split had swallowed the gate, every case above would pass."""
+def test_a_present_stub_rewrites_and_fallback_blocks(tmp_path, monkeypatch):
+    """Current stub transparently rewrites to .pyi; WOS_NO_READ_REWRITE=1 blocks on exit 2."""
     source = tmp_path / 'stubbed.py'
     source.write_text('def f(x):\n    return x\n', encoding='utf-8', newline='\n')
-    (tmp_path / 'stubbed.pyi').write_text('def f(x): ...\n', encoding='utf-8', newline='\n')
+    stub = tmp_path / 'stubbed.pyi'
+    stub.write_text('def f(x): ...\n', encoding='utf-8', newline='\n')
 
-    result = _read(source, _session('present-stub'))
+    session = _session('present-stub')
+    result = _read(source, session)
+    assert result.returncode == 0, f'expected transparent rewrite on current stub:\n{result.stderr}'
+    assert json.loads(result.stdout)['hookSpecificOutput']['updatedInput']['file_path'] == str(stub)
+    assert _read(source, session).returncode == 0
 
-    assert result.returncode == 2, 'the interface-first gate must still block on a current stub'
-    assert 'READ INTERFACE FIRST' in result.stderr
+    monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
+    blocked = _read(source, _session('present-stub-fallback'))
+    assert blocked.returncode == 2, 'WOS_NO_READ_REWRITE=1 must still block on a current stub'
+    assert 'READ INTERFACE FIRST' in blocked.stderr
 
 
 def test_the_interface_map_answers_for_javascript(tmp_path):

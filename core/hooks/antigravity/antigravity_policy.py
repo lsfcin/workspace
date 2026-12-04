@@ -30,9 +30,20 @@ def run_gate(script: str, payload: dict[str, Any], tool: str, extra_args: list[s
 def said(msg: str) -> str:
     """A dispatcher's exit-0 stdout is a hookSpecificOutput document; Antigravity wants prose."""
     try:
-        return str(json.loads(msg)["hookSpecificOutput"]["additionalContext"]).strip()
+        hso = json.loads(msg)["hookSpecificOutput"]
+        if isinstance(hso, dict):
+            return str(hso.get("additionalContext") or "").strip()
     except (ValueError, KeyError, TypeError):
-        return msg
+        pass
+    return msg
+
+
+def _read_rewrite(msg: str) -> str:
+    try:
+        fp = json.loads(msg)["hookSpecificOutput"]["updatedInput"]["file_path"]
+        return fp if isinstance(fp, str) else ""
+    except (ValueError, KeyError, TypeError):
+        return ""
 
 
 def _file_payload(name: str, args: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
@@ -40,7 +51,16 @@ def _file_payload(name: str, args: dict[str, Any]) -> tuple[dict[str, Any] | Non
     (`read_file`, `write_file`, `edit_file`) file tool calls to canonical payloads."""
     if name in ("view_file", "read_file"):
         path = args.get("AbsolutePath" if name == "view_file" else "Path", "")
-        return {"file_path": path}, "Read"
+        payload: dict[str, Any] = {"file_path": path}
+        if args.get("StartLine") is not None:
+            payload["offset"] = args["StartLine"]
+            if args.get("EndLine") is not None:
+                payload["limit"] = max(1, int(args["EndLine"]) - int(args["StartLine"]) + 1)
+        elif args.get("EndLine") is not None:
+            payload["limit"] = args["EndLine"]
+        elif args.get("ByteOffset") is not None:
+            payload["offset"] = args["ByteOffset"]
+        return payload, "Read"
     if name in ("replace_file_content", "edit_file"):
         if name == "replace_file_content":
             return {"file_path": args.get("TargetFile", ""),
@@ -101,7 +121,11 @@ def pre_tool(call: dict[str, Any], sid: str) -> dict[str, Any]:
         return {"decision": "deny", "reason": msg or "Blocked by a workspace gate"}
     res: dict[str, Any] = {"decision": "allow"}
     if msg:
-        res["reason"] = said(msg)
+        if prose := said(msg):
+            res["reason"] = prose
+        if tool == "Read" and (rewritten_path := _read_rewrite(msg)):
+            if rewritten_path != str(payload.get("file_path") or ""):
+                res["overwrite"] = {"AbsolutePath" if name == "view_file" else "Path": rewritten_path}
     if name == "run_command":
         if rewritten := _compact_command(str(payload.get("command") or ""), sid):
             res["overwrite"] = {"CommandLine": rewritten}

@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [wos-diet] — the workspace feels heavy, and every cut shrinks every future session
+- [wos-diet] — Session 2 next: `CONTEXT.md` structural hygiene after transparent Read rewrite + Markdown LOD, before `layagrep` calibration and `[session-carry]`
 - [delegate-v1] — half-proven; cutting the WOS is its workbench
-- [session-carry] — test NVIDIA's ~28k auto-compaction responsibly (unblocked now that gate-nearest cuts re-read overhead)
+- [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `CONTEXT.md` hygiene and `layagrep`
 
 ## Measurement — does any of this earn its keep
 
@@ -27,10 +27,10 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
-**🟡 avaliar jevgrep para seleção cirúrgica de arquivos para coding agents**
-*What* — testar o `jevgrep` (ou seu método de busca/indexação focada em agentes) contra os comandos de busca e leitura do WOS (`grep_search`, `find_by_name`, `session/reads`).
-*Why* — Lucas (INBOX 2026-09-30): ferramenta open-source promete reduzir em até ~30% o consumo de tokens/custos por tarefa ao entregar apenas os arquivos exatos ao contexto do modelo.
-*Done when* — teste comparativo medido em 3 tarefas de refatoração no WOS, registrando se houve ganho real sobre a navegação atual por `CONTEXT.md` + ferramentas de busca.
+**🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
+*What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
+*Why* — Lucas (INBOX 2026-09-30; 2026-12-04): busca semântica local pode cortar exploração, mas só deve gerar valor após calibração adequada em cima do repo.
+*Done when* — veredito medido (zero-shot vs calibrado vs baseline) em 5 buscas reais e 3 refatorações no WOS.
 
 **🟡 [stt-desktop-ux] ditado por voz local — próximas extensões (gatilho `"bot ..."`, polimento 3C e Windows)**
 *What* — a feature `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus; `dictate install` recusa nos outros sistemas. Falta: gatilho por palavra-chave (`"bot ..."`), polimento opcional via Ollama em segundo atalho (`3C`, adiado em 2026-12-03: risco de um modelo 4B obedecer prompts de agente e disputa pelos 6 GB de VRAM com o Whisper) e backends Windows/macOS (gravação, injeção no cursor, atalho global, serviço). Decidido 2026-11-30 (Lucas + painel argon): a separação por plataforma só nasce junto com o segundo backend, testado numa máquina Windows real — nada escrito às cegas.
@@ -102,4 +102,5 @@ Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMA
 - **A `needs` column in the feature registry** — 2026-09-17: one `bot` row means no dependency left to declare, and a column with zero filled values is worse than one with a single case.
 - **Rewriting the hooks in a faster language** — 2026-09-21 (Lucas, after the number): the complaint was real (*"toda vez o meu computador fica fritando"*), the cause is not language. `core/experiments/hook-latency.md` measures ~60% of any hook's cost as CPython *starting*, before a gate reads a byte, and says so in one line: the fix that pays is removing processes. The saving already banked came from collapsing PostToolUse into the dispatcher, 1.9x. What is left is `post-edit.sh` doing real work per write (0.155-0.172 s) and a 961-test suite the roundup runs — neither gets faster by being written in something else, and the suite is pytest.
 - **Adopting LoopForge, and a worker heartbeat** — 2026-11-21 (Lucas, panel unanimous): LoopForge is Docker + MySQL beside a craft that already relays files, so its ideas are borrowed, not the platform. A heartbeat says the process lives, not that it progresses; the timeout that kills the process group is the guard. The canary is `echo 'Reply OK.' | core/run tools/delegate/ask --only <worker> -`, never a flag of its own.
+- **TextFold resumido por LLM e `jevgrep` SaaS para `.md` vivos do workspace** — 2026-12-04 (Lucas + sessão `read-lod`): substituídos por LOD determinístico L0/L1/L2 em Python (`md_lod.py`, 0 custo LLM, 0 drift); `layagrep` local calibrado segue em avaliação.
 - **Novos wrappers "mastigadores" (chewers) para Bash e truncamento cego em `tool.execute.after`** — 2026-12-03 (painel `sol` + `sonnet-agy` unânime): 98% (1.053/1.075) dos `head` recentes no Claude Code já são `| head` e wrappers sem tabela no `AGENTS.md` não têm descoberta; truncamento cego sem arquivo recuperável induz reexecuções.

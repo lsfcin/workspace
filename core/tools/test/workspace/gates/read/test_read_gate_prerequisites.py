@@ -107,13 +107,13 @@ def test_a_stub_is_demanded_of_a_read_and_of_nothing_else() -> None:
 
 
 @pytest.mark.parametrize('state,expected_rc,marker', [
-	('current', 2, 'READ INTERFACE FIRST'),
+	('current', 0, 'LOD L0 (interface)'),
 	('stale', 0, 'INTERFACE STALE'),
 	('absent', 0, 'NO INTERFACE'),
 	('none', 0, ''),
 ])
 def test_the_state_a_gate_acts_on_is_the_state_the_chain_reports(state, expected_rc, marker,
-                                                                 tmp_path) -> None:
+                                                                 tmp_path, monkeypatch) -> None:
 	"""`chain.interface_state` is what lets the chain gate speak for the stub gate's prerequisite.
 
 	Both gates read it now, which is what the port bought — the four states used to live twice, once
@@ -136,3 +136,10 @@ def test_the_state_a_gate_acts_on_is_the_state_the_chain_reports(state, expected
 	assert result.returncode == expected_rc
 	if marker:
 		assert marker in (result.stdout + result.stderr)
+	if state == 'current':
+		ui = json.loads(result.stdout)['hookSpecificOutput']['updatedInput']
+		assert ui['file_path'] == str(stub)
+		monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
+		blocked = _run(PRE_READ, source, f'test-{uuid.uuid4()}')
+		assert blocked.returncode == 2
+		assert 'READ INTERFACE FIRST' in blocked.stderr

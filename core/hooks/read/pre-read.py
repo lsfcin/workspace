@@ -8,6 +8,8 @@
 # Every one of them is an import here. Being shell is also what kept the stub map out of Python until
 # stubs.GATE_ON: the four states this gate ranks lived in a `case` no Python caller could ask, so the
 # CONTEXT.md gate could not know a stub was about to block the same Read.
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,9 +20,11 @@ from file_law import is_code_file  # noqa: E402
 from hook_input import (  # noqa: E402
 	announced,
 	capability,
+	is_bounded_read,
 	is_subagent,
 	load_iface_seen,
 	load_seen,
+	mark_iface_seen,
 	parse_stdin,
 )
 from platform_law import WORKSPACE_ROOT  # noqa: E402
@@ -84,6 +88,8 @@ def main() -> int:
 	# A read, by capability — the `file_path` check below is what keeps a directory-wide search out.
 	if capability(tool, tool_input) != 'read':
 		return 0
+	if is_bounded_read(tool_input):
+		return 0
 	raw = str(tool_input.get('file_path', ''))
 	if not raw:
 		return 0
@@ -99,19 +105,30 @@ def main() -> int:
 		remind(session_id, target, state, iface)
 		return 0
 
-	# NAME THE WHOLE SET, NOT THIS GATE'S SLICE. context-gate.py fires on the same Read, also exits 2,
-	# and the harness reports only whichever lands first — measured 2026-09-01, both blocking on one
-	# payload and one message surfacing. A message naming only the stub sends the agent back for the
-	# CONTEXT.md chain on the NEXT turn: five tool calls to read one file, two of them pure retries.
 	gate_context = (feature_law.is_enabled('context-chain')
 	                and feature_law.setting('context-chain-scope', 'full') == 'full')
 	needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id),
 	                       True, gate_context=gate_context)
-	print(f'⛔ READ INTERFACE FIRST — {target}: read in 1 batch, then retry:', file=sys.stderr)
-	for path in needed:
-		note = '' if path.name in EXEMPT_NAMES else ' (interface)'
-		print(f'   {path}{note}', file=sys.stderr)
-	return 2
+	missing_ctx = [p for p in needed if p.name in EXEMPT_NAMES]
+	if missing_ctx or os.environ.get('WOS_NO_READ_REWRITE') == '1':
+		print(f'⛔ READ INTERFACE FIRST — {target}: read in 1 batch, then retry:', file=sys.stderr)
+		for path in needed:
+			note = '' if path.name in EXEMPT_NAMES else ' (interface)'
+			print(f'   {path}{note}', file=sys.stderr)
+		return 2
+
+	mark_iface_seen(session_id, str(iface))
+	note = f'LOD L0 (interface) for {target.name} — repeat Read or pass offset/limit for full source.'
+	if (root := codegraph_root(target)) is not None and not announced(session_id, 'cg_reminded', str(root)):
+		note += f' 💡 codegraph indexed: codegraph explore "<question>" {root} | query "<symbol>" {root}'
+	print(json.dumps({
+		'hookSpecificOutput': {
+			'hookEventName': 'PreToolUse',
+			'updatedInput': {**tool_input, 'file_path': str(iface)},
+			'additionalContext': note,
+		}
+	}))
+	return 0
 
 
 sys.exit(main())

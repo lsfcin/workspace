@@ -96,15 +96,17 @@ def test_it_is_said_once_per_project_per_session(indexed_project) -> None:
 	assert MARKER not in second.stdout, 'a per-project reminder repeated for a second file'
 
 
-def test_a_blocked_read_does_not_spend_the_reminder(indexed_project) -> None:
+def test_a_blocked_read_does_not_spend_the_reminder(indexed_project, monkeypatch) -> None:
 	"""Exit 2 shows stderr, so a stdout reminder there is marked said and never seen. The next read
 	that actually goes through is the one that must carry it."""
 	_stub(indexed_project, 'current')
 	session = f'test-{uuid.uuid4()}'
+	monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
 	blocked = _read(indexed_project / 'mod.py', session)
 	assert blocked.returncode == 2
 	assert MARKER not in blocked.stdout
 
+	monkeypatch.delenv('WOS_NO_READ_REWRITE')
 	(indexed_project / 'plain.py').write_text('def k():\n    return 4\n',
 	                                          encoding='utf-8', newline='\n')
 	assert MARKER in _read(indexed_project / 'plain.py', session).stdout

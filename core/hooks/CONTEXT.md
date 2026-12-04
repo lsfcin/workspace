@@ -38,7 +38,7 @@ Wired via `core.hooksPath` (`pre-commit` across all repos) and per-harness shims
 | [`gates.txt`](gates.txt) | — | — | Lifecycle gate table (moment + capability) read by `dispatch.py` and `trigger_law.py`. |
 | [`generated.txt`](generated.txt) | — | — | Generated files (each naming its generator), exempt from authoring rules (`core/hooks/SPECS.md`). |
 | [`gitignore-exceptions.txt`](gitignore-exceptions.txt) | — | — | Reviewed `<domain>/<dir>` subdirs intentionally kept out of the `.gitignore` allowlist. |
-| [`hook_input.py`](hook_input.py) | [`hook_input.pyi`](hook_input.pyi) | `parse_stdin`, `capability`, `command_only`, `is_subagent`, `normalise` | Shared parser for Claude Code hook stdin JSON — nested (current) and flat (legacy shim) schemas. |
+| [`hook_input.py`](hook_input.py) | [`hook_input.pyi`](hook_input.pyi) | `parse_stdin`, `capability`, `command_only`, `is_bounded_read`, `is_subagent` | Shared parser for Claude Code hook stdin JSON — nested (current) and flat (legacy shim) schemas. |
 | [`limits.env`](limits.env) | — | — | Numeric thresholds for the workspace, read solely through `core/hooks/file_law.py`. |
 | [`platform_law.py`](platform_law.py) | [`platform_law.pyi`](platform_law.pyi) | `venv_script`, `interpreter`, `session_state`, `system_temp`, `scratch_root` | The platform boundary: the one file in this workspace allowed to know what an operating system is. |
 | [`post-commit`](post-commit) | — | — | auto-push feature/*. Same handoff as pre-commit beside it. Never blocks: git ignores a post-commit's exit status, and every failure here is a warning. |

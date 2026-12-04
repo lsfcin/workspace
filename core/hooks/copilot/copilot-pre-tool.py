@@ -13,6 +13,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).parent))
 from copilot_shared import (
     COMMAND_KEYS,
+    PATH_KEYS,
     build_payload,
     collect_paths,
     first_string,
@@ -37,11 +38,24 @@ DISPATCH = Path(__file__).resolve().parents[1] / "dispatch.py"
 COMPACT = Path(__file__).resolve().parents[1] / "compact/bash-compact-rewrite.py"
 
 
-def gate(payload: dict[str, Any], tool: str, root: Path, messages: list[str]) -> bool:
+def gate(payload: dict[str, Any], tool: str, root: Path, messages: list[str],
+         rewritten_reads: list[str] | None = None) -> bool:
     """One dispatcher run over one canonical payload. True when it blocked."""
     result = run_script(DISPATCH, payload, tool, root)
-    if result.stdout.strip():
-        messages.append(result.stdout.strip())
+    out = result.stdout.strip()
+    if out:
+        try:
+            hso = json.loads(out).get("hookSpecificOutput")
+            if isinstance(hso, dict):
+                if isinstance(hso.get("additionalContext"), str) and hso["additionalContext"].strip():
+                    messages.append(hso["additionalContext"].strip())
+                fp = (hso.get("updatedInput") or {}).get("file_path")
+                if rewritten_reads is not None and isinstance(fp, str) and fp and fp != payload.get("file_path"):
+                    rewritten_reads.append(fp)
+            else:
+                messages.append(out)
+        except ValueError:
+            messages.append(out)
     if result.returncode == 2:
         forward_block(result)
         return True
@@ -61,13 +75,14 @@ def main() -> int:
     messages: list[str] = []
 
     command = first_string(tool_input, COMMAND_KEYS)
+    rewritten_reads: list[str] = []
     if command:
         payloads = [{"command": command, "session_id": session_id()}]
     else:
         payloads = [build_payload(p, tool_input) for p in collect_paths(workspace_root, tool_input)]
 
     for payload in payloads:
-        if gate(payload, tool_name, workspace_root, messages):
+        if gate(payload, tool_name, workspace_root, messages, None if command else rewritten_reads):
             return 2
 
     modified_args: dict[str, Any] | None = None
@@ -81,6 +96,9 @@ def main() -> int:
             if isinstance(rewritten, str) and rewritten and rewritten != command:
                 cmd_key = next((k for k in COMMAND_KEYS if isinstance(tool_input.get(k), str)), "command")
                 modified_args = {**tool_input, cmd_key: rewritten}
+    elif len(rewritten_reads) == 1 and len(payloads) == 1:
+        path_key = next((k for k in PATH_KEYS if isinstance(tool_input.get(k), str)), "file_path")
+        modified_args = {**tool_input, path_key: rewritten_reads[0]}
 
     emit_allow("\n\n".join(messages), modified_args=modified_args)
     return 0

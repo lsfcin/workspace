@@ -38,6 +38,7 @@ setting	github-owner	lsfcin
 setting	context-chain-scope	nearest
 toggle	context-chain	on
 toggle	interface-first-reads	on
+toggle	md-surgical-reads	on
 toggle	pdf-twin-reads	on
 toggle	interface-stubs	on
 toggle	routing-tables	on
