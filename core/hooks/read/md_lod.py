@@ -104,14 +104,6 @@ def build_lod(target: Path, text: str | None = None) -> str:
 	size = len(raw.encode('utf-8')) if text is not None else target.stat().st_size
 	max_line = max((len(ln) for ln in lines), default=0)
 
-	hint = (f'Next: read a slice with offset/limit (or StartLine/EndLine), or repeat Read on {target} for full file.'
-	        if size <= HARD_CAP_BYTES else
-	        'Next (>50 KB): read a slice with offset/limit (or StartLine/EndLine), or search with grep.')
-	header = [f'# LOD L0/L1 — {target.name} ({total} lines, {size / 1024:.1f} KB)', f'# Path: {target}', hint]
-	if max_line > 4096:
-		header.append(f'Note: max line is {max_line} chars; prefer grep or narrow line ranges.')
-	header.append('')
-
 	heads = _headings(lines)
 	if len(heads) > MAX_OUTLINE:
 		for depth in (2, 1):
@@ -142,7 +134,15 @@ def build_lod(target: Path, text: str | None = None) -> str:
 				body.extend(_subdivide_flat(lines, start + 1, end, 4 if len(heads) > 20 else 12))
 		if omitted:
 			body.append(f'... ({omitted} more headings truncated; use grep for specifics)')
-	return '\n'.join(header + body) + '\n'
+
+	hint = (f'Next: pass offset/limit (or StartLine/EndLine) on {target} for a slice, or repeat Read on {target} for full file.'
+	        if size <= HARD_CAP_BYTES else
+	        f'Next (>50 KB): pass offset/limit (or StartLine/EndLine) on {target} for a slice, or search {target} with grep.')
+	footer = ['', f'# LOD: summary of {target} ({total} lines, {size / 1024:.1f} KB) — levels: summary | full']
+	if max_line > 4096:
+		footer.append(f'Note: max line is {max_line} chars; prefer grep or narrow line ranges.')
+	footer.append(hint)
+	return '\n'.join(body + footer) + '\n'
 
 
 def write_lod_file(target: Path, text: str | None = None) -> Path:

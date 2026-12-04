@@ -4,6 +4,7 @@ import os
 import subprocess
 import uuid
 from functools import partial
+from pathlib import Path
 
 import pytest
 
@@ -176,7 +177,8 @@ def test_pre_read_omits_context_chain_when_off_or_nearest(context_chain_scope, m
     res_nearest = _run('pre-read', 'Read', read, session)
     assert res_nearest.returncode == 0
     ui_nearest = json.loads(res_nearest.stdout)['hookSpecificOutput']['updatedInput']
-    assert ui_nearest['file_path'] == str(stub)
+    rewritten = Path(ui_nearest['file_path'])
+    assert rewritten.parent.name == 'wos-lod' and stub.read_text(encoding='utf-8').strip() in rewritten.read_text(encoding='utf-8')
 
     monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
     res_fallback = _run('pre-read', 'Read', read, f'{session}-fb')

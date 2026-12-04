@@ -205,6 +205,19 @@ def mark_md_lod_seen(session_id: str, path: str) -> None:
 	_mark(session_id, 'md_lod_seen', path)
 
 
+def mark_lod_pending(session_id: str, path: str) -> None:
+	_mark(session_id, 'lod_pending', path)
+
+
+def consume_lod_pending(session_id: str, path: str) -> bool:
+	entry = store(session_id, 'lod_pending') / hashlib.sha1(path.encode('utf-8')).hexdigest()[:16]
+	try:
+		entry.unlink()
+		return True
+	except OSError:
+		return False
+
+
 def announced(session_id: str, kind: str, key: str) -> bool:
 	"""True when `key` has already been said this session — and records it when it has not.
 

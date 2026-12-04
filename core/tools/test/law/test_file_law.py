@@ -150,6 +150,7 @@ NOT_THE_CODE_LAW = {
     'stubgen/stubs.py':               'STUBBED — types that have a generated interface, narrower '
                                       'than "code": .sh and .css are code files nothing stubs, '
                                       'and .dart is stubbed by dart-api-extract, not from here',
+    'read/code_lod.py':               'COMMENT_PREFIX — comment token per stubbed language, not file-ness',
 }
 
 

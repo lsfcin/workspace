@@ -53,6 +53,10 @@ def test_build_lod_ignores_fenced_headings_and_subdivides_flat_shapes(tmp_path: 
     doc.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
 
     out = md_lod.build_lod(doc)
+    lines_out = out.splitlines()
+    assert lines_out[0].startswith('L')
+    assert lines_out[-2].startswith('# LOD: summary of')
+    assert lines_out[-1].startswith('Next:')
     assert 'NOT A HEADING' not in out
     assert '## Open' in out
     assert 'items:' in out
@@ -142,8 +146,9 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
     )
     assert disp.returncode == 0
     hso = json.loads(disp.stdout)['hookSpecificOutput']
-    assert hso['updatedInput']['file_path'] == str(stub)
-    assert 'LOD L0' in hso['additionalContext']
+    disp_fp = Path(hso['updatedInput']['file_path'])
+    assert disp_fp.parent.name == 'wos-lod' and 'def f(x: int) -> int: ...' in disp_fp.read_text(encoding='utf-8')
+    assert 'LOD: interface' in hso['additionalContext']
 
     # Antigravity: unbounded -> overwrite Path; bounded StartLine/EndLine -> no overwrite.
     agy = WORKSPACE_ROOT / 'core/hooks/antigravity/antigravity_policy.py'
@@ -153,7 +158,8 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
             'name': 'read_file', 'args': {'Path': str(src)}}}),
         capture_output=True, text=True, cwd=str(WORKSPACE_ROOT), env=env, encoding='utf-8',
     )
-    assert json.loads(agy_rw.stdout).get('overwrite') == {'Path': str(stub)}
+    agy_fp = Path(json.loads(agy_rw.stdout).get('overwrite', {}).get('Path', ''))
+    assert agy_fp.parent.name == 'wos-lod' and 'LOD: interface of' in agy_fp.read_text(encoding='utf-8')
     agy_bd = subprocess.run(
         [interpreter(), str(agy), 'PreToolUse'],
         input=json.dumps({'conversationId': _session('agyb'), 'toolCall': {
@@ -170,7 +176,8 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
                           'tool_input': {'filePath': str(src)}}),
         capture_output=True, text=True, cwd=str(WORKSPACE_ROOT), env=env, encoding='utf-8',
     )
-    assert json.loads(cop_rw.stdout).get('modifiedArgs') == {'filePath': str(stub)}
+    cop_fp = Path(json.loads(cop_rw.stdout).get('modifiedArgs', {}).get('filePath', ''))
+    assert cop_fp.parent.name == 'wos-lod' and 'def f(x: int) -> int: ...' in cop_fp.read_text(encoding='utf-8')
 
     # OpenCode: unbounded read mutates args.filePath in place.
     plugin = (WORKSPACE_ROOT / '.opencode/plugins/workspace-policy.js').as_uri()
@@ -181,7 +188,8 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
     oc = subprocess.run(['node', '--input-type=module', '-e', js, plugin, str(src)],
                         capture_output=True, text=True, cwd=str(WORKSPACE_ROOT), env=env, encoding='utf-8')
     assert oc.returncode == 0, oc.stderr
-    assert json.loads(oc.stdout)['filePath'] == str(stub)
+    oc_fp = Path(json.loads(oc.stdout)['filePath'])
+    assert oc_fp.parent.name == 'wos-lod' and 'def f(x: int) -> int: ...' in oc_fp.read_text(encoding='utf-8')
 
     # Codex: native Read rewrites updatedInput; shell `cat` sets WOS_NO_READ_REWRITE=1 and blocks.
     codex = WORKSPACE_ROOT / 'core/hooks/codex/policy.py'
@@ -192,7 +200,8 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
                           'tool_input': {'file_path': str(src)}}),
         capture_output=True, text=True, cwd=str(WORKSPACE_ROOT), env=env, encoding='utf-8',
     )
-    assert json.loads(cdx_rw.stdout)['hookSpecificOutput']['updatedInput']['file_path'] == str(stub)
+    cdx_fp = Path(json.loads(cdx_rw.stdout)['hookSpecificOutput']['updatedInput']['file_path'])
+    assert cdx_fp.parent.name == 'wos-lod' and 'def f(x: int) -> int: ...' in cdx_fp.read_text(encoding='utf-8')
     cdx_cat = subprocess.run(
         [interpreter(), str(codex)],
         input=json.dumps({'session_id': _session('cdxcat'), 'cwd': str(tmp_path),

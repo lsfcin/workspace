@@ -16,15 +16,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import feature_law  # noqa: E402
 from chain import EXEMPT_NAMES, interface_state, prerequisites  # noqa: E402
+from code_lod import record_lod_event, source_from_lod, write_code_lod  # noqa: E402
 from file_law import is_code_file  # noqa: E402
 from hook_input import (  # noqa: E402
 	announced,
 	capability,
+	consume_lod_pending,
 	is_bounded_read,
 	is_subagent,
 	load_iface_seen,
 	load_seen,
 	mark_iface_seen,
+	mark_lod_pending,
 	parse_stdin,
 )
 from platform_law import WORKSPACE_ROOT  # noqa: E402
@@ -88,8 +91,6 @@ def main() -> int:
 	# A read, by capability — the `file_path` check below is what keeps a directory-wide search out.
 	if capability(tool, tool_input) != 'read':
 		return 0
-	if is_bounded_read(tool_input):
-		return 0
 	raw = str(tool_input.get('file_path', ''))
 	if not raw:
 		return 0
@@ -97,37 +98,100 @@ def main() -> int:
 		target = Path(raw).resolve()
 	except OSError:
 		return 0
+	if target.parent.name == 'wos-lod':
+		if target.name.endswith('.summary.py') and (info := source_from_lod(target)) and info[0] == 'summary':
+			orig = info[1]
+			try:
+				orig_sz = orig.stat().st_size if orig.is_file() else 0
+				srv_sz = target.stat().st_size if target.is_file() else 0
+			except OSError:
+				orig_sz, srv_sz = 0, 0
+			record_lod_event(session_id, 'code', 'summary', orig, orig_sz, srv_sz)
+		return 0
+	if is_bounded_read(tool_input):
+		consume_lod_pending(session_id, str(target))
+		_, b_iface = interface_state(target)
+		if b_iface is not None and str(b_iface) in load_iface_seen(session_id):
+			try:
+				orig_sz = target.stat().st_size if target.is_file() else 0
+			except OSError:
+				orig_sz = 0
+			record_lod_event(session_id, 'code', 'slice', target, orig_sz, 0)
+		return 0
 
 	# A facade IS its own interface, and a type carrying no interface convention has nothing to say.
 	# Both are `none`, and silence is correct for both.
 	state, iface = interface_state(target)
-	if state != 'current' or str(iface) in load_iface_seen(session_id):
+	if state == 'none':
+		return 0
+	try:
+		orig_sz = target.stat().st_size if target.is_file() else 0
+	except OSError:
+		orig_sz = 0
+	if str(iface) in load_iface_seen(session_id):
+		consume_lod_pending(session_id, str(target))
+		record_lod_event(session_id, 'code', 'full', target, orig_sz, orig_sz)
 		remind(session_id, target, state, iface)
 		return 0
 
-	gate_context = (feature_law.is_enabled('context-chain')
-	                and feature_law.setting('context-chain-scope', 'full') == 'full')
-	needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id),
-	                       True, gate_context=gate_context)
-	missing_ctx = [p for p in needed if p.name in EXEMPT_NAMES]
-	if missing_ctx or os.environ.get('WOS_NO_READ_REWRITE') == '1':
-		print(f'⛔ READ INTERFACE FIRST — {target}: read in 1 batch, then retry:', file=sys.stderr)
-		for path in needed:
-			note = '' if path.name in EXEMPT_NAMES else ' (interface)'
-			print(f'   {path}{note}', file=sys.stderr)
-		return 2
+	if state == 'current':
+		gate_context = (feature_law.is_enabled('context-chain')
+		                and feature_law.setting('context-chain-scope', 'full') == 'full')
+		needed = prerequisites(target, load_seen(session_id), load_iface_seen(session_id),
+		                       True, gate_context=gate_context)
+		missing_ctx = [p for p in needed if p.name in EXEMPT_NAMES]
+		if missing_ctx or os.environ.get('WOS_NO_READ_REWRITE') == '1':
+			print(f'⛔ READ INTERFACE FIRST — {target}: read in 1 batch, then retry:', file=sys.stderr)
+			for path in needed:
+				note = '' if path.name in EXEMPT_NAMES else ' (interface)'
+				print(f'   {path}{note}', file=sys.stderr)
+			return 2
+		lod = write_code_lod(target, iface, state)
+		if lod is None:
+			return 0
+		lod_iface, lod_summary = lod
+		mark_iface_seen(session_id, str(iface))
+		mark_lod_pending(session_id, str(target))
+		record_lod_event(session_id, 'code', 'interface', target, orig_sz, lod_iface.stat().st_size)
+		levels = 'summary/slice/full' if lod_summary else 'slice/full'
+		note = f'LOD: interface of {target.name} — see footer for {levels}.'
+		if (root := codegraph_root(target)) is not None and not announced(session_id, 'cg_reminded', str(root)):
+			note += f' 💡 codegraph indexed: codegraph explore "<question>" {root} | query "<symbol>" {root}'
+		print(json.dumps({
+			'hookSpecificOutput': {
+				'hookEventName': 'PreToolUse',
+				'updatedInput': {**tool_input, 'file_path': str(lod_iface)},
+				'additionalContext': note,
+			}
+		}))
+		return 0
 
-	mark_iface_seen(session_id, str(iface))
-	note = f'LOD L0 (interface) for {target.name} — repeat Read or pass offset/limit for full source.'
-	if (root := codegraph_root(target)) is not None and not announced(session_id, 'cg_reminded', str(root)):
-		note += f' 💡 codegraph indexed: codegraph explore "<question>" {root} | query "<symbol>" {root}'
-	print(json.dumps({
-		'hookSpecificOutput': {
-			'hookEventName': 'PreToolUse',
-			'updatedInput': {**tool_input, 'file_path': str(iface)},
-			'additionalContext': note,
-		}
-	}))
+	if target.suffix == '.py' and os.environ.get('WOS_NO_READ_REWRITE') != '1':
+		lod = write_code_lod(target, iface, state)
+		if lod is not None:
+			lod_iface, lod_summary = lod
+			mark_iface_seen(session_id, str(iface))
+			mark_lod_pending(session_id, str(target))
+			record_lod_event(session_id, 'code', 'interface', target, orig_sz, lod_iface.stat().st_size)
+			notes: list[str] = []
+			if state == 'absent' and not announced(session_id, 'nostub', str(target)):
+				notes.append(f'ℹ️ NO INTERFACE — {target} (run: core/run hooks/stubgen/stubs.py {target})')
+			elif state == 'stale':
+				notes.append(f'⚠️ INTERFACE STALE: {iface} — reading AST interface; save to regenerate.')
+			levels = 'summary/slice/full' if lod_summary else 'slice/full'
+			notes.append(f'LOD: interface (AST) of {target.name} — see footer for {levels}.')
+			if (root := codegraph_root(target)) is not None and not announced(session_id, 'cg_reminded', str(root)):
+				notes.append(f'💡 codegraph indexed: codegraph explore "<question>" {root} | query "<symbol>" {root}')
+			print(json.dumps({
+				'hookSpecificOutput': {
+					'hookEventName': 'PreToolUse',
+					'updatedInput': {**tool_input, 'file_path': str(lod_iface)},
+					'additionalContext': ' '.join(notes),
+				}
+			}))
+			return 0
+
+	remind(session_id, target, state, iface)
 	return 0
 
 

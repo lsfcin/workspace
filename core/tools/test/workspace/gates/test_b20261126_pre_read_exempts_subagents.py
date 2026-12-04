@@ -2,6 +2,7 @@
 import json
 import subprocess
 import uuid
+from pathlib import Path
 
 from conftest import WORKSPACE_ROOT
 
@@ -31,7 +32,8 @@ def test_subagent_read_on_unread_current_stub_is_exempt_while_main_session_rewri
 
     main = _read(source, _session('main-read'))
     assert main.returncode == 0
-    assert json.loads(main.stdout)['hookSpecificOutput']['updatedInput']['file_path'] == str(stub)
+    rewritten = Path(json.loads(main.stdout)['hookSpecificOutput']['updatedInput']['file_path'])
+    assert rewritten.parent.name == 'wos-lod' and 'def f(x): ...' in rewritten.read_text(encoding='utf-8')
 
     monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
     blocked = _read(source, _session('main-read-fallback'))

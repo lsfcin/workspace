@@ -47,7 +47,7 @@ def main() -> int:
 		return 0
 	if not target.is_relative_to(WORKSPACE_ROOT):
 		return 0
-	if target.name in EXEMPT_NAMES:
+	if target.name in EXEMPT_NAMES or target.parent.name == 'wos-lod':
 		return 0
 	if SKIP_PARTS.intersection(target.parts):
 		return 0

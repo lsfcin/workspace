@@ -107,7 +107,7 @@ def test_a_stub_is_demanded_of_a_read_and_of_nothing_else() -> None:
 
 
 @pytest.mark.parametrize('state,expected_rc,marker', [
-	('current', 0, 'LOD L0 (interface)'),
+	('current', 0, 'LOD: interface'),
 	('stale', 0, 'INTERFACE STALE'),
 	('absent', 0, 'NO INTERFACE'),
 	('none', 0, ''),
@@ -138,7 +138,8 @@ def test_the_state_a_gate_acts_on_is_the_state_the_chain_reports(state, expected
 		assert marker in (result.stdout + result.stderr)
 	if state == 'current':
 		ui = json.loads(result.stdout)['hookSpecificOutput']['updatedInput']
-		assert ui['file_path'] == str(stub)
+		rewritten = Path(ui['file_path'])
+		assert rewritten.parent.name == 'wos-lod' and 'def f() -> int: ...' in rewritten.read_text(encoding='utf-8')
 		monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')
 		blocked = _run(PRE_READ, source, f'test-{uuid.uuid4()}')
 		assert blocked.returncode == 2

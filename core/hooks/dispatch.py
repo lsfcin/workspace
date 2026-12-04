@@ -200,7 +200,10 @@ def main() -> int:
 			continue
 		if err.strip():
 			sys.stderr.write(err)
+		prev_ui = dict(updated_input)
 		collect(out, messages, updated_input if moment == 'pre' else None)
+		if moment == 'pre' and updated_input != prev_ui and feature != '-':
+			scoreboard.record(feature, 'found')
 
 	emit(messages, event, updated_input or None)
 	return 1 if failed else 0

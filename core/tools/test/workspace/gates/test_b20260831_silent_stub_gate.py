@@ -15,6 +15,7 @@ import json
 import subprocess
 import sys
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 
 from conftest import WORKSPACE_ROOT
@@ -105,7 +106,8 @@ def test_a_present_stub_rewrites_and_fallback_blocks(tmp_path, monkeypatch):
     session = _session('present-stub')
     result = _read(source, session)
     assert result.returncode == 0, f'expected transparent rewrite on current stub:\n{result.stderr}'
-    assert json.loads(result.stdout)['hookSpecificOutput']['updatedInput']['file_path'] == str(stub)
+    rewritten = Path(json.loads(result.stdout)['hookSpecificOutput']['updatedInput']['file_path'])
+    assert rewritten.parent.name == 'wos-lod' and 'def f(x): ...' in rewritten.read_text(encoding='utf-8')
     assert _read(source, session).returncode == 0
 
     monkeypatch.setenv('WOS_NO_READ_REWRITE', '1')

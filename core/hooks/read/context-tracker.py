@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import feature_law  # noqa: E402
 import read_matrix  # noqa: E402
-from hook_input import capability, mark_iface_seen, mark_seen, normalise, parse_stdin
+from hook_input import capability, consume_lod_pending, mark_iface_seen, mark_seen, normalise, parse_stdin
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
 IFACE_SUFFIXES = ('.d.ts', '.pyi', '.dart.api', '.texif', '.csvif')
@@ -45,6 +45,8 @@ def main() -> int:
 	if not raw:
 		return 0
 	path = normalise(raw)
+	if Path(path).parent.name == 'wos-lod' or consume_lod_pending(session_id, path):
+		return 0
 	# COUNTED FOR EVERY FILE, not only the three shapes below: this hook is the one place every
 	# harness passes through on a read, which is what makes the count travel where
 	# core/tools/wos/session/reads cannot — that family replays a transcript one vendor writes.
