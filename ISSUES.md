@@ -5,12 +5,13 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **Stubs em 6 repos pendentes**: `docs-ufrpe` (branch pushada sem merge), `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics` (trees sujos/feature); `pls-pix`/`wos-ablation` com blurb local. [src: agent 2026-12-04]
-- **Worker com Playwright Firefox estoura 2 GiB do cgroup (`wos-worker`)**: OOM matou Firefox (~230 MB RSS); subir teto p/ browser ou orientar contratos ao Chromium. [src: agent 2026-12-04]
-- **Mensagem do `BRANCH LOCK` não cita o outbox**: recusa nomeia `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]
-- **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso no id antigo até `claim`. Fazer `take`/`claim` seguir conversa retomada ou nomear a causa. [src: agent 2026-11-30]
-- **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou linha em `studies/CONTEXT.md` e stub, cobrado pelo Read gate. [src: agent 2026-12-01]
-- **`memory-reminder` mistura CLI ativo (>1 dia) e daemon do Codex com sessões abandonadas**: flaggou `claude` ativo (1,6% CPU) e `codex app-server --managed-daemon`. Filtrar por ociosidade (mtime/CPU) e encerrar daemon ocioso. [src: agent 2026-12-03]
+- **`context-inject` (D1) injeta `CONTEXT.md` de espelhos untracked** (`.agents/skills/CONTEXT.md`): pular espelhos em `context-tracker.py`. [src: agent 2026-12-07]
+- **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics` (sujos/feature); `pls-pix`/`wos-ablation` com blurb local. [src: agent 2026-12-04]
+- **Worker Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou usar Chromium. [src: agent 2026-12-04]
+- **Mensagem do `BRANCH LOCK` omite o outbox**: cita `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]
+- **Branch lock órfão ao mudar `session_id` no resume**: `isoroll-content` ficou preso até `claim`. [src: agent 2026-11-30]
+- **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou stub cobrado pelo Read gate. [src: agent 2026-12-01]
+- **`memory-reminder` mistura CLI ativo e daemon Codex com sessões abandonadas**: filtrar por CPU/mtime e fechar daemon ocioso. [src: agent 2026-12-03]
 - **`is_twin` só aceita `source: ../<stem>.pdf`**: twin de .doc/.docx não é isento dos tetos. Aceitar, com caso em `test_pdf_twin.py`. [src: agent 2026-11-26]
 - **Processo de agente sem prazo**: o `memory-reminder` nomeia CLIs vivos há um dia, mas um `&` de agente (Foundry, 6 dias) segue sem prazo: `systemd-run --user --collect -p RuntimeMaxSec=`. [src: agent 2026-11-26]
 - **aiwbot vaza memória** (3,7 GiB em 2 h): `MemoryMax=1G` agora o reinicia; o vazamento segue sem causa. [src: agent 2026-11-26]

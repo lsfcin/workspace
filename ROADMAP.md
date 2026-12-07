@@ -10,8 +10,8 @@
 
 ## Agora
 
+- [context-inject-ablation] — next session: plan 3-arm study (`full` vs `nearest` vs `none`), audit code + papers `CONTEXT.md` chains, and decide ordering vs `[wos-diet]`
 - [wos-diet] — `[lod-friendly-md]` → `layagrep` + RLCD, before `[session-carry]`
-- [delegate-v1] — half-proven; cutting the WOS is its workbench
 - [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `CONTEXT.md` hygiene and `layagrep`
 
 ## Measurement — does any of this earn its keep
@@ -26,6 +26,11 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *What* — benchmark against our baseline (`CONTEXT.md` chain, interface-first read, handoff): `briefd` (git-backed MCP corpus bundle), cheap decide-only model, GlitchCatClub *state file* (compact live state vs native compaction/handoff), and **NVIDIA's ~28k-token aggressive auto-compaction** (reported equal/better quality + steep cost cut; lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). Responsible WOS test protocol: (1) measure each harness's fixed prompt/tool overhead floor first (test fixed 28k vs floor+28k vs default); (2) account for `precompact-wipe.py` re-reads (now cheaper under `gate-nearest`); (3) paired A/B on 3 multi-step tasks measuring blind quality, fact/invariant loss, cache/total cost, and state-file vs native summaries; (4) check which harnesses expose an auto-compact threshold knob. Refs: `core/refs/REFS.md`.
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
+
+**🟡 [context-inject-ablation] experimento científico 3 braços (`full` vs `nearest` vs `none`) em código e escrita de artigo**
+*What* — auditar/melhorar as `CONTEXT.md` chains de código e artigos, desenhar experimento controlado de 3 braços (`full` chain, `nearest`, `none`) em tarefas reais (codificação, trabalhos relacionados, seleção de veículo top e escrita de artigo, cada braço gerando código + rascunho de artigo), e decidir ordem frente a `[wos-diet]`/`[session-carry]`.
+*Why* — provar empiricamente qual modo de injeção de contexto realmente vence em qualidade e custo, com um artigo publicável como subproduto (Lucas, 2026-12-07).
+*Done when* — protocolo científico aprovado, `CONTEXT.md` chains revisadas e veredito medido dos 3 braços registrado (alimentando `academy/papers/`).
 
 **🟡 [lod-friendly-md] convenção e auditoria de `.md` longos para o outline LOD**
 *What* — convenção curta e auditoria sobre `.md` elegíveis (`>=150L` ou `>=6 KB`) para que frontmatter, títulos e 1ª frase de seção maximizem sinal no outline do `md_lod.py` sem abrir `full`.
