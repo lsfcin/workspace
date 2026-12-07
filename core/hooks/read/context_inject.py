@@ -30,14 +30,22 @@ def _inject_grace() -> float:
 		return DEFAULT_BATCH_GRACE
 
 
-def _inject_entry(session_id: str, ctx: Path | str) -> Path:
+def _inject_entry(session_id: str, ctx: Path | str, *, head_only: bool = False) -> Path:
 	norm = normalise(str(ctx))
-	return store(session_id, 'ctx_inject') / hashlib.sha1(norm.encode('utf-8')).hexdigest()[:16]
+	stem = hashlib.sha1(norm.encode('utf-8')).hexdigest()[:16]
+	return store(session_id, 'ctx_inject') / (f'{stem}.head' if head_only else stem)
 
 
-def claim_inject(session_id: str, ctx: Path | str, *, batch_guard: bool = True) -> bool:
+def has_inject_claim(session_id: str, ctx: Path | str, *, head_only: bool = False) -> bool:
+	return _inject_entry(session_id, ctx, head_only=head_only).exists()
+
+
+def claim_inject(session_id: str, ctx: Path | str, *, batch_guard: bool = True,
+                 head_only: bool = False) -> bool:
 	"""Kernel-atomic claim via O_CREAT|O_EXCL: True for exactly one caller per session+CONTEXT.md."""
-	norm, entry = normalise(str(ctx)), _inject_entry(session_id, ctx)
+	if head_only and has_inject_claim(session_id, ctx, head_only=False):
+		return False
+	norm, entry = normalise(str(ctx)), _inject_entry(session_id, ctx, head_only=head_only)
 	ts = time.time() if batch_guard else 0.0
 	try:
 		entry.parent.mkdir(parents=True, exist_ok=True)
@@ -168,8 +176,9 @@ def _trim_routing(raw: str, idx: int, rel_path: str, ctx: Path, cap: int,
 
 def format_context_inject(ctx: Path, cap: int = INJECT_MAX_BYTES,
                           max_rows: int = INJECT_MAX_ROWS,
-                          scores: dict[str, int] | None = None) -> str:
-	"""Format one CONTEXT.md for transparent delivery; rank & trim large tables by read_matrix."""
+                          scores: dict[str, int] | None = None, *,
+                          head_only: bool = False, routing_only: bool = False) -> str:
+	"""Format one CONTEXT.md for transparent delivery; supports ancestor head-only and routing-only upgrade."""
 	try:
 		raw = ctx.read_text(encoding='utf-8', errors='replace')
 	except OSError:
@@ -179,6 +188,20 @@ def format_context_inject(ctx: Path, cap: int = INJECT_MAX_BYTES,
 		return ''
 	rel_path = ctx.relative_to(WORKSPACE_ROOT).as_posix() if ctx.is_relative_to(WORKSPACE_ROOT) else str(ctx)
 	idx = raw.find('<!-- routing:start -->')
+	if head_only:
+		head = (raw[:idx] if idx != -1 else raw).strip()
+		if len(head.encode('utf-8')) > cap:
+			head = head[:cap].rstrip() + '\n...'
+		if idx != -1:
+			rline = raw[:idx].count('\n') + 1
+			head = f'{head}\n\n_(ancestor head only — routing omitted; Read `{rel_path}` from line {rline} if needed)_'
+		return f'[WOS context — {rel_path} (ancestor head; loaded)]\n{head}'
+	if routing_only:
+		if idx == -1 or not _parse_routing_tables(raw[idx:]):
+			return ''
+		trimmed = _trim_routing(raw, idx, rel_path, ctx, cap, max_rows, scores)
+		body = trimmed[trimmed.find('## Routing'):] if '## Routing' in trimmed else trimmed
+		return f'[WOS context — {rel_path} (routing; head already loaded)]\n{body}'
 	row_count = sum(len(r) for _, r in _parse_routing_tables(raw[idx:])) if idx != -1 else 0
 	if len(text.encode('utf-8')) > cap or (idx != -1 and row_count > max_rows):
 		if idx != -1:
@@ -198,14 +221,14 @@ def emit_block_with_context(header: str, needed: list[Path], session_id: str,
 		for path in needed:
 			print(f'   {path}{(notes or {}).get(path, "")}', file=sys.stderr)
 		return
-	bodies: list[str] = []
-	any_batch_dup = False
-	for path in needed:
-		if path.name != 'CONTEXT.md':
-			continue
+	bodies, any_batch_dup = [], False
+	ctx_paths = [p for p in needed if p.name == 'CONTEXT.md']
+	leaf = ctx_paths[-1] if ctx_paths else None
+	for path in ctx_paths:
+		anc = (not nearest) and path != leaf
 		if inject_pending_in_batch(session_id, path):
 			any_batch_dup = True
-		elif (body := format_context_inject(path)) and claim_inject(session_id, path):
+		elif (body := format_context_inject(path, head_only=anc)) and claim_inject(session_id, path, head_only=anc):
 			mark_seen(session_id, normalise(str(path)))
 			bodies.append(body)
 	prefix = header.split(' — ', 1)[0]

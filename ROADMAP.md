@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [context-inject-ablation] — next session: literature review (incl. Jake van Clief arXiv + ETH `evaluating-agents-md`) and freeze 3-variant (`full` D3 vs `nearest` D3 vs `none`) protocol
+- [context-inject-ablation] — next session: execute Phase 1 GPT 3-level pilot (`sh academy/papers/wos-ablation/exp-2026-12-07/run_wave.sh gpt-pilot`), blind-judge diffs, then Phase 2 cross-vendor 3×3
 - [wos-diet] — `layagrep` + RLCD PoC (after `[context-inject-ablation]` picks the baseline)
 - [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `[context-inject-ablation]` and `layagrep`
 
@@ -27,10 +27,10 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
-**🟡 [context-inject-ablation] experimento científico 3 variantes (`full` D3 vs `nearest` D3 vs `none`) em código e escrita de artigo**
-*What* — revisar literatura (incl. Jake van Clief no arXiv + `evaluating-agents-md` / `when-agents-md-backfires`) e congelar protocolo de 3 variantes (`full` D3, `nearest` D3, `none`, com política de subagentes limpa e cadeias já higienizadas) avaliando velocidade de descoberta sem retries, arquivos/políticas não ignorados (gitflow, checagem de fontes), prompts iniciais mínimos, e o valor relativo de **roteamento vs composição hierárquica de prompts** em tarefas de código e escrita de artigo (trabalhos relacionados, seleção de veículo top e rascunho de manuscrito).
-*Why* — provar empiricamente qual escopo de injeção de contexto vence em qualidade e custo, e qual parte do `CONTEXT.md` gera o ganho real, com um artigo publicável como subproduto (Lucas, 2026-12-07).
-*Done when* — revisão de literatura e protocolo científico congelados, variantes medidas e veredito registrado em `core/experiments/` e `academy/papers/wos-ablation/`.
+**🟡 [context-inject-ablation] experimento 3 variantes (`none` vs `nearest` vs hybrid `full`) em 3 levels × 3 vendors**
+*What* — protocolo, 5 tarefas (incl. `aiwbot` + invariantes ancestrais + refs não-código + controle cirúrgico), checks automatizados e harness multi-vendor congelados em `academy/papers/wos-ablation/exp-2026-12-07/` (literatura revisada: Van Clief `arXiv:2603.16021`, Gloaguen/ETH `arXiv:2602.11988`, Lulla `arXiv:2601.20404`). Falta executar Fase 1 (piloto 3 levels GPT via Codex: `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`), auditar discriminação + juiz cego, e rodar Fase 2 cross-vendor (Claude `opus`/`sonnet`/`haiku` + Gemini `neon-high`/`hydrogen-medium`/`carbon-low`) nas 3 tarefas mais discriminantes.
+*Why* — provar empiricamente qual modo de injeção vence em qualidade por token no WOS hoje e se o ganho varia por level de modelo, com artigo publicável como subproduto opcional (Lucas, 2026-12-07).
+*Done when* — Fase 1 e Fase 2 medidas, juiz cego rodado, veredito registrado em `core/experiments/` e `core/profile.txt` atualizado conforme regra congelada em `exp-2026-12-07/SPECS.md`.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
@@ -107,3 +107,4 @@ Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMA
 - **Novos wrappers "mastigadores" (chewers) para Bash e truncamento cego em `tool.execute.after`** — 2026-12-03 (painel `sol` + `sonnet-agy` unânime): 98% (1.053/1.075) dos `head` recentes no Claude Code já são `| head` e wrappers sem tabela no `AGENTS.md` não têm descoberta; truncamento cego sem arquivo recuperável induz reexecuções.
 - **Stubs de leitura gerados em disco (`interface-stubs`: `.pyi`/`.d.ts`/`.dart.api`/`.texif` via `stubgen`/`tsc`) e 3º nível `.summary.py` separado** — 2026-12-07 (Lucas): substituídos por LOD determinístico unificado de 2 níveis com Interface Rica sob demanda em `wos-lod/` (0,28–0,64 ms frio, 0,03 ms hit, −58% a −99,999% bytes, 100% cobertura sem subprocessos nem drift).
 - **8 normas sempre-carregadas em `AGENTS.md` (`cap`, `storage`, `improve`, `links`, `acronyms`, `symmetry`, `edit`, `deletion`)** — 2026-12-07 (Lucas): `cap`/`storage`/parte de `improve` já têm gate executável (mensagens movidas para `size-gate.py`/`line_counts.py`), `links` foi para `academy/CONTEXT.md`, `edit`+`deletion` fundidas em `reduce.md`, e `acronyms`/`symmetry` removidas por baixa aderência/diluição de atenção; `AGENTS.md` caiu de 14→6 normas (−55% no bloco, −44,7% no arquivo).
+- **Modo `full` legado de `context-inject` (tabelas de roteamento completas de todos os ancestrais)** — 2026-12-07 (Lucas): substituído pelo modo `full` híbrido (`context_inject.py`: apenas *head* dos `CONTEXT.md` ancestrais + *completo* no `nearest`, com upgrade `routing_only` ao visitar um ancestral diretamente), evitando pagar tabelas de pastas-irmãs nunca visitadas.

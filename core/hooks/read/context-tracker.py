@@ -17,6 +17,8 @@ from chain import (  # noqa: E402
 	clear_inject_grace,
 	context_chain,
 	format_context_inject,
+	has_inject_claim,
+	is_mirror_path,
 )
 from code_lod import source_from_lod  # noqa: E402
 from hook_input import (  # noqa: E402
@@ -60,7 +62,7 @@ def _maybe_inject_context(session_id: str, source: Path, raw_payload: dict) -> N
 		return
 	if not target.is_relative_to(WORKSPACE_ROOT):
 		return
-	if target.name in EXEMPT_NAMES or target.parent.name == 'wos-lod' or SKIP_PARTS.intersection(target.parts):
+	if target.name in EXEMPT_NAMES or target.parent.name == 'wos-lod' or SKIP_PARTS.intersection(target.parts) or is_mirror_path(target):
 		return
 	seen = load_seen(session_id)
 	defer = os.environ.get('WOS_DEFER_INJECT_SEEN') == '1'
@@ -68,18 +70,22 @@ def _maybe_inject_context(session_id: str, source: Path, raw_payload: dict) -> N
 	if not nearest:
 		chain = list(reversed(chain))  # general -> specific hierarchy
 	chunks: list[str] = []
-	for ctx in chain:
+	last_idx = len(chain) - 1
+	for idx, ctx in enumerate(chain):
 		norm = normalise(str(ctx))
-		if norm in seen:
+		anc = (not nearest) and idx < last_idx
+		upgrading = (not anc) and has_inject_claim(session_id, ctx, head_only=True) and not has_inject_claim(session_id, ctx)
+		if norm in seen and not upgrading:
 			continue
-		body = format_context_inject(ctx)
-		if not body or not claim_inject(session_id, ctx):
+		body = format_context_inject(ctx, head_only=anc, routing_only=upgrading)
+		if not claim_inject(session_id, ctx, head_only=anc):
 			continue
 		if defer:
 			_mark(session_id, 'agy_post_seen', norm)
 		else:
 			mark_seen(session_id, norm)
-		chunks.append(body)
+		if body:
+			chunks.append(body)
 	if chunks:
 		print(json.dumps({
 			'hookSpecificOutput': {

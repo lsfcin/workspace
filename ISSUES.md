@@ -5,7 +5,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`context-inject` (D1) injeta `CONTEXT.md` de espelhos untracked** (`.agents/skills/CONTEXT.md`): pular espelhos em `context-tracker.py`. [src: agent 2026-12-07]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics` (sujos/feature); `pls-pix`/`wos-ablation` com blurb local. [src: agent 2026-12-04]
 - **Worker Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou usar Chromium. [src: agent 2026-12-04]
 - **Mensagem do `BRANCH LOCK` omite o outbox**: cita `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]

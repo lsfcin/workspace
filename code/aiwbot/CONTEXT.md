@@ -3,7 +3,7 @@
 > goal: [workspace-os](../../brain/goals/workspace-os.md)
 > spec: none
 
-One `AgentBackend` interface normalizes every coding-agent CLI into `AgentEvent`s so Telegram never knows the provider. Commands: `make test` (free fixtures), `make smoke` (~$0.20 live). Service/auth: `SETUP-telegram.md`. Governed by registry feature `bot` (checked at `main()` and INBOX write); only `code/` project crossing to public repo.
+One `AgentBackend` interface normalizes every coding-agent CLI into `AgentEvent`s so Telegram never knows the provider (`backend/` root is provider-agnostic; concrete CLIs live in `backend/providers/`). Commands: `make test` (free fixtures under `tests/{boundary,select,store,turn,...}/`), `make smoke` (~$0.20 live). Service/auth: `SETUP-telegram.md`. Governed by registry feature `bot` (checked at `main()` and INBOX write); only `code/` project crossing to public repo.
 
 <!-- routing:start -->
 ## Routing

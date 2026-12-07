@@ -1,6 +1,8 @@
 # wos
 > Tools that act on the workspace itself: spec list, contract check, skill mirrors.
 
+Run via `core/run tools/wos/<tool>`. Every CLI guards its registry switch via `../tool_law.py` (`core/features.txt` + `core/profile.txt`). Zero-token/offline by default; tests live in `core/tools/test/wos/`.
+
 <!-- routing:start -->
 ## Routing
 

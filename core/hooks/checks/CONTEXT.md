@@ -1,6 +1,8 @@
 # checks
 > Standalone blocking checks the commit and edit hooks run.
 
+Write gates parse stdin through `write_payload.py` (never duplicate payload parsing). All numeric caps, extensions, and file-shape rules come from `../file_law.py` + `../limits.env` (never hardcode thresholds here). Tests: `core/tools/test/workspace/gates/` and `core/tools/test/law/`.
+
 <!-- routing:start -->
 ## Routing
 

@@ -175,21 +175,36 @@ def test_context_inject_off_restores_classic_block(context_chain_scope, tmp_path
 	assert blk.returncode == 2 and '[WOS context —' not in blk.stderr and 'Read in 1 batch' in blk.stderr
 
 
-def test_d3_full_scope_injects_chain_root_down_and_dedups_ancestors(context_chain_scope):
+def test_d3_full_scope_injects_hybrid_ancestors_head_and_upgrades_on_direct_visit(context_chain_scope):
 	context_chain_scope('full', inject='on')
 	sid = f'test-{uuid.uuid4()}'
 	# PreToolUse Read passes transparently even in full+D3 mode
 	assert _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}}).returncode == 0
-	# PostToolUse Read delivers entire unseen chain root-down (core -> hooks -> entropy -> dashboard)
+	# PostToolUse Read delivers ancestor heads root-down + full nearest (core -> hooks -> entropy -> dashboard)
 	inj1 = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}}))
-	assert '[WOS context — core/CONTEXT.md' in inj1 and TAG in inj1
+	assert '[WOS context — core/CONTEXT.md (ancestor head; loaded)]' in inj1 and TAG in inj1
+	assert 'ancestor head only — routing omitted' in inj1
 	assert inj1.index('core/CONTEXT.md') < inj1.index('core/hooks/entropy/dashboard/CONTEXT.md')
 	# Reading a sibling subtree delivers ONLY the unseen leaf, not shared ancestors
 	other = WORKSPACE_ROOT / 'core/hooks/routing/hoist.py'
 	inj2 = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(other)}}))
-	assert '[WOS context — core/hooks/routing/CONTEXT.md' in inj2
+	assert '[WOS context — core/hooks/routing/CONTEXT.md (loaded;' in inj2
 	assert '[WOS context — core/CONTEXT.md' not in inj2
 	assert '[WOS context — core/hooks/CONTEXT.md' not in inj2
+	# Visiting a former ancestor directly upgrades it with routing-only (no duplicate head)
+	up = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(WORKSPACE_ROOT / 'core/hooks/file_law.py')}}))
+	assert '[WOS context — core/hooks/CONTEXT.md (routing; head already loaded)]' in up
+	assert '## Routing' in up and '# hooks' not in up
+	# Second visit to the upgraded ancestor emits nothing
+	assert _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(WORKSPACE_ROOT / 'core/hooks/SPECS.md')}})) == ''
+
+
+def test_d1_skips_untracked_skill_mirror_context(context_chain_scope):
+	context_chain_scope('full', inject='on')
+	sid = f'test-{uuid.uuid4()}'
+	mirror_skill = WORKSPACE_ROOT / '.agents/skills/inbox/SKILL.md'
+	out = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(mirror_skill)}}))
+	assert out == ''
 
 
 def test_d2_full_scope_cold_write_embeds_full_chain(context_chain_scope):

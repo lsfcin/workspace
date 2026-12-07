@@ -2,6 +2,8 @@
 > One class per coding-agent CLI, plus the records that CLI keeps: its parser, its store, its catalogue.
 > spec: none
 
+Concrete CLI adapters behind `backend/__init__.py`: `claude.py` (CLI aliases, `claudeparse.py`, `transcript.py`), `opencode.py` (`catalog.py` reads `opencode models` + `~/.cache/opencode/models.json`, `ocstore.py` reads `opencode.db` read-only). Keep model aliases/catalogues aligned with installed CLIs; never leak provider names up to `backend/`. Tests: `../../tests/boundary/`, `../../tests/select/`, `../../tests/store/`.
+
 <!-- routing:start -->
 ## Routing
 

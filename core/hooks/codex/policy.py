@@ -55,14 +55,30 @@ def shell_reads(command: str, cwd: str) -> list[dict]:
         parts = read_command(parts)
         if not parts:
             continue
+        bounded = Path(parts[0]).name in ('head', 'tail', 'sed')
         for token in parts[1:]:
             path = (Path(cwd) / token).resolve()
             if token.startswith('-') or not path.is_file():
                 continue
-            item = {'file_path': str(path)}
+            item = {'file_path': str(path), 'offset': 1} if bounded else {'file_path': str(path)}
             if item not in result:
                 result.append(item)
     return result
+
+
+def rewrite_shell_reads(command: str, cwd: str, rewrites: dict[str, str]) -> str | None:
+    """Replace unbounded cat/rtk-read file tokens with their LOD paths, or None if unchanged."""
+    segments = shell_commands(command) if rewrites else []
+    changed, out_segments = False, []
+    for seg in segments:
+        is_cat = bool((norm := read_command(seg)) and Path(norm[0]).name == 'cat')
+        new_seg = []
+        for idx, tok in enumerate(seg):
+            key = str((Path(cwd) / tok).resolve()) if is_cat and idx > 0 and not tok.startswith('-') else ''
+            changed |= key in rewrites
+            new_seg.append(shlex.quote(rewrites.get(key, tok)))
+        out_segments.append(' '.join(new_seg))
+    return ' && '.join(out_segments) if changed else None
 
 
 def succeeded(raw: dict) -> bool:
@@ -162,36 +178,41 @@ def main() -> int:
             data['file_path'] = str((Path(cwd) / path).resolve())
         items = [(tool, data)]
     updated_input: dict = {}
-    prev_no_rw = os.environ.get('WOS_NO_READ_REWRITE')
-    if not post and command and not command.lstrip().startswith('*** Begin Patch'):
-        os.environ['WOS_NO_READ_REWRITE'] = '1'
-    try:
-        for name, item in items:
-            payload = translated(raw, name, item)
-            code = invoke(payload, 'dispatch.py', messages,
-                          None if (post or command) else updated_input)
-            if code == 2:
-                return 2
-            failed |= code != 0
-            if post and hook_input.capability(name, item) == 'write' and Path(item.get('file_path', '')).is_file():
-                done = subprocess.run(['bash', str(HERE.parent / 'post-edit.sh')],
-                                      input=json.dumps(payload), capture_output=True, text=True, encoding='utf-8')
-                sys.stderr.write(done.stderr)
-                # Generator progress is for Lucas; only explicit agent guidance enters context.
-                try:
-                    json.loads(done.stdout)
-                except ValueError:
-                    if done.stdout.strip():
-                        notices.append(done.stdout.strip())
-                else:
-                    dispatch.collect(done.stdout, messages)
-                failed |= done.returncode != 0
-    finally:
-        if prev_no_rw is None:
-            os.environ.pop('WOS_NO_READ_REWRITE', None)
-        else:
-            os.environ['WOS_NO_READ_REWRITE'] = prev_no_rw
-    if not post and command and not command.lstrip().startswith('*** Begin Patch'):
+    read_rewrites: dict[str, str] = {}
+    is_shell = bool(command and not command.lstrip().startswith('*** Begin Patch'))
+    cmd_key = 'cmd' if 'cmd' in data and 'command' not in data else 'command'
+    for name, item in items:
+        payload = translated(raw, name, item)
+        item_update: dict | None = None if post else ({} if is_shell and name == 'Read' else (None if is_shell else updated_input))
+        code = invoke(payload, 'dispatch.py', messages, item_update)
+        if code == 2:
+            return 2
+        failed |= code != 0
+        if item_update and is_shell and name == 'Read' and item_update.get('file_path'):
+            read_rewrites[item['file_path']] = item_update['file_path']
+        if post and hook_input.capability(name, item) == 'write' and Path(item.get('file_path', '')).is_file():
+            done = subprocess.run(['bash', str(HERE.parent / 'post-edit.sh')],
+                                  input=json.dumps(payload), capture_output=True, text=True, encoding='utf-8')
+            sys.stderr.write(done.stderr)
+            # Generator progress is for Lucas; only explicit agent guidance enters context.
+            try:
+                json.loads(done.stdout)
+            except ValueError:
+                if done.stdout.strip():
+                    notices.append(done.stdout.strip())
+            else:
+                dispatch.collect(done.stdout, messages)
+            failed |= done.returncode != 0
+    if not post and is_shell and read_rewrites:
+        rewritten = rewrite_shell_reads(command, cwd, read_rewrites)
+        if rewritten:
+            result = {'hookEventName': event, 'permissionDecision': 'allow',
+                      'updatedInput': {**data, cmd_key: rewritten}}
+            if messages:
+                result['additionalContext'] = '\n'.join(dict.fromkeys(messages))
+            print(json.dumps({'hookSpecificOutput': result}))
+            return int(failed)
+    if not post and is_shell:
         payload = translated(raw, 'Bash', {**data, 'command': command})
         os.environ['CLAUDE_TOOL_INPUT'] = json.dumps(payload)
         code, out, err = dispatch.run_gate('compact/bash-compact-rewrite.py')
@@ -200,7 +221,7 @@ def main() -> int:
             rewrite = json.loads(out).get('hookSpecificOutput', {}).get('updatedInput')
             if rewrite:
                 result = {'hookEventName': event, 'permissionDecision': 'allow',
-                          'updatedInput': {**data, 'command': rewrite['command']}}
+                          'updatedInput': {**data, cmd_key: rewrite['command']}}
                 if messages:
                     result['additionalContext'] = '\n'.join(dict.fromkeys(messages))
                 print(json.dumps({'hookSpecificOutput': result}))

@@ -2,7 +2,7 @@
 > Provider-agnostic boundary: each coding-agent CLI → normalized AgentEvent stream; one class per provider.
 > spec: ../SPECS-boundary.md
 
-**Boundary:** root holds only provider-agnostic code (`base`, `caps`, `cli`, `proc`, `binaries`) — no file here may name `claude` or `opencode`. Provider implementations live in `providers/` (add one by adding a module there + registering in `__init__.py`).
+**Boundary:** root holds only provider-agnostic code (`base`, `caps`, `cli`, `proc`, `binaries`) — no file here may name `claude` or `opencode` (enforced by contract + review). New lifecycle/catalog hooks belong on `AgentBackend` in `base.py` (safe no-op default) and re-exported through `__init__.py` facade. Provider implementations live in `providers/` (add one there + register in `__init__.py`). Tests: `../tests/boundary/`.
 
 <!-- routing:start -->
 ## Routing
