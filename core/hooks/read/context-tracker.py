@@ -87,10 +87,17 @@ def _maybe_inject_context(session_id: str, source: Path, raw_payload: dict) -> N
 		if body:
 			chunks.append(body)
 	if chunks:
+		body = '\n\n'.join(chunks)
+		if log_path := os.environ.get('WOS_CTX_LOG'):
+			try:
+				with open(log_path, 'a', encoding='utf-8', newline='\n') as fh:
+					fh.write(json.dumps({'count': len(chunks), 'bytes': len(body.encode('utf-8'))}) + '\n')
+			except OSError:
+				pass
 		print(json.dumps({
 			'hookSpecificOutput': {
 				'hookEventName': 'PostToolUse',
-				'additionalContext': '\n\n'.join(chunks),
+				'additionalContext': body,
 			}
 		}, ensure_ascii=False))
 

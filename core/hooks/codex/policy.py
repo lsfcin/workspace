@@ -96,18 +96,22 @@ def succeeded(raw: dict) -> bool:
     data = raw.get('tool_input') or {}
     commands = shell_commands(str(data.get('command') or data.get('cmd') or ''))
     expected = []
+    cwd, lines = Path(raw.get('cwd') or os.getcwd()), [ln for ln in response.splitlines()[:3] if ln.strip()]
     try:
         for parts in commands:
             parts = read_command(parts)
-            if not parts or Path(parts[0]).name != 'cat' or len(parts) < 2:
-                return False
-            for token in parts[1:]:
-                if token.startswith('-'):
+            cmd = Path(parts[0]).name if parts else ''
+            if cmd in ('head', 'tail', 'sed'):
+                files = [cwd / t for t in parts[1:] if not t.startswith('-') and (cwd / t).is_file()]
+                if not files or any(p.name in EXEMPT_NAMES for p in files) or not any(ln in p.read_text(encoding='utf-8') for p in files for ln in lines):
                     return False
-                expected.append((Path(raw.get('cwd') or os.getcwd()) / token).read_text(encoding='utf-8'))
+            elif cmd == 'cat' and len(parts) >= 2 and not any(t.startswith('-') for t in parts[1:]):
+                expected.extend((cwd / t).read_text(encoding='utf-8') for t in parts[1:])
+            else:
+                return False
     except (OSError, UnicodeError):
         return False
-    return bool(expected) and response == ''.join(expected)
+    return (not expected and bool(commands)) or (bool(expected) and response == ''.join(expected))
 
 
 def invoke(raw: dict, rel: str, messages: list[str],
