@@ -19,7 +19,7 @@ def shell_commands(command: str) -> list[list[str]]:
     """Observe explicit cat/head/tail/sed reads, never searches, redirects or interpreter bodies."""
     if '&' in command.replace('&&', ''):
         return []
-    if any(token in command for token in ('>', '<', '$(', '`', ';', '|')):
+    if any(token in command for token in ('>', '<', '$(', '`', ';', '|', '\n')):
         return []
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|')
