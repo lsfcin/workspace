@@ -54,7 +54,7 @@ def main() -> int:
 		return 0
 	if not target.is_relative_to(WORKSPACE_ROOT):
 		return 0
-	if action == 'read' and nearest:
+	if action == 'read' and (nearest or inject_enabled):
 		if inject_enabled and target.name == 'CONTEXT.md' and target.is_file():
 			claim_inject(session_id, target, batch_guard=False)
 		return 0
@@ -68,8 +68,11 @@ def main() -> int:
 	# here rather than inside chain.py, so that module stays the definition and never the registry.
 	gate_interface = action == 'read' and feature_law.is_enabled('interface-first-reads')
 	seen = load_seen(session_id)
-	if nearest:
-		needed = [ctx for ctx in context_chain(target, nearest=True)
+	if nearest or inject_enabled:
+		chain = context_chain(target, nearest=nearest)
+		if not nearest:
+			chain = list(reversed(chain))
+		needed = [ctx for ctx in chain
 		          if normalise(str(ctx)) not in seen
 		          or (inject_enabled and inject_pending_in_batch(session_id, ctx))]
 	else:

@@ -173,3 +173,44 @@ def test_context_inject_off_restores_classic_block(context_chain_scope, tmp_path
 	assert _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}})) == ''
 	blk = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}})
 	assert blk.returncode == 2 and '[WOS context —' not in blk.stderr and 'Read in 1 batch' in blk.stderr
+
+
+def test_d3_full_scope_injects_chain_root_down_and_dedups_ancestors(context_chain_scope):
+	context_chain_scope('full', inject='on')
+	sid = f'test-{uuid.uuid4()}'
+	# PreToolUse Read passes transparently even in full+D3 mode
+	assert _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}}).returncode == 0
+	# PostToolUse Read delivers entire unseen chain root-down (core -> hooks -> entropy -> dashboard)
+	inj1 = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}}))
+	assert '[WOS context — core/CONTEXT.md' in inj1 and TAG in inj1
+	assert inj1.index('core/CONTEXT.md') < inj1.index('core/hooks/entropy/dashboard/CONTEXT.md')
+	# Reading a sibling subtree delivers ONLY the unseen leaf, not shared ancestors
+	other = WORKSPACE_ROOT / 'core/hooks/routing/hoist.py'
+	inj2 = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(other)}}))
+	assert '[WOS context — core/hooks/routing/CONTEXT.md' in inj2
+	assert '[WOS context — core/CONTEXT.md' not in inj2
+	assert '[WOS context — core/hooks/CONTEXT.md' not in inj2
+
+
+def test_d2_full_scope_cold_write_embeds_full_chain(context_chain_scope):
+	context_chain_scope('full', inject='on')
+	sid = f'test-{uuid.uuid4()}'
+	blk = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}})
+	assert blk.returncode == 2 and '[WOS context — core/CONTEXT.md' in blk.stderr and TAG in blk.stderr
+	ok = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}}, {'WOS_CONTEXT_INJECT_GRACE': '0'})
+	assert ok.returncode == 0
+
+
+def test_ranked_routing_trims_to_top_by_access_with_pointer(tmp_path):
+	ctx = tmp_path / 'CONTEXT.md'
+	rows = '\n'.join(f'| `f{i:02d}.py` | Desc for f{i:02d}. |' for i in range(30))
+	ctx.write_text(
+		f'# Dir\n> Summary.\n\n<!-- routing:start -->\n## Routing\n\n| File | Description |\n|------|-------------|\n{rows}\n<!-- routing:end -->\n',
+		encoding='utf-8', newline='\n',
+	)
+	base = str(ctx.parent).replace('\\', '/')
+	scores = {f'{base}/f27.py': 50, f'{base}/f19.py': 20}
+	out = format_context_inject(ctx, cap=6000, max_rows=5, scores=scores)
+	assert 'showing top 5/30 routing rows by access' in out and '+25 more' in out and 'from line 4' in out
+	assert out.index('`f27.py`') < out.index('`f19.py`') < out.index('`f00.py`')
+

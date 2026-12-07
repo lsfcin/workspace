@@ -4,7 +4,7 @@
 Each paper is its own subdirectory with its own git repo (Overleaf as remote). Local compilation is
 primary; Overleaf is the sync/checkpoint for final validation.
 
-Every rule that constrains a paper — naming, file size, first-line comments, the `.texif` interface,
+Every rule that constrains a paper — naming, file size, first-line comments, on-demand LOD interfaces,
 the `refs/` schema and tag vocabulary, writing quality, evidence discipline, git — plus how to
 create a new paper and how to build one: [SPECS.md](SPECS.md).
 
@@ -35,5 +35,5 @@ protocols: [core/flows/](../../core/flows/CONTEXT.md).
 | File | Description |
 |------|-------------|
 | `ROADMAP.md` | Papers Roadmap |
-| `SPECS.md` | Rules for every paper under `academy/papers/`: naming, size, comments, `.texif`, `refs/`, writing, and git. Extracted from `CONTEXT.md` so opening a `.tex` does not charge the chain. |
+| `SPECS.md` | Rules for every paper under `academy/papers/`: naming, size, comments, on-demand LOD interfaces, `refs/`, writing, and git. Extracted from `CONTEXT.md` so opening a `.tex` does not charge the chain. |
 <!-- routing:end -->

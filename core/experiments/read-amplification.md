@@ -50,15 +50,11 @@ The `other UPPERCASE.md` row above is the second most expensive per file, and th
 |---:|---:|---:|---:|---:|
 | 39 | 13 | 83 | 338k | 0.94 |
 
-**And the 13 are not 13.** `brain/goals/CONTEXT.md` is 147k of that 338k and is the routing file the read gate demands, not a goal; `teaching-materials.md` is another 118k. Every remaining goal file put together is ~73k over 88 sessions — under 1k a session. The 26 never opened once are `burocracia-academica`, `career-ufrpe`, `corporal-expressiveness`, `cria`, `ecovila`, `exercise`, `hair`, `instituto`, `lih-dd`, `local-ai`, `make-in-time`, `pandeiro`, the three `paper-*`, `prompt-opt-automation`, `reading`, `rpg-isoroll`, `sleep-regularity`, `smartphone-addiction`, `spacemantics`, `spec-driven-development`, `startapps`, `travel`, `vipassana`, `voice`.
+**And the 13 are not 13.** `brain/goals/CONTEXT.md` is 147k of that 338k and `teaching-materials.md` is 118k; all remaining goals combined are ~73k over 88 sessions (<1k/session), with 26 never opened once. Downstream goal-drift/format audits were refused on this number (agent reads ≠ Lucas's `/compass` review).
 
-**Both downstream steps are refused on this number, and that is what closes the item.** A goal↔roadmap drift warning would scan every session to protect files no session opens, and a goal-format audit would redesign fields nobody reads — each is work aimed at a file that costs nothing to read. What the number does NOT say is whether those 26 are dead to *Lucas*: reads measure what an agent opened, and a goal he re-reads in his own head leaves no trace here. That half is a `/compass` question, not a check.
+## Did cutting the list lower its read cost? — unanswerable
 
-## Did cutting the list lower its read cost? — unanswerable, and it stays that way
-
-Lucas, watching a session open all seven parts: *"we splited those to avoid reading too much, clearly the split wasn't enough."* Settling it needed ~2 weeks of ordinary sessions and a comparison of chars served for the whole `ROADMAP*` family, not the root alone. **Those two weeks are not available.** The parts lived seven days and the family is one file again (`cfe8833`, nine roadmaps become one), so the arm the comparison needs does not exist and cannot be had without re-splitting a file that is under its cap.
-
-What the corpus does hold, read on 2026-09-11 over 97 sessions: the whole family cost **1,743k chars**, `ROADMAP.md` 1,127k of it, and every part shows 1.0–2.2 reads per session in its one week alive. A session really did open several of them, which is what Lucas saw. Cutting moves cost between family members, and nothing here shows it lowered the total.
+Seven `ROADMAP*` parts lived 7 days before re-merging (`cfe8833`). Over 97 sessions (2026-09-11), the whole family cost **1,743k chars** (`ROADMAP.md` 1,127k, parts 1.0–2.2 reads/session); cutting moved cost across siblings without proving a lower total.
 
 ## Session floor diet (2026-12-03)
 
@@ -127,6 +123,13 @@ Shipped hybrid D3 (`setting context-inject on`, default under `nearest`, critic-
 - **D1 (`PostToolUse:Read` in `context-tracker.py`):** delivers nearest `CONTEXT.md` once (covering LOD-rewritten reads) via `additionalContext` on Claude/Codex/Copilot, unwrapped `output.output` on opencode, and atomic `agy_post_ctx` spool + `PreInvocation` drain (with deferred `seen`) on Antigravity; files `>6 KB` send head + surgical `from line N` pointer.
 - **D2 (`PreToolUse:Write/Bash` cold write):** keeps `exit 2` (no blind writes) while embedding `CONTEXT.md` once in `stderr` and unlocking next-turn retry without an extra `Read`.
 - **Dedup & race guards (`chain.py`, `precompact-wipe.py`, `session-prune.py`):** kernel-atomic `O_CREAT|O_EXCL` `ctx_inject` claim (`12`-way concurrent proof), `1.5s` parallel-batch grace (`inject_pending_in_batch`) preventing sibling blind writes or duplicate bodies, pre-claim on explicit `Read(CONTEXT.md)`, and compaction wipe.
+
+## Root-cause `CONTEXT.md` hygiene, ranked D3 & `[lod-friendly-md]` (2026-12-07)
+
+Audited `751` `CONTEXT.md` files (`390` owned; `20` `>6 KB`, `35` citing retired stubs) and `617` `md_lod.py`-eligible `.md` files (`79` flat, `201` with `>=2` empty leads):
+- **Root-cause rules:** `ignored_here` now checks nested repos against their own `owning_repo` and `context_synchronizer.py` skips gitignored dirs (removed `9` `_shots/**/CONTEXT.md`, `99.9 KB`); added `> routing: summary` (`151` `slides/refs/` + `49` `core/refs/` + paper `refs/` collapsed); added `CONTEXT_HEAD_BLOCK=800` tok; extracted `context_inject.py` with `read_matrix.py`-ranked progressive disclosure (`INJECT_MAX_ROWS=15`) + `full` D3 support; retired `agent-context.py` (AD-13).
+- **Hygiene (root + 9 clean satellites):** Owned `CONTEXT.md` `>6 KB` fell `20 → 8` (5 `docs-ufrpe` site pages + 1 dirty `casinhas` + 2 thin-head large tables, all auto-trimmed to top-15 by ranked D3); owned heads `>800 tok` fell to `5` (`0` in clean code/paper roots).
+- **`[lod-friendly-md]`:** Added rule in `core/SCHEMA.md` § Long Markdown, advisory check `entropy_size.lod_outline_signals` in `entropy-dashboard.py`, and pilot lead fixes (`core/SCHEMA.md`, `academy/papers/SPECS.md`, `code/SPECS.md`).
 
 ## What changed
 

@@ -10,7 +10,6 @@ b20260901 was a race between exactly those two, and a suite that filed them apar
 
 | File | API | Description |
 |------|-----|-------------|
-| `test_agent_context.py` | `prompt_id` | T0 the agent-context briefing (core/hooks/SPECS.md): the orchestrator's duty, done by a hook. |
 | `test_b20260901_a_read_gate_races_the_tracker_that_clears_it.py` | — | b20260901-a-read-gate-races-the-tracker-that-clears-it regression — a parallel batch of reads loses none of its marks. |
 | `test_b20260922_a_read_is_counted_only_where_one_vendor_writes.py` | — | b20260922 regression — what a file costs in reads was measurable on one harness and no other. |
 | `test_bash_context_gate.py` | — | T0 the bash context gate reads the COMMAND, never the text the command carries. Zero-token, runs in verify-fast. |

@@ -160,7 +160,7 @@ def main() -> int:
 		return 0
 	nearest = feature_law.setting('context-chain-scope', 'full') == 'nearest'
 	inject_enabled = feature_law.setting('context-inject', 'on') != 'off'
-	if nearest:
+	if nearest or inject_enabled:
 		paths = _write_targets(command, cwd)
 		if not paths:
 			return 0
@@ -171,11 +171,14 @@ def main() -> int:
 	unseen: list[Path] = []
 	seen_keys: set[str] = set()
 	for path in paths:
-		for ctx in context_chain(path, nearest=nearest):
+		chain = context_chain(path, nearest=nearest)
+		if not nearest and inject_enabled:
+			chain = list(reversed(chain))
+		for ctx in chain:
 			key = normalise(str(ctx))
 			if key in seen_keys:
 				continue
-			if key not in seen or (nearest and inject_enabled and inject_pending_in_batch(session_id, ctx)):
+			if key not in seen or (inject_enabled and inject_pending_in_batch(session_id, ctx)):
 				seen_keys.add(key)
 				unseen.append(ctx)
 	if not unseen:

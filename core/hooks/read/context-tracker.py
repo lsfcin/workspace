@@ -46,15 +46,14 @@ def _is_twin(path: Path) -> bool:
 
 
 def _maybe_inject_context(session_id: str, source: Path, raw_payload: dict) -> None:
-	"""D1: transparently deliver nearest CONTEXT.md once on first Read in a subtree."""
+	"""D1: transparently deliver unseen CONTEXT.md (nearest or full chain) on first Read in a subtree."""
 	if is_subagent(raw_payload):
 		return
 	if not feature_law.is_enabled('context-chain'):
 		return
-	if feature_law.setting('context-chain-scope', 'full') != 'nearest':
-		return
 	if feature_law.setting('context-inject', 'on') == 'off':
 		return
+	nearest = feature_law.setting('context-chain-scope', 'full') == 'nearest'
 	try:
 		target = source.resolve()
 	except OSError:
@@ -65,8 +64,11 @@ def _maybe_inject_context(session_id: str, source: Path, raw_payload: dict) -> N
 		return
 	seen = load_seen(session_id)
 	defer = os.environ.get('WOS_DEFER_INJECT_SEEN') == '1'
+	chain = context_chain(target, nearest=nearest)
+	if not nearest:
+		chain = list(reversed(chain))  # general -> specific hierarchy
 	chunks: list[str] = []
-	for ctx in context_chain(target, nearest=True):
+	for ctx in chain:
 		norm = normalise(str(ctx))
 		if norm in seen:
 			continue

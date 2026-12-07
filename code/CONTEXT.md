@@ -32,7 +32,7 @@ Read target files, grep callers, and read module facades (`index.ts` / `__init__
 | [`rastro-da-banca/`](rastro-da-banca/CONTEXT.md) | Exemplo excelente dos artefatos tec, flx e exp da disciplina AI4Good: o exemplo oficial do faster-whisper, com entrada e saída trocadas para pedidos de feira, o fluxograma do pedido e os pilotos dos dois experimentos. |
 | [`spacemantics/`](spacemantics/CONTEXT.md) | Verifiable spatial DSL (texpace) + deterministic checker that lift LLM spatial capability across 2D/2.5D/3D/4D |
 | [`voti/`](voti/CONTEXT.md) | Political alignment tool comparing user answers to real deputy voting records — ARCHIVED as a spec |
-| [`wos/`](wos/CONTEXT.md) | — |
+| [`wos/`](wos/) | — |
 
 | File | API | Description |
 |------|-----|-------------|

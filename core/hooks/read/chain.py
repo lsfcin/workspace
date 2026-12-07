@@ -3,15 +3,11 @@
 # One definition, three callers. It was two copies before (context-gate and bash-context-gate each
 # carried a `context_chain`, and they had already drifted on whether to start at the target or its
 # parent) — the same duplication the file-law module exists to prevent.
-import hashlib
-import os
 import re
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hook_input import mark_seen, normalise, store  # noqa: E402
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
 # Freely readable: the deadlock guard, plus the docs that ARE the context.
@@ -137,111 +133,8 @@ def summary_of(ctx: Path) -> str:
 	return ''
 
 
-INJECT_MAX_BYTES = 6000  # covers 95.4% of workspace CONTEXT.md files in full; larger ones send head only
-DEFAULT_BATCH_GRACE = 1.5
-
-
-def _inject_grace() -> float:
-	raw = os.environ.get('WOS_CONTEXT_INJECT_GRACE', '').strip()
-	try:
-		return max(0.0, float(raw)) if raw else DEFAULT_BATCH_GRACE
-	except ValueError:
-		return DEFAULT_BATCH_GRACE
-
-
-def _inject_entry(session_id: str, ctx: Path | str) -> Path:
-	norm = normalise(str(ctx))
-	return store(session_id, 'ctx_inject') / hashlib.sha1(norm.encode('utf-8')).hexdigest()[:16]
-
-
-def claim_inject(session_id: str, ctx: Path | str, *, batch_guard: bool = True) -> bool:
-	"""Kernel-atomic claim via O_CREAT|O_EXCL: True for exactly one caller per session+CONTEXT.md."""
-	norm, entry = normalise(str(ctx)), _inject_entry(session_id, ctx)
-	ts = time.time() if batch_guard else 0.0
-	try:
-		entry.parent.mkdir(parents=True, exist_ok=True)
-		fd = os.open(entry, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-		try:
-			os.write(fd, f'{ts:.6f}\n{norm}\n'.encode('utf-8'))
-		finally:
-			os.close(fd)
-		return True
-	except OSError:
-		return False
-
-
-def clear_inject_grace(session_id: str, ctx: Path | str) -> None:
-	"""Mark CONTEXT.md claimed with zero batch-grace after explicit Read or Antigravity drain."""
-	norm, entry = normalise(str(ctx)), _inject_entry(session_id, ctx)
-	pending = entry.with_suffix(f'.{os.getpid()}')
-	try:
-		entry.parent.mkdir(parents=True, exist_ok=True)
-		pending.write_text(f'0.0\n{norm}\n', encoding='utf-8', newline='\n')
-		os.replace(pending, entry)
-	except OSError:
-		pass
-
-
-def inject_pending_in_batch(session_id: str, ctx: Path | str) -> bool:
-	"""True when ctx was just injected moments ago in the same parallel batch."""
-	grace = _inject_grace()
-	if grace <= 0:
-		return False
-	try:
-		ts = float(_inject_entry(session_id, ctx).read_text(encoding='utf-8').splitlines()[0])
-	except (OSError, IndexError, ValueError):
-		return False
-	return ts > 0 and 0 <= (time.time() - ts) < grace
-
-
-def format_context_inject(ctx: Path, cap: int = INJECT_MAX_BYTES) -> str:
-	"""Format one CONTEXT.md for transparent delivery; head-only fallback when above cap."""
-	try:
-		raw = ctx.read_text(encoding='utf-8', errors='replace')
-	except OSError:
-		return ''
-	text = raw.strip()
-	if not text:
-		return ''
-	rel_path = ctx.relative_to(WORKSPACE_ROOT).as_posix() if ctx.is_relative_to(WORKSPACE_ROOT) else str(ctx)
-	if len(text.encode('utf-8')) > cap:
-		idx = raw.find('<!-- routing:start -->')
-		head = raw[:idx].strip() if idx != -1 else text
-		if len(head.encode('utf-8')) > cap:
-			head = head[:cap].rstrip() + '\n...'
-		note = (f'_(routing table omitted — >{cap} B; Read `{ctx}` from line {raw[:idx].count(chr(10)) + 1} if needed)_'
-		        if idx != -1 else f'_(truncated at {cap} B; Read `{ctx}` with line ranges if needed)_')
-		text = f'{head}\n\n{note}'
-	return f'[WOS context — {rel_path} (loaded; no need to Read again)]\n{text}'
-
-
-def emit_block_with_context(header: str, needed: list[Path], session_id: str,
-                            *, nearest: bool, inject_enabled: bool,
-                            notes: dict[Path, str] | None = None) -> None:
-	"""Print a CONTEXT GATE block to stderr; in nearest+inject mode, deliver CONTEXT.md inline once."""
-	if not (nearest and inject_enabled):
-		print(header, file=sys.stderr)
-		for path in needed:
-			print(f'   {path}{(notes or {}).get(path, "")}', file=sys.stderr)
-		return
-	bodies: list[str] = []
-	any_batch_dup = False
-	for path in needed:
-		if path.name != 'CONTEXT.md':
-			continue
-		if inject_pending_in_batch(session_id, path):
-			any_batch_dup = True
-		elif (body := format_context_inject(path)) and claim_inject(session_id, path):
-			mark_seen(session_id, normalise(str(path)))
-			bodies.append(body)
-	prefix = header.split(' — ', 1)[0]
-	if bodies:
-		print(f'{prefix} — CONTEXT.md delivered below; review and retry:', file=sys.stderr)
-	elif any_batch_dup:
-		print(f'{prefix} — CONTEXT.md already delivered above; review before retrying:', file=sys.stderr)
-	else:
-		print(header, file=sys.stderr)
-	for path in needed:
-		print(f'   {path}', file=sys.stderr)
-	for body in bodies:
-		print(f'---\n{body}', file=sys.stderr)
+from context_inject import (  # noqa: E402, F401
+	DEFAULT_BATCH_GRACE, INJECT_MAX_BYTES, INJECT_MAX_ROWS,
+	claim_inject, clear_inject_grace, emit_block_with_context,
+	format_context_inject, inject_pending_in_batch,
+)

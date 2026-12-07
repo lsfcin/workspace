@@ -14,7 +14,7 @@
 - A FILE OVER THE CAP IS CUT, NOT SPLIT — `TYPE-<name>.md` siblings need Lucas's explicit OK. Reflowing is not cutting: files are capped in both lines AND chars, so only deleting satisfies both.
 - SYMMETRY IS A CORE VALUE, semantic and structural. When you find an asymmetry, write it down.
 - **DONE WORK IS DELETED. GIT IS THE HISTORY.** No strikethrough, no annotated dead items.
-- USE OUR TOOLS: use WOS skills (fold reusable provider-skill guidance into WOS). Multi-step work: weigh `core/run tools/delegate/ask` (bounded contract, `checks`, short report, background task) or native subagents (≤2 at once, no waves, cheapest `core/levels.txt` level). Pick by `ask --score`, try free on cheap steps, rate −1 with a reason (`ask --rate`), and fix root cause, contract, or route.
+- USE OUR TOOLS: use WOS skills (fold reusable provider-skill guidance into WOS). Multi-step work: weigh `core/run tools/delegate/ask` (bounded contract, `checks`, short report, background task) or native subagents (≤2 at once, no waves, cheapest `core/levels.txt` level). Subagents receive no auto-injected `CONTEXT.md`: the orchestrator supplies key routing paths and operating policies in their prompt. Pick by `ask --score`, try free on cheap steps, rate −1 with a reason (`ask --rate`), and fix root cause, contract, or route.
 - REDUCING IS THE WAY: improve by cutting; growing the workspace needs Lucas's OK first. Cut where lines are READ (`core/run tools/wos/session/reads`), not where they sit. Delete weak features whole with one rejection note in `SPECS.md`; keep open variants until Lucas picks.
 <!-- norms:end -->
 

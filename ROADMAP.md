@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [context-inject-ablation] — next session: plan 3-arm study (`full` vs `nearest` vs `none`), audit code + papers `CONTEXT.md` chains, and decide ordering vs `[wos-diet]`
-- [wos-diet] — `[lod-friendly-md]` → `layagrep` + RLCD, before `[session-carry]`
-- [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `CONTEXT.md` hygiene and `layagrep`
+- [context-inject-ablation] — next session: literature review (incl. Jake van Clief arXiv + ETH `evaluating-agents-md`) and freeze 3-variant (`full` D3 vs `nearest` D3 vs `none`) protocol
+- [wos-diet] — `layagrep` + RLCD PoC (after `[context-inject-ablation]` picks the baseline)
+- [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `[context-inject-ablation]` and `layagrep`
 
 ## Measurement — does any of this earn its keep
 
@@ -27,15 +27,10 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
-**🟡 [context-inject-ablation] experimento científico 3 braços (`full` vs `nearest` vs `none`) em código e escrita de artigo**
-*What* — auditar/melhorar as `CONTEXT.md` chains de código e artigos, desenhar experimento controlado de 3 braços (`full` chain, `nearest`, `none`) em tarefas reais (codificação, trabalhos relacionados, seleção de veículo top e escrita de artigo, cada braço gerando código + rascunho de artigo), e decidir ordem frente a `[wos-diet]`/`[session-carry]`.
-*Why* — provar empiricamente qual modo de injeção de contexto realmente vence em qualidade e custo, com um artigo publicável como subproduto (Lucas, 2026-12-07).
-*Done when* — protocolo científico aprovado, `CONTEXT.md` chains revisadas e veredito medido dos 3 braços registrado (alimentando `academy/papers/`).
-
-**🟡 [lod-friendly-md] convenção e auditoria de `.md` longos para o outline LOD**
-*What* — convenção curta e auditoria sobre `.md` elegíveis (`>=150L` ou `>=6 KB`) para que frontmatter, títulos e 1ª frase de seção maximizem sinal no outline do `md_lod.py` sem abrir `full`.
-*Why* — leads vagos ou seções planas desperdiçam o LOD determinístico e forçam leitura integral (Lucas, 2026-12-07).
-*Done when* — auditoria rodada no corpus, regra + check advisory ativos e piloto aplicado nos `.md` mais lidos.
+**🟡 [context-inject-ablation] experimento científico 3 variantes (`full` D3 vs `nearest` D3 vs `none`) em código e escrita de artigo**
+*What* — revisar literatura (incl. Jake van Clief no arXiv + `evaluating-agents-md` / `when-agents-md-backfires`) e congelar protocolo de 3 variantes (`full` D3, `nearest` D3, `none`, com política de subagentes limpa e cadeias já higienizadas) avaliando velocidade de descoberta sem retries, arquivos/políticas não ignorados (gitflow, checagem de fontes), prompts iniciais mínimos, e o valor relativo de **roteamento vs composição hierárquica de prompts** em tarefas de código e escrita de artigo (trabalhos relacionados, seleção de veículo top e rascunho de manuscrito).
+*Why* — provar empiricamente qual escopo de injeção de contexto vence em qualidade e custo, e qual parte do `CONTEXT.md` gera o ganho real, com um artigo publicável como subproduto (Lucas, 2026-12-07).
+*Done when* — revisão de literatura e protocolo científico congelados, variantes medidas e veredito registrado em `core/experiments/` e `academy/papers/wos-ablation/`.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).

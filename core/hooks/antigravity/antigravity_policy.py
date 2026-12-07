@@ -96,10 +96,6 @@ def pre_tool(call: dict[str, Any], sid: str) -> dict[str, Any]:
             payload, tool = {"path": args.get("SearchPath", "")}, "Grep"
         elif name == "find_by_name":
             payload, tool = {"path": args.get("SearchDirectory", "")}, "Glob"
-        elif name == "invoke_subagent":
-            txt = "\n".join(s.get("Prompt", "") for s in args.get("Subagents", []) if isinstance(s, dict))
-            _, msg = run_gate("read/agent-context.py", {"prompt": txt, "session_id": sid, "prompt_id": sid}, "Agent")
-            return {"decision": "allow", "reason": msg} if msg else {"decision": "allow"}
         else:
             return {"decision": "allow"}
     rc, msg = run_gate("dispatch.py", {**payload, "session_id": sid}, tool)
