@@ -1,7 +1,5 @@
 # Setup — context compaction
-> The two halves of what shrinks a session: rtk compresses tool output before it reaches the
-> context, caveman compresses the agent's own writing. Each needs a binary and a registration, and in
-> both cases the registration is the part that silently reverts.
+> Both halves that shrink a session: rtk compresses tool output, caveman compresses agent prose. Each needs a binary and a registration (the part that silently reverts).
 > feature: rtk-compaction, caveman
 > enforced-by: core/tools/test/workspace/test_setup_executable.py
 

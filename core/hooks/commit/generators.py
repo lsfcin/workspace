@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# The pre-commit stages that WRITE: brain stats, routing tables, interface stubs, skill mirrors.
+# The pre-commit stages that WRITE: brain stats, routing tables, labels.md, skill mirrors.
 #
 # A generator writes artifacts and stages them into the commit under way; a gate (gates.py,
 # gates_project.py) may refuse it. That split is why this file never raises Blocked except where a
@@ -9,13 +9,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import feature_law  # noqa: E402
 import file_law  # noqa: E402
-from platform_law import rel  # noqa: E402
-from pre_commit import Blocked, git, spawn, stage  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'stubgen'))
-import stubs  # noqa: E402
+from pre_commit import Blocked, spawn, stage  # noqa: E402
 
 
 def _stage(commit, *paths):
@@ -56,67 +51,6 @@ def routing(commit):
     for source in commit.existing(commit.matching('.tex')):
         if spawn(commit, 'core/hooks/stubgen/tex-interface-gen.py', source).returncode != 0:
             print(f'⚠  tex-interface-gen failed for {source}\n')
-
-
-def _sweep(commit, staged, pattern, exclude=()):
-    """Staged sources, PLUS any stubless sibling in the same directories.
-
-    A source that entered the repo outside Edit/Write -- a bash heredoc, a bulk vendoring, a
-    --no-verify commit -- was never stubbed by anything, and nothing ever looked back. Sweeping the
-    touched directories catches the common shape without paying a whole-tree scan on every commit.
-    """
-    found = set(staged)
-    for directory in {Path(p).parent for p in staged}:
-        for sibling in (commit.toplevel / directory).glob(pattern):
-            if sibling.name.endswith(('.d.ts',) + exclude) or '__pycache__' in sibling.parts:
-                continue
-            interface = stubs.interface_for(sibling)
-            if interface and not interface.is_file():
-                found.add(rel(sibling, commit.toplevel))
-    return sorted(found)
-
-
-def _typescript(commit, staged):
-    """Declarations once per tsconfig project as local gitignored caches."""
-    tsc = stubs.find_tsc()
-    if not tsc:
-        print('⚠  tsc not found — .d.ts not generated. Install: npm install -g typescript\n')
-        return
-    roots = {stubs.project_root(Path(p), commit.toplevel) for p in staged} - {None}
-    for project in sorted(roots):
-        written = stubs.emit_project_dts(project, tsc)
-        if written and written[0].name == '.gitignore' and written[0].is_file():
-            if git('ls-files', '--', rel(written[0], commit.toplevel), cwd=commit.toplevel):
-                _stage(commit, written[0])
-        print(f'✓ .d.ts generated: {project}')
-
-
-def interfaces(commit):
-    """Refresh local gitignored .d.ts and .dart.api caches without staging them.
-
-    Python uses on-the-fly AST in core/hooks/read/code_lod.py, so no .pyi is generated.
-    """
-    if not feature_law.is_enabled('interface-stubs'):
-        return
-
-    skip = ('.min.js', '.config.js')
-    javascript = _sweep(commit, commit.matching('.js', exclude=skip), '*.js', exclude=skip)
-    if javascript:
-        tsc = stubs.find_tsc()
-        if not tsc:
-            print('⚠  tsc not found — .d.ts not generated for JS. Install: npm i -g typescript\n')
-        else:
-            for source in commit.existing(javascript):
-                if not stubs.emit_dts(commit.toplevel / source, tsc):
-                    print(f'⚠  tsc failed for {source}\n')
-
-    typescript = commit.existing(commit.matching('.ts', '.tsx', exclude=('.d.ts',)))
-    if typescript:
-        _typescript(commit, typescript)
-
-    for source in commit.existing(commit.matching('.dart')):
-        if spawn(commit, 'core/hooks/stubgen/dart-api-extract.py', source).returncode != 0:
-            print(f'⚠  dart-api-extract failed for {source}\n')
 
 
 def skills(commit):

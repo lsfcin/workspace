@@ -8,10 +8,11 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import feature_law  # noqa: E402
 import read_matrix  # noqa: E402
+from code_lod import source_from_lod  # noqa: E402
 from hook_input import capability, consume_lod_pending, mark_iface_seen, mark_seen, normalise, parse_stdin
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
-IFACE_SUFFIXES = ('.d.ts', '.pyi', '.dart.api', '.texif', '.csvif')
+IFACE_SUFFIXES = ('.d.ts', '.pyi', '.dart.api', '.texif', '.csvif', '.tsvif')
 
 
 def _is_twin(path: Path) -> bool:
@@ -45,7 +46,11 @@ def main() -> int:
 	if not raw:
 		return 0
 	path = normalise(raw)
-	if Path(path).parent.name == 'wos-lod' or consume_lod_pending(session_id, path):
+	if consume_lod_pending(session_id, path):
+		return 0
+	if Path(path).parent.name == 'wos-lod':
+		if tracking and (info := source_from_lod(Path(path))) and info[0] == 'interface':
+			mark_iface_seen(session_id, normalise(str(info[1])))
 		return 0
 	# COUNTED FOR EVERY FILE, not only the three shapes below: this hook is the one place every
 	# harness passes through on a read, which is what makes the count travel where

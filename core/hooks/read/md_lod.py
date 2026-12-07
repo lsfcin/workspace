@@ -97,6 +97,20 @@ def _headings(lines: list[str]) -> list[tuple[int, str, int]]:
 	return found
 
 
+def _frontmatter(lines: list[str]) -> list[str]:
+	if not lines or lines[0].strip() != '---':
+		return []
+	meta: list[str] = []
+	for ln in lines[1:30]:
+		s = ln.strip()
+		if s in ('---', '...'):
+			break
+		for key in ('title:', 'description:', 'name:', 'tags:'):
+			if s.startswith(key) and (val := s.split(':', 1)[1].strip().strip('"\'')):
+				meta.append(f'{key} {val[:100]}')
+	return [f'# meta: {" | ".join(meta)}'] if meta else []
+
+
 def build_lod(target: Path, text: str | None = None) -> str:
 	raw = text if text is not None else target.read_text(encoding='utf-8', errors='replace')
 	lines = raw.splitlines()
@@ -114,7 +128,7 @@ def build_lod(target: Path, text: str | None = None) -> str:
 	omitted = max(0, len(heads) - MAX_OUTLINE)
 	heads = heads[:MAX_OUTLINE]
 
-	body: list[str] = []
+	body: list[str] = _frontmatter(lines)
 	if len(heads) < 2:
 		body.extend(_subdivide_flat(lines, 1, total))
 	else:
@@ -138,7 +152,7 @@ def build_lod(target: Path, text: str | None = None) -> str:
 	hint = (f'Next: pass offset/limit (or StartLine/EndLine) on {target} for a slice, or repeat Read on {target} for full file.'
 	        if size <= HARD_CAP_BYTES else
 	        f'Next (>50 KB): pass offset/limit (or StartLine/EndLine) on {target} for a slice, or search {target} with grep.')
-	footer = ['', f'# LOD: summary of {target} ({total} lines, {size / 1024:.1f} KB) — levels: summary | full']
+	footer = ['', f'# LOD: summary of {target} ({total}L, {size / 1024:.1f} KB) — levels: summary | full']
 	if max_line > 4096:
 		footer.append(f'Note: max line is {max_line} chars; prefer grep or narrow line ranges.')
 	footer.append(hint)

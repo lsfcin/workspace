@@ -20,11 +20,9 @@ def _read(path, session: str, **extra) -> subprocess.CompletedProcess:
                           encoding='utf-8', errors='replace')
 
 
-def test_subagent_read_on_unread_current_stub_is_exempt_while_main_session_rewrites(tmp_path, monkeypatch):
+def test_subagent_read_on_unread_source_is_exempt_while_main_session_rewrites(tmp_path, monkeypatch):
     source = tmp_path / 'stubbed.py'
     source.write_text('def f(x):\n    return x\n', encoding='utf-8', newline='\n')
-    stub = tmp_path / 'stubbed.pyi'
-    stub.write_text('def f(x): ...\n', encoding='utf-8', newline='\n')
 
     sub = _read(source, _session('subagent-read'), agent_id='subagent-1')
     assert sub.returncode == 0, f'subagent read must be exempt (AD-13):\n{sub.stderr!r}'

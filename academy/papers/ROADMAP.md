@@ -30,4 +30,5 @@ Roadmap for scaling `academy/papers` into a repeatable publication workflow.
 ## Pesquisa & Ideias Conceituais
 
 - [ ] **Alinhamento intrínseco vs. guardrails: o espaço latente sob a ótica do Vipassana** — investigar se o pré-treinamento não envenena o espaço latente com medos e aversões intrínsecos humanos, tornando os guardrails pós-treino cosméticos; explorar a tese de treinamento fundamentado em equanimidade/harmonia intrínseca (Lucas, INBOX 2026-10-01). Draft de ensaio em `branches/writing/drafts/vipassana-ia-harmonia.md` e potencial seção no manifesto AI4Good (`academy/papers/ai4good/`).
+- [ ] **Level of Detail (LOD) determinístico para agentes de código e documentos** — investigar como interfaces ricas geradas sob demanda (AST/estruturais, sem custo LLM e com *transparent read rewrite*) reduzem amplificação de leitura, retries e consumo de contexto em agentes de IA; dados empíricos e benchmarks nascendo em `core/experiments/read-amplification.md` e ablação em `academy/papers/wos-ablation/` (Lucas, 2026-12-04).
 

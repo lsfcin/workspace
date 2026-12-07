@@ -13,7 +13,7 @@ Every case here is a bug that shipped. The JS declaration path emitted nothing *
 | `test_api_column.py` | — | What the routing table's API column may name (core/hooks/SPECS.md). Zero-token, runs in verify-fast. |
 | `test_b20260901_a_generator_writes_the_hosts_path_separator.py` | — | b20260901-a-generator-writes-the-hosts-path-separator regression — a markdown link target is |
 | `test_b20260901_a_tracked_json_cannot_be_routed_to.py` | — | b20260901 regression — a tracked file with no comment syntax still earns its routing row. |
-| `test_interface_generators.py` | — | T0 interface-generator invariants: stubs land beside sources; jsconfig.json never acts as build config. |
+| `test_interface_generators.py` | — | T0 interface invariants: no generated stubs tracked in git; jsconfig.json never carries emit keys. |
 | `test_part_table.py` | — | A cut type's index table (core/SCHEMA.md § What a part publishes about itself). |
 | `test_routing_sync_bugs.py` | — | T0 routing-generator invariants (ROADMAP Batch B item 1): four ways the CONTEXT.md routing table used to corrupt itself. Each bug here was found by eye in a live file, never by a check. |
 | `test_routing_table.py` | — | The routing table's generated columns (core/hooks/SPECS.md). Zero-token, runs in verify-fast. |

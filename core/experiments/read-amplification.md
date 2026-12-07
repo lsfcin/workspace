@@ -104,6 +104,21 @@ Measured across harnesses before `[session-carry]` (`core/tools/wos/session/trac
 | All `143` tracked `CONTEXT.md` | 340,591 chars (94,609 tok) | 278,890 chars (77,469 tok) | −61,701 (−18.1%) | Routing tables: 242,471 → 180,770 chars (**−25.4%**) |
 | Top-6 `CONTEXT.md` | 25,635 chars (7,121 tok) | 23,734 chars (6,593 tok) | −1,901 (−7.4%) | 5 root-tracked ones: 22,727 → 20,826 (−8.4%) |
 
+## Unified 2-level on-demand rich LOD (2026-12-07)
+
+Retired `interface-stubs` (`stubs.py`, `postedit/interfaces.sh`, `stub_signals`) and unified all 6 families onto 2-level on-demand rich interfaces in `wos-lod/` (`code_lod.py` + `lod_extractors.py` + `lod_tabular.py` + `md_lod.py`), fixing the false cache hit (`0.883 → 0.033 ms`) and eliminating `323–759 ms` per-edit `tsc`/`stubgen` subprocesses. Over 100 `.py` files in `core/hooks/`, rich summaries averaged `14.8%` of full size (`690 B` vs `5,242 B`, only `+402 B` over bare stubs while removing the extra `interface → summary` turn); over 100 `.js`/`.ts` files, `52%` documented defs with `//` comments above vs `1%` JSDoc:
+
+| Type | Sample | Full | Rich LOD | Delta | Cold gen | Cache hit |
+|---|---|---:|---:|---:|---:|---:|
+| `.py` | `pre-read.py` | 4,128 B | 697 B | −83.1% | 0.64 ms | 0.033 ms |
+| `.js` | `wp-helpers.js` | 9,205 B | 2,188 B | −76.2% | 0.53 ms | 0.026 ms |
+| `.ts` | `assemble.ts` | 3,239 B | 1,270 B | −60.8% | 0.39 ms | 0.035 ms |
+| `.dart` | `main_screen.dart` | 2,695 B | 1,140 B | −57.7% | 0.40 ms | 0.032 ms |
+| `.tex` | `pda.tex` | 5,805 B | 665 B | −88.5% | 0.31 ms | 0.036 ms |
+| `.tsv` | `entregas.tsv` | 9,399 B | 989 B | −89.5% | 0.33 ms | 0.109 ms |
+| `.tsv` (54 MB) | `scoreboard.tsv` | 54.2 MB | 735 B | −99.999% | 16.57 ms | 0.040 ms |
+| `.md` | `ROADMAP.md` | 16,032 B | 1,332 B | −91.7% | 0.28 ms | 0.023 ms |
+
 ## What changed
 
 - **This is the measurement behind cutting the list.** A line removed from `ROADMAP.md` is not removed once; at 2.5 reads per session it is removed 2.5 times per session, forever. The drain on 2026-08-17 took the file 971 → 828 lines in one sitting.

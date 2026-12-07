@@ -23,7 +23,7 @@ what each check *reads* — the tree's shape (`corpus`, `naming`, `crowding`, `s
 | `entropy_fields.py` | `field_hits` | Does a header field that names our own code name something that exists? Zero-token, deterministic. |
 | `entropy_list.py` | `retired_hits`, `item_ids`, `duplicate_ids`, `finished_work_hits`, `unanswered_placeholders` | Level 0 list and vocabulary checks, parsed from core/SCHEMA.md. Zero-token, deterministic. |
 | `entropy_naming.py` | `check_shape`, `untracked_routing_targets`, `check_dirs`, `check_placement` | Level 0 naming and placement, parsed from core/SCHEMA.md. Zero-token, deterministic. |
-| `entropy_size.py` | `size_signals`, `stub_signals` | How big a file got, and whether anything can read its interface. Zero-token, deterministic. |
+| `entropy_size.py` | `size_signals` | How big a file got. Zero-token, deterministic. |
 | `entropy_stores.py` | `experiment_hits`, `ref_level_hits` | Level 0 for the two stores that record what we know and how sure we are: core/experiments/ and core/refs/REFS.md. Zero-token, deterministic. |
 | `entropy_vendor.py` | `is_list`, `vendor_directive_hits` | Does a list assign a vendor's model where it should assign a level? Zero-token, deterministic. |
 <!-- routing:end -->

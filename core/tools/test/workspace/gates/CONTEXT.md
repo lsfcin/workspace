@@ -23,7 +23,7 @@ Why each one exists, and the one place a test reads source instead of running it
 | File | API | Description |
 |------|-----|-------------|
 | `SPECS.md` | — | Why each hook test exists, and the one structural exception to running the real hook. |
-| `test_b20260831_silent_stub_gate.py` | — | b20260831-silent-stub-gate regression — a gate that is OFF must say so. |
+| `test_b20260831_silent_stub_gate.py` | — | b20260831-silent-stub-gate regression — no supported language silently bypasses interface-first reads. |
 | `test_b20260901_the_codegraph_reminder_only_fires_when_a_stub_is_stale.py` | `indexed_project` | b20260901-the-codegraph-reminder-only-fires-when-a-stub-is-stale regression — a suggestion about the PROJECT fires for the project, not for the one file whose stub happens to be out of date. |
 | `test_b20260901_the_facade_set_is_written_out_in_four_places.py` | — | b20260901-the-facade-set-is-written-out-in-four-places regression — what a file IS has one home. |
 | `test_b20260905_every_tool_call_now_pays_for_every_gate.py` | `rows`, `run`, `call`, `with_table`, `declare` | b20260905 regression — one process asks the capability question once, and answers it the way nine processes did. |

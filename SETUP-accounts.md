@@ -1,7 +1,5 @@
 # Setup — outside accounts
-> Everything that reaches a service off this machine: web search, the shared Google OAuth behind six
-> tools, the Forms API's separate project, the chat bot's token, and the CIn VPN. Five of the six
-> need a human for one browser action or one password, and each says exactly which one.
+> Services off this machine: web search, shared Google OAuth, Forms API project, chat bot token, and CIn VPN. Five of six need one human browser click or password, each named inline.
 > feature: web-search, google-auth, forms, bot, vpn-cin
 > enforced-by: core/tools/test/workspace/test_setup_executable.py
 

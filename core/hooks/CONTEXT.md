@@ -24,7 +24,7 @@ Wired via `core.hooksPath` (`pre-commit` across all repos) and per-harness shims
 | [`read/`](read/CONTEXT.md) | Who must read what before touching a folder — and who gets handed it instead. |
 | [`routing/`](routing/CONTEXT.md) | The CONTEXT.md routing-table generator, and the delimited-block writer every generator shares. |
 | [`session/`](session/CONTEXT.md) | Session lifecycle: start, prune, precompact wipe, and the SessionStart reminders. |
-| [`stubgen/`](stubgen/CONTEXT.md) | Interface stubs and paper templates, generated on save and on commit. |
+| [`stubgen/`](stubgen/CONTEXT.md) | Paper templates, LaTeX label/bib checks, and the LOD interface spec. |
 | [`trigger/`](trigger/CONTEXT.md) | When a feature fires, read from the registrations rather than from where its file sits. |
 
 | File | API | Description |

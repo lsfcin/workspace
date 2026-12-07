@@ -37,6 +37,10 @@ def _env(tmp_path: Path, **extra: str) -> dict[str, str]:
 def test_build_lod_ignores_fenced_headings_and_subdivides_flat_shapes(tmp_path: Path) -> None:
     doc = tmp_path / 'sample.md'
     lines = [
+        '---',
+        'title: Front Title',
+        'description: Front Desc',
+        '---',
         '# Sample Doc',
         '> Short summary line.',
         '```python',
@@ -54,7 +58,7 @@ def test_build_lod_ignores_fenced_headings_and_subdivides_flat_shapes(tmp_path: 
 
     out = md_lod.build_lod(doc)
     lines_out = out.splitlines()
-    assert lines_out[0].startswith('L')
+    assert lines_out[0].startswith('# meta: title: Front Title')
     assert lines_out[-2].startswith('# LOD: summary of')
     assert lines_out[-1].startswith('Next:')
     assert 'NOT A HEADING' not in out
@@ -134,8 +138,6 @@ def test_dispatch_and_all_four_shims_propagate_read_rewrites_and_bounds(tmp_path
     env = _env(tmp_path)
     src = tmp_path / 'mod.py'
     src.write_text('def f(x: int) -> int:\n    return x\n', encoding='utf-8', newline='\n')
-    stub = tmp_path / 'mod.pyi'
-    stub.write_text('def f(x: int) -> int: ...\n', encoding='utf-8', newline='\n')
 
     # Dispatcher merges updatedInput + additionalContext.
     disp = subprocess.run(

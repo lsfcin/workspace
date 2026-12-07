@@ -182,7 +182,6 @@ def stages() -> list:
             gates_project.project_contract,
             gates.duplication_and_terms,
             generators.routing,
-            generators.interfaces,
             generators.skills,
             gates.lint]
 
