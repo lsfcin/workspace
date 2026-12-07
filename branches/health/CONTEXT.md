@@ -6,5 +6,5 @@
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`refs/`](refs/CONTEXT.md) | Captured references for health. |
+| `refs/` | Captured references for health. |
 <!-- routing:end -->

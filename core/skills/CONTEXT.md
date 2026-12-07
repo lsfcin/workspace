@@ -1,20 +1,20 @@
 # skills
 > Provider-agnostic workflows you can request by name in chat.
 
-`core/skills/<name>.md` is the source. The client mirrors in [harnesses.txt](../harnesses.txt) are generated.
+`core/skills/<name>.md` is the source. The client mirrors in `core/harnesses.txt` are generated.
 
-How to create or edit a skill, the sync commands, the case-sensitivity hazard, what's excluded from mirroring, and the folder-shaped global-skill pattern (`caveman/`): [`SPECS.md`](SPECS.md).
+How to create or edit a skill, the sync commands, the case-sensitivity hazard, what's excluded from mirroring, and the folder-shaped global-skill pattern (`caveman/`): `SPECS.md`.
 
 <!-- routing:start -->
 ## Routing
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`caveman/`](caveman/CONTEXT.md) | Ultra-compressed communication mode — vendored suite: router skill, mode subfiles, hooks, scripts. |
-| [`foundry/`](foundry/CONTEXT.md) | Foundry VTT v14 module dev reference — skill suite. |
-| [`prepare/`](prepare/CONTEXT.md) | Prepare a raw prompt for an agent: optimize, contextualize, and recommend level/effort settings. |
-| [`prof/`](prof/CONTEXT.md) | Árvore modular de subskills pedagógicas e operacionais para planejamento, condução e auditoria docente. |
-| [`slides/`](slides/CONTEXT.md) | The /slides tree: craft subskills, three second-level branches, the provider leaf and one yaml per ref. |
+| `caveman/` | Ultra-compressed communication mode — vendored suite: router skill, mode subfiles, hooks, scripts. |
+| `foundry/` | Foundry VTT v14 module dev reference — skill suite. |
+| `prepare/` | Prepare a raw prompt for an agent: optimize, contextualize, and recommend level/effort settings. |
+| `prof/` | Árvore modular de subskills pedagógicas e operacionais para planejamento, condução e auditoria docente. |
+| `slides/` | The /slides tree: craft subskills, three second-level branches, the provider leaf and one yaml per ref. |
 
 | File | Description |
 |------|-------------|

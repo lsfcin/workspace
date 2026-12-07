@@ -6,5 +6,5 @@
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`drafts/`](drafts/CONTEXT.md) | writing in progress — essays, reflections, letters, ideas not yet ready to publish or share. |
+| `drafts/` | writing in progress — essays, reflections, letters, ideas not yet ready to publish or share. |
 <!-- routing:end -->

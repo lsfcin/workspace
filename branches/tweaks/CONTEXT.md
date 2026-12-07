@@ -6,7 +6,7 @@
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`refs/`](refs/CONTEXT.md) | Captured references for branches/tweaks. |
+| `refs/` | Captured references for branches/tweaks. |
 
 | File | Description |
 |------|-------------|

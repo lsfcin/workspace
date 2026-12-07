@@ -1,10 +1,10 @@
 # Moradia
 > Cockpit de onde o Lucas mora: o aluguel atual (apto 305, Rua Cassilândia 67, CTI Imobiliária), a saída dele e a casa
-> seguinte (Rua Eduardo Dubeux 24A). Goal: [moradia](../../brain/goals/moradia.md).
+> seguinte (Rua Eduardo Dubeux 24A). Goal: `brain/goals/moradia.md`.
 
 ## Aluguel atual — apto 305, Edf. Praça dos Jacarandás, Rua Cassilândia 67, Várzea
 
-Fonte: contrato 5506 (DocuSign/Owli, assinado 19/11/2024) e vistoria de entrada de 14/11/2024, em [`docs/`](docs/).
+Fonte: contrato 5506 (DocuSign/Owli, assinado 19/11/2024) e vistoria de entrada de 14/11/2024, em `docs/`.
 CPFs, RGs, conta Neoenergia e sequencial do IPTU: `segredos.env`.
 
 | Item | Valor | Cláusula |
@@ -29,10 +29,10 @@ financeiro (boletos) → boleto@ctiimobiliaria.com, WhatsApp 81 99111-5133; admi
 Condomínio: ADM DAC 81 8649-2717; portaria 81 8944-6205.
 
 ## Saída
-Plano, conta e checklist: [`saida-cassilandia.md`](saida-cassilandia.md). Conversa com a CTI: [`conversas/cti.txt`](conversas/cti.txt).
+Plano, conta e checklist: `saida-cassilandia.md`. Conversa com a CTI: `conversas/cti.txt`.
 
 ## Próxima casa — Rua Eduardo Dubeux 24A, Várzea
-Casa alugada; a 24 foi dividida em três. Fica em frente à casa do pai e perto da obra das [casinhas](../casinhas/CONTEXT.md), mas é outro lugar. O contrato novo entra em `docs/` quando for assinado.
+Casa alugada; a 24 foi dividida em três. Fica em frente à casa do pai e perto da obra das `branches/casinhas/`, mas é outro lugar. O contrato novo entra em `docs/` quando for assinado.
 
 ## Google Drive — espelho
 [`branches/moradia/`](https://drive.google.com/drive/folders/1sR13uw1vIay4Xbek1BCGqlJHkP4DHbdK) na conta `personal`, com as mesmas subpastas (`docs/`, `conversas/`) e os mesmos nomes de arquivo. O git guarda o texto; o Drive guarda os PDFs, as 145 fotos da vistoria de entrada (`docs/2024-11-14_vistoria-entrada-fotos.zip`) e uma cópia em Google Doc de `saida-cassilandia.md`, para ler no celular. Documento novo, como o termo de entrega ou o contrato da casa nova, vai nos dois lugares, com nome `AAAA-MM-DD_<item>`. `segredos.env` nunca sobe.
@@ -44,7 +44,7 @@ PDFs e twins com CPF ficam fora do git (`.gitignore`).
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`docs/`](docs/CONTEXT.md) | Documentos da locação, nomeados AAAA-MM-DD_<item>: contrato, vistoria de entrada e fotos, certificado DocuSign. PDFs fora do git, espelhados no Drive personal branches/moradia/docs/. |
+| `docs/` | Documentos da locação, nomeados AAAA-MM-DD_<item>: contrato, vistoria de entrada e fotos, certificado DocuSign. PDFs fora do git, espelhados no Drive personal branches/moradia/docs/. |
 
 | File | Description |
 |------|-------------|

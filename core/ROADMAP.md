@@ -59,10 +59,6 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 **🟢 [modder-patterns] Universal Modder — backlog**
 *What* — Assess Universal Modder discovery, live checks and field notes. *Why* — Repeated discovery. *Done when* — Transfer or rejection is evidenced.
 
-**🟢 [provider-agnostic-clarification] Provider-agnostic governance — backlog**
-*What* — Clarify core/norms/storage.md, interview.md and core/CONTEXT.md: configuration and storage are provider-independent (symlink to WIS), but execution can use any provider; external review does not restrict execution. *Why* — Harness friction (ChatGPT triage 2026-11-03). *Done when* — Updated norms approved and applied.
-
-
 **🟢 [shoot-unbundle] shoot --unbundle flag — backlog**
 *What* — Add --unbundle flag to tools/web/shoot to unpack base64+gzip artifacts directly. *Why* — Avoid scratchpad scripts (INBOX 2026-10-31). *Done when* — shoot --unbundle unpacks cleanly.
 

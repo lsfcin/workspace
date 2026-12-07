@@ -1,12 +1,7 @@
 # experiments
 > What we measured about this workspace, when, and what changed because of it. One file per question.
 
-**Why this exists.** *"No feature in this workspace has ever been measured"*
-([/ROADMAP.md](../../ROADMAP.md)). Every instrument we own —
-[`session/context`](../tools/wos/session/context), [`session/usage`](../tools/wos/session/usage), [`ISSUES.md`](../../ISSUES.md) — prints the present and forgets; git holds the past but not a readable trend. This directory is the readable half. What it records is **measurements over time**, never narrated changes: git already holds those, and a log of them was rejected for exactly that reason.
-
-Per-file format, the rule that keeps a stored number honest, and the reporting discipline:
-[`SPECS.md`](SPECS.md).
+Records longitudinal measurements (not change logs — git holds those). Format & reporting discipline: `SPECS.md`.
 
 <!-- routing:start -->
 ## Routing

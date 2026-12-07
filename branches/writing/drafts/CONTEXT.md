@@ -8,7 +8,7 @@ Each file is a single piece. Filename = short name. No required format — write
 
 | Subdirectory | Description |
 |--------------|-------------|
-| [`email/`](email/CONTEXT.md) | Draft replies waiting to be sent — one file per reply, written by `/gmail` triage. |
+| `email/` | Draft replies waiting to be sent — one file per reply, written by `/gmail` triage. |
 
 | File | Description |
 |------|-------------|
