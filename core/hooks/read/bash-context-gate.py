@@ -8,8 +8,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import feature_law  # noqa: E402
-from chain import EXEMPT_NAMES, SKIP_PARTS, context_chain, paths_in
-from hook_input import capability, command_only, is_subagent, load_seen, parse_stdin
+from chain import (
+	EXEMPT_NAMES,
+	SKIP_PARTS,
+	context_chain,
+	emit_block_with_context,
+	inject_pending_in_batch,
+	paths_in,
+)
+from hook_input import capability, command_only, is_subagent, load_seen, normalise, parse_stdin
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
 # Keep quoted operators inside words and separate redirections from the command's arguments.
@@ -152,6 +159,7 @@ def main() -> int:
 	if not command:
 		return 0
 	nearest = feature_law.setting('context-chain-scope', 'full') == 'nearest'
+	inject_enabled = feature_law.setting('context-inject', 'on') != 'off'
 	if nearest:
 		paths = _write_targets(command, cwd)
 		if not paths:
@@ -160,16 +168,21 @@ def main() -> int:
 	else:
 		seen = load_seen(session_id)
 		paths = paths_in(command_only(command), cwd, files_only=True)
-	unseen: list[str] = []
+	unseen: list[Path] = []
+	seen_keys: set[str] = set()
 	for path in paths:
 		for ctx in context_chain(path, nearest=nearest):
-			if str(ctx) not in seen and str(ctx) not in unseen:
-				unseen.append(str(ctx))
+			key = normalise(str(ctx))
+			if key in seen_keys:
+				continue
+			if key not in seen or (nearest and inject_enabled and inject_pending_in_batch(session_id, ctx)):
+				seen_keys.add(key)
+				unseen.append(ctx)
 	if not unseen:
 		return 0
-	print('⛔ CONTEXT GATE (Bash) — Read in 1 batch, then retry:', file=sys.stderr)
-	for ctx in sorted(unseen):
-		print(f'   {ctx}', file=sys.stderr)
+	unseen.sort(key=str)
+	emit_block_with_context('⛔ CONTEXT GATE (Bash) — Read in 1 batch, then retry:', unseen, session_id,
+	                        nearest=nearest, inject_enabled=inject_enabled)
 	return 2
 
 

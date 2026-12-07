@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [wos-diet] — Session 3 next: `layagrep` + RLCD calibration (after Session 2 `CONTEXT.md` hygiene & unversioned stubs), before `[session-carry]`
+- [wos-diet] — `[lod-friendly-md]` → `layagrep` + RLCD, before `[session-carry]`
 - [delegate-v1] — half-proven; cutting the WOS is its workbench
 - [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `CONTEXT.md` hygiene and `layagrep`
 
@@ -26,6 +26,11 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *What* — benchmark against our baseline (`CONTEXT.md` chain, interface-first read, handoff): `briefd` (git-backed MCP corpus bundle), cheap decide-only model, GlitchCatClub *state file* (compact live state vs native compaction/handoff), and **NVIDIA's ~28k-token aggressive auto-compaction** (reported equal/better quality + steep cost cut; lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). Responsible WOS test protocol: (1) measure each harness's fixed prompt/tool overhead floor first (test fixed 28k vs floor+28k vs default); (2) account for `precompact-wipe.py` re-reads (now cheaper under `gate-nearest`); (3) paired A/B on 3 multi-step tasks measuring blind quality, fact/invariant loss, cache/total cost, and state-file vs native summaries; (4) check which harnesses expose an auto-compact threshold knob. Refs: `core/refs/REFS.md`.
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
+
+**🟡 [lod-friendly-md] convenção e auditoria de `.md` longos para o outline LOD**
+*What* — convenção curta e auditoria sobre `.md` elegíveis (`>=150L` ou `>=6 KB`) para que frontmatter, títulos e 1ª frase de seção maximizem sinal no outline do `md_lod.py` sem abrir `full`.
+*Why* — leads vagos ou seções planas desperdiçam o LOD determinístico e forçam leitura integral (Lucas, 2026-12-07).
+*Done when* — auditoria rodada no corpus, regra + check advisory ativos e piloto aplicado nos `.md` mais lidos.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
@@ -97,10 +102,6 @@ Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMA
 - **Ditado sempre no clipboard, ou só quando não há foco** — 2026-11-30 (Lucas + painel argon): sempre apaga o que estava copiado; o foco do IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
 - **Naive Bayes nos .md do workspace para STT e streaming Whisper ao vivo (1B)** — 2026-12-03 (Lucas + painel sonnet-agy): o Naive Bayes aprendeu viés de registro ("tá"/"eu" → `sessão`) e errou `seção 3` no corpus real (14/14 acertos com regras declarativas 3A-1 em `vocab.json`); streaming ao vivo piora alucinação/pontuação e disputa foco e VRAM.
 - **Corte de silêncio final por RMS (`trim_trailing_silence`) e `hotwords` do Whisper junto com `initial_prompt` no `large-v3-turbo`** — 2026-12-03 (Lucas + painel sonnet-agy): limiar RMS fixo/adaptativo cortou finais válidos (10/10 amostras, voz em p50=60–235 RMS) onde o Silero VAD padrão (2000/400 ms) já trata silêncio; `hotwords` concatena lista seca em `<|startofprev|>` acima de 223 tokens, derrubando `avg_logprob` (-0,25 a -1,34) e induzindo loops.
-- **A repo of its own for `code/aiwbot`** — 2026-09-17 (Lucas): it would not have closed the item.
-  The wos clone would still carry a registry row naming a file it does not have.
-- **A `needs` column in the feature registry** — 2026-09-17: one `bot` row means no dependency left to declare, and a column with zero filled values is worse than one with a single case.
-- **Rewriting the hooks in a faster language** — 2026-09-21 (Lucas, after the number): the complaint was real (*"toda vez o meu computador fica fritando"*), the cause is not language. `core/experiments/hook-latency.md` measures ~60% of any hook's cost as CPython *starting*, before a gate reads a byte, and says so in one line: the fix that pays is removing processes. The saving already banked came from collapsing PostToolUse into the dispatcher, 1.9x. What is left is `post-edit.sh` doing real work per write (0.155-0.172 s) and a 961-test suite the roundup runs — neither gets faster by being written in something else, and the suite is pytest.
 - **Adopting LoopForge, and a worker heartbeat** — 2026-11-21 (Lucas, panel unanimous): LoopForge is Docker + MySQL beside a craft that already relays files, so its ideas are borrowed, not the platform. A heartbeat says the process lives, not that it progresses; the timeout that kills the process group is the guard. The canary is `echo 'Reply OK.' | core/run tools/delegate/ask --only <worker> -`, never a flag of its own.
 - **TextFold resumido por LLM e `jevgrep` SaaS para `.md` vivos do workspace** — 2026-12-04 (Lucas + sessão `read-lod`): substituídos por LOD determinístico L0/L1/L2 em Python (`md_lod.py`, 0 custo LLM, 0 drift); `layagrep` local calibrado segue em avaliação.
 - **Novos wrappers "mastigadores" (chewers) para Bash e truncamento cego em `tool.execute.after`** — 2026-12-03 (painel `sol` + `sonnet-agy` unânime): 98% (1.053/1.075) dos `head` recentes no Claude Code já são `| head` e wrappers sem tabela no `AGENTS.md` não têm descoberta; truncamento cego sem arquivo recuperável induz reexecuções.

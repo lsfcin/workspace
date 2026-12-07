@@ -65,7 +65,12 @@ def _read(context, session):
 
 
 def _required(result):
-    return [line.strip() for line in result.stderr.splitlines()[1:]]
+    out = []
+    for line in result.stderr.splitlines()[1:]:
+        if line.strip() == '---':
+            break
+        out.append(line.strip())
+    return out
 
 
 @pytest.mark.parametrize('tool,tool_input', [

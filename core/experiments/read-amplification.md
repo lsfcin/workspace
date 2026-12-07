@@ -119,6 +119,15 @@ Retired `interface-stubs` (`stubs.py`, `postedit/interfaces.sh`, `stub_signals`)
 | `.tsv` (54 MB) | `scoreboard.tsv` | 54.2 MB | 735 B | −99.999% | 16.57 ms | 0.040 ms |
 | `.md` | `ROADMAP.md` | 16,032 B | 1,332 B | −91.7% | 0.28 ms | 0.023 ms |
 
+## Transparent `CONTEXT.md` injection (2026-12-07)
+
+Measured `context-chain` retries (`scoreboard.tsv` + Claude/Antigravity transcripts) and `CONTEXT.md` sizes (`n=755`): `context-chain` caused `3,764` blocks (**85.7%** of all lifecycle blocks; `5.36%` of fires in `full` vs `2.50%` in `nearest`). In the pure `nearest` era (`>=2026-12-04`), **37/44 (84.1%)** blocks followed a prior read in the same subtree (**33/33 = 100%** of Antigravity `edit_file` blocks, incl. 17 parallel-batch repeats; 4/11 Claude), while **7/44 (15.9%)** were cold writes/Bash (wasting `19,571` Antigravity + `10,588` Claude edit-payload chars). Across `755` `CONTEXT.md` files, median full size is `1,437 B` (`p90` `4,029 B`, **95.4% `<= 6,000 B`**, max `46,776 B`; head-only median `337 B`).
+
+Shipped hybrid D3 (`setting context-inject on`, default under `nearest`, critic-reviewed via `claude-medium`):
+- **D1 (`PostToolUse:Read` in `context-tracker.py`):** delivers nearest `CONTEXT.md` once (covering LOD-rewritten reads) via `additionalContext` on Claude/Codex/Copilot, unwrapped `output.output` on opencode, and atomic `agy_post_ctx` spool + `PreInvocation` drain (with deferred `seen`) on Antigravity; files `>6 KB` send head + surgical `from line N` pointer.
+- **D2 (`PreToolUse:Write/Bash` cold write):** keeps `exit 2` (no blind writes) while embedding `CONTEXT.md` once in `stderr` and unlocking next-turn retry without an extra `Read`.
+- **Dedup & race guards (`chain.py`, `precompact-wipe.py`, `session-prune.py`):** kernel-atomic `O_CREAT|O_EXCL` `ctx_inject` claim (`12`-way concurrent proof), `1.5s` parallel-batch grace (`inject_pending_in_batch`) preventing sibling blind writes or duplicate bodies, pre-claim on explicit `Read(CONTEXT.md)`, and compaction wipe.
+
 ## What changed
 
 - **This is the measurement behind cutting the list.** A line removed from `ROADMAP.md` is not removed once; at 2.5 reads per session it is removed 2.5 times per session, forever. The drain on 2026-08-17 took the file 971 → 828 lines in one sitting.

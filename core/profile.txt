@@ -36,6 +36,7 @@ setting	links-base	https://lucassf.pages.dev
 setting	pr-watch	lsfcin/docs-ufrpe
 setting	github-owner	lsfcin
 setting	context-chain-scope	nearest
+setting	context-inject	on
 toggle	context-chain	on
 toggle	interface-first-reads	on
 toggle	md-surgical-reads	on
