@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [context-inject-ablation] — Phase 1 GPT (45 runs + blind judge `neon`) concluída (`nearest` lidera 2,60/3; limpo 2,57 vs `full` 2,57 a +42% eqCost); próxima sessão: pré-voo Fase 2 (`extract.py` + canário `claude`/`agy`), rodar `cross-claude` + `cross-gemini` sequencial (`T2 T3 T4`), juiz cego (`neon`/`codex`) e fechar veredito
-- [wos-diet] — `layagrep` + RLCD PoC (after `[context-inject-ablation]` picks the baseline)
-- [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `[context-inject-ablation]` and `layagrep`
+- [context-icm-overhaul] — Sessão 1 (arrumação): estudar `RinDig/icm-architect` (INBOX) + auditoria de sinal/ruído para enxugar `CONTEXT.md` ao essencial não-óbvio e fechar os 3 furos de hooks/isolamento (`Bash` bypass, `WOS_CTX_LOG` em `pytest`, braço `none` sem `CONTEXT.md` no disco)
+- [context-inject-ablation] — Sessão 2 (experimento limpo): após `[context-icm-overhaul]`, rodar ablação sem contaminação focada em `gpt-6.2-sol` e modelos inferiores (1 run por vez), juiz cego e veredito em `core/experiments/subagent-context-chain.md` + `core/profile.txt`
+- [wos-diet] — `layagrep` + RLCD PoC (após `[context-inject-ablation]` fechar o baseline; `[session-carry]` segue na sequência)
 
 ## Measurement — does any of this earn its keep
 
@@ -27,10 +27,15 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
-**🟡 [context-inject-ablation] experimento 3 variantes (`none` vs `nearest` vs hybrid `full`) em 3 levels × 3 vendors**
-*What* — Fase 1 (piloto GPT 3 levels via Codex, 45 runs + juiz cego `neon`) concluída em `academy/papers/wos-ablation/exp-2026-12-07/` (`results.tsv`, `review-codex.out`): `nearest` lidera em eficiência (2,60/3; limpo 2,57 vs `full` 2,57 com +42% `eqCost`) e zero tarefas deram teto. Falta rodar pré-voo/canário `claude`+`agy` (`wos-ablation/ISSUES.md`), executar Fase 2 cross-vendor sequencial (`cross-claude` `opus`/`sonnet`/`haiku` + `cross-gemini` `neon-high`/`hydrogen-medium`/`carbon-low` em `T2 T3 T4`, 54 runs), juiz cego out-of-vendor (`neon` para Claude, `codex` para Gemini) e aplicar a regra de decisão congelada.
-*Why* — provar empiricamente qual modo de injeção vence em qualidade por token no WOS hoje e se o ganho varia por level de modelo, com artigo publicável como subproduto opcional (Lucas, 2026-12-07).
-*Done when* — Fase 2 medida, juiz cego rodado (`neon` + `codex`), veredito registrado em `core/experiments/` e `core/profile.txt` atualizado conforme regra congelada em `exp-2026-12-07/SPECS.md`.
+**🟡 [context-icm-overhaul] refinar `CONTEXT.md` com ICM Architect + fechar furos de injeção/isolamento (Sessão 1)**
+*What* — estudar a skill/repo `https://github.com/RinDig/icm-architect` (Jake Van Clief, `brain/INBOX.md` L12–13 e L52–53) junto com a auditoria de sinal/ruído dos `CONTEXT.md` (74–92% peso em tabelas `routing:`, duplicação pai↔filho, ausência de armadilhas reais como `encoding='utf-8', newline='\n'` e `` `[P]` `` com backtick) para reduzir os `CONTEXT.md` ao mínimo de invariantes não-óbvios (1–3 linhas densas) e decidir o papel das tabelas `routing:` na injeção. Em paralelo, corrigir os defeitos de hooks/harness em `ISSUES.md` (`bash-context-gate.py`, `codex/policy.py`, bypass `Bash`, filtro de `WOS_CTX_LOG` contra `pytest`, e remoção de `CONTEXT.md` no braço `none` do harness de ablação).
+*Why* — `exp-2026-12-07` mostrou que testar injeção sobre `CONTEXT.md` prolixos e com 3 contaminações mede ruído; primeiro precisa valer cada byte injetado e isolar o tratamento de verdade (Lucas, 2026-12-08).
+*Done when* — `CONTEXT.md` auditados e enxugados sob disciplina ICM, bugs de hooks/isolamento corrigidos com testes verdes (`verify.py`), e novo protocolo limpo congelado para a Sessão 2.
+
+**🟡 [context-inject-ablation] experimento limpo de injeção de `CONTEXT.md` (Sessão 2, pós-`[context-icm-overhaul]`)**
+*What* — `exp-2026-12-07` (45 Codex + 27 Claude julgados + 27 AGY até cota `rc=3`) foi invalidado por 3 contaminações (`wos-ablation/ISSUES.md`), embora o recorte `agy` (onde D3 disparou via `read_file`) tenha sugerido corte de 21–33% em tools e 25–47% em input não-cacheado com `full`. Após `[context-icm-overhaul]`, rodar experimento limpo (braço `none` sem `CONTEXT.md` no disco, zero bypass `Bash`, 1 run por vez) focado em `gpt-6.2-sol` e modelos inferiores, com juiz cego out-of-vendor.
+*Why* — provar empiricamente se os micro-`CONTEXT.md` refinados e qual escopo de injeção vencem em qualidade por token, com artigo publicável como subproduto opcional (Lucas, 2026-12-08).
+*Done when* — experimento limpo medido e julgado, veredito registrado em `core/experiments/subagent-context-chain.md` e `core/profile.txt` atualizado conforme regra congelada.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
@@ -108,3 +113,4 @@ Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMA
 - **Stubs de leitura gerados em disco (`interface-stubs`: `.pyi`/`.d.ts`/`.dart.api`/`.texif` via `stubgen`/`tsc`) e 3º nível `.summary.py` separado** — 2026-12-07 (Lucas): substituídos por LOD determinístico unificado de 2 níveis com Interface Rica sob demanda em `wos-lod/` (0,28–0,64 ms frio, 0,03 ms hit, −58% a −99,999% bytes, 100% cobertura sem subprocessos nem drift).
 - **8 normas sempre-carregadas em `AGENTS.md` (`cap`, `storage`, `improve`, `links`, `acronyms`, `symmetry`, `edit`, `deletion`)** — 2026-12-07 (Lucas): `cap`/`storage`/parte de `improve` já têm gate executável (mensagens movidas para `size-gate.py`/`line_counts.py`), `links` foi para `academy/CONTEXT.md`, `edit`+`deletion` fundidas em `reduce.md`, e `acronyms`/`symmetry` removidas por baixa aderência/diluição de atenção; `AGENTS.md` caiu de 14→6 normas (−55% no bloco, −44,7% no arquivo).
 - **Modo `full` legado de `context-inject` (tabelas de roteamento completas de todos os ancestrais)** — 2026-12-07 (Lucas): substituído pelo modo `full` híbrido (`context_inject.py`: apenas *head* dos `CONTEXT.md` ancestrais + *completo* no `nearest`, com upgrade `routing_only` ao visitar um ancestral diretamente), evitando pagar tabelas de pastas-irmãs nunca visitadas.
+- **Braço `none` mantendo arquivos `CONTEXT.md` no disco e ablação D3 sem fechar bypass via `Bash`** — 2026-12-08 (Lucas + forense `exp-2026-12-07`): 9/9 Claude `none` e 3/9 Codex `none` leram `CONTEXT.md` voluntariamente por `cat`, enquanto `opus`/`sonnet`/`codex` furaram D3 via `Bash` (`ctx=0`), invalidando o contraste experimental.
