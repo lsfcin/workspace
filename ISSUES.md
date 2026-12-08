@@ -5,6 +5,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **`wrapper.register()` no AGY mistura `session_id` de subagente paralelo com o pai**: subagente nativo sobrescreve o PID ancestral compartilhado, fazendo `take`/`roundup` do pai enxergar a sessão do filho. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics` (sujos/feature); `pls-pix`/`wos-ablation` com blurb local. [src: agent 2026-12-04]
 - **Worker Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou usar Chromium. [src: agent 2026-12-04]
 - **Mensagem do `BRANCH LOCK` omite o outbox**: cita `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]
