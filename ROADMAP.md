@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [context-inject-ablation] — next session: execute Phase 1 GPT 3-level pilot (`sh academy/papers/wos-ablation/exp-2026-12-07/run_wave.sh gpt-pilot`), blind-judge diffs, then Phase 2 cross-vendor 3×3
+- [context-inject-ablation] — Phase 1 GPT (45 runs + blind judge `neon`) concluída (`nearest` lidera 2,60/3; limpo 2,57 vs `full` 2,57 a +42% eqCost); próxima sessão: pré-voo Fase 2 (`extract.py` + canário `claude`/`agy`), rodar `cross-claude` + `cross-gemini` sequencial (`T2 T3 T4`), juiz cego (`neon`/`codex`) e fechar veredito
 - [wos-diet] — `layagrep` + RLCD PoC (after `[context-inject-ablation]` picks the baseline)
 - [session-carry] — Session 4: test NVIDIA's ~28k / `floor+28k` auto-compaction cleanly after `[context-inject-ablation]` and `layagrep`
 
@@ -28,9 +28,9 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
 
 **🟡 [context-inject-ablation] experimento 3 variantes (`none` vs `nearest` vs hybrid `full`) em 3 levels × 3 vendors**
-*What* — protocolo, 5 tarefas (incl. `aiwbot` + invariantes ancestrais + refs não-código + controle cirúrgico), checks automatizados e harness multi-vendor congelados em `academy/papers/wos-ablation/exp-2026-12-07/` (literatura revisada: Van Clief `arXiv:2603.16021`, Gloaguen/ETH `arXiv:2602.11988`, Lulla `arXiv:2601.20404`). Falta executar Fase 1 (piloto 3 levels GPT via Codex: `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`), auditar discriminação + juiz cego, e rodar Fase 2 cross-vendor (Claude `opus`/`sonnet`/`haiku` + Gemini `neon-high`/`hydrogen-medium`/`carbon-low`) nas 3 tarefas mais discriminantes.
+*What* — Fase 1 (piloto GPT 3 levels via Codex, 45 runs + juiz cego `neon`) concluída em `academy/papers/wos-ablation/exp-2026-12-07/` (`results.tsv`, `review-codex.out`): `nearest` lidera em eficiência (2,60/3; limpo 2,57 vs `full` 2,57 com +42% `eqCost`) e zero tarefas deram teto. Falta rodar pré-voo/canário `claude`+`agy` (`wos-ablation/ISSUES.md`), executar Fase 2 cross-vendor sequencial (`cross-claude` `opus`/`sonnet`/`haiku` + `cross-gemini` `neon-high`/`hydrogen-medium`/`carbon-low` em `T2 T3 T4`, 54 runs), juiz cego out-of-vendor (`neon` para Claude, `codex` para Gemini) e aplicar a regra de decisão congelada.
 *Why* — provar empiricamente qual modo de injeção vence em qualidade por token no WOS hoje e se o ganho varia por level de modelo, com artigo publicável como subproduto opcional (Lucas, 2026-12-07).
-*Done when* — Fase 1 e Fase 2 medidas, juiz cego rodado, veredito registrado em `core/experiments/` e `core/profile.txt` atualizado conforme regra congelada em `exp-2026-12-07/SPECS.md`.
+*Done when* — Fase 2 medida, juiz cego rodado (`neon` + `codex`), veredito registrado em `core/experiments/` e `core/profile.txt` atualizado conforme regra congelada em `exp-2026-12-07/SPECS.md`.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
