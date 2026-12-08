@@ -12,17 +12,17 @@ Tests live in `core/tools/test/workspace/gates/` and `core/tools/test/law/`. See
 |--------------|-------------|
 | `antigravity/` | Provider shim: translates Antigravity lifecycle events to canonical WOS gates. |
 | `brain/` | brain/ attention stats and the GOALS.md dashboard. |
-| `checks/` | Standalone blocking checks the commit and edit hooks run. |
+| `checks/` | Standalone blocking checks for commits and edits. |
 | `codex/` | Translate Codex lifecycle events and patches into the canonical workspace hook protocol. |
-| `commit/` | The git pre-commit and post-commit pipeline: what runs on every commit, in what order, and the one place a commit is refused. |
+| `commit/` | Git pre-commit and post-commit pipeline: stage order, generators, and the one refusal boundary. |
 | `compact/` | Shrink tool output before it reaches the context — the input-side twin of caveman. |
 | `copilot/` | Provider shim: translates Copilot hook payloads onto the canonical gates. |
-| `entropy/` | The Level 0 checks that count what the tree has drifted into. One question each. |
+| `entropy/` | Level 0 checks that count tree drift — one question per checker. |
 | `facade/` | The facade discipline: read the facade before editing, never import around it. |
 | `git/` | Gates and self-heals about git state itself: branch shape, gitlinks, .gitignore. |
 | `postedit/` | Sourced post-edit stages: regenerate interfaces, remind, sync, lint. |
 | `read/` | Who must read what before touching a folder — and how CONTEXT.md / LOD interfaces are delivered transparently. |
-| `routing/` | The CONTEXT.md routing-table generator, and the delimited-block writer every generator shares. |
+| `routing/` | Routing-table generator and shared delimited-block writer. |
 | `session/` | Session lifecycle: start, prune, precompact wipe, and the SessionStart reminders. |
 | `stubgen/` | Paper templates, LaTeX label/bib checks, and the LOD interface spec. |
 | `trigger/` | When a feature fires, read from the registrations rather than from where its file sits. |

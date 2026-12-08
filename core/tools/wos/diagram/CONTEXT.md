@@ -1,11 +1,8 @@
 # diagram
-> The workspace drawn from its own declarations: one generated HTML picture, zero tokens, no model.
+> Workspace drawn from its own declarations: one generated HTML picture, zero tokens, no model.
 
-```bash
-core/run tools/wos/diagram/architecture [--check | --out /tmp/x.html]   # writes ARCHITECTURE.html
-```
-
-**Invariants:** nothing inferred or hand-drawn (reads `core/features.txt`, `core/hooks/trigger/`, routing blocks, `git ls-files`); fail-loud (`parsed N of M routing blocks`); deterministic output (no timestamps/SHAs — `/roundup` regenerates on close). Workspace-only (no per-nested-repo picture).
+CLI: `core/run tools/wos/diagram/architecture [--check | --out /tmp/x.html]` (writes `ARCHITECTURE.html`; `/roundup` regenerates on close).
+**Invariants:** nothing inferred/hand-drawn; fail-loud on partial routing parses; deterministic (no timestamps/SHAs); workspace-only.
 
 <!-- routing:start -->
 ## Routing

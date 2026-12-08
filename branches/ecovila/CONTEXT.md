@@ -1,8 +1,8 @@
 # Ecovila
-> Cockpit da ecovila Santuário dos Jatobás: lote de 200 m² comprado com o pai numa área loteada para casas ecológicas
-> longe de Recife. Goal: `brain/goals/ecovila.md`.
+> Cockpit da ecovila Santuário dos Jatobás: lote de 200 m² com o pai para casas ecológicas longe de Recife.
 
-Área coletiva loteada para casas ecológicas (técnicas agroecológicas, preservação verde); interesse técnico em mapeamento 3D do terreno. Plano/próximos passos: `brain/goals/ecovila.md` · Financeiro/obra cruza com `branches/casinhas/`.
+Área agroecológica com preservação verde e interesse em mapeamento 3D do terreno.
+Plano e metas: `brain/goals/ecovila.md` · Financeiro/obra cruza com `branches/casinhas/`.
 
 <!-- routing:start -->
 ## Routing
