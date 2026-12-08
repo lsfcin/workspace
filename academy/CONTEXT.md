@@ -1,7 +1,8 @@
 # Academy
-> Research, teaching, academic work
+> Research, teaching, and academic work.
 
-Environment setup (LaTeX toolchain, papers compilation): `SETUP.md`. Handed-out links (courses, talks, forms): `core/run tools/links/cfpages` (`--short-name`; targets in `core/tools/links/links.txt`, quote short link only); cite external pages by original URL.
+Hand out only the short link. Look it up with `core/run tools/links/cfpages find` or mint it with the Google tool’s `--short-name` flag. Cite external sources by original URL.
+Check the LaTeX toolchain with [SETUP.md](SETUP.md).
 
 <!-- routing:start -->
 ## Routing

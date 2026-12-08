@@ -1,11 +1,8 @@
 # Google Migration
-> Cockpit da migração Google: conta `lsf@cin.ufpe.br` → `lsf.cin@gmail.com` e a fila de download do Drive do cin para o
-> workspace local. Goal: `brain/goals/google-migration.md`.
+> Migração de `lsf@cin.ufpe.br` para `lsf.cin@gmail.com` e download local do Drive do cin.
 
-A fila de download vive em `ROADMAP.md`: 31 linhas, cada uma com o par `local ← Drive path` e o seu próprio estado (marcada/não marcada). O par é uma decisão que não se re-deriva de nenhum dos dois lados sozinho, então as linhas são estado, não resumo.
-
-O *porquê*, os compromissos e as decisões ainda abertas ficam no goal:
-`brain/goals/google-migration.md` — `[fila-academy]`, `[fila-branches]` e `[fila-triagem]` são os três itens que apontam para cá.
+Cada par `local ← Drive path` em [ROADMAP.md](ROADMAP.md) guarda uma decisão e seu estado. Preserve o par ao marcar o download.
+Consulte a [meta da migração](../../brain/goals/google-migration.md) para compromissos e decisões abertas em `[fila-academy]`, `[fila-branches]` e `[fila-triagem]`.
 
 <!-- routing:start -->
 ## Routing

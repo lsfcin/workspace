@@ -1,7 +1,7 @@
 # Core
-> Agent library: skills, agents, prompts, flows, tools. Provider-agnostic.
+> Provider-agnostic agent library.
 
-**Runtime-agnostic** — no provider-specific code. Ask for skills by name in chat. Tools call via bash. Flows orchestrate agents. `agents/lead.md` is the entrypoint for any research task; it plans and spawns the specialist workers beside it.
+Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS.md) for library boundaries.
 
 <!-- routing:start -->
 ## Routing

@@ -1,8 +1,7 @@
 # Tools
-> CLI tools callable via bash, one directory per family; routing block auto-synced on save.
+> Command-line tools grouped by capability.
 
-Directory = feature, file = provider (`mail/gmail`). Rules & auth protocol: `SPECS.md`.
-Run: `core/run tools/<family>/<provider> <args>` (e.g. `core/run tools/files/gdrive search --account personal "aula"`).
+Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests live in `core/tools/test/google/` and `core/tools/test/workspace/shims/`.
 
 <!-- routing:start -->
 ## Routing

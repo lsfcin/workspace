@@ -1,7 +1,9 @@
 # hooks
-> The enforcement layer: git hooks, agent lifecycle hooks, and the Level 0 checks they run.
+> Enforcement for commits and agent tool calls.
 
-Wired via `core.hooksPath` (`pre-commit` across all repos) and per-harness shims (`dispatch.py` = Pre/PostToolUse). **Law lives in root `*_law.py` + data files, never restated in checkers** (`SPECS.md`). Triggers: `trigger/` · `code/` verify rationale: `code/ROADMAP-verify.md` · Toolchain: `SETUP.md`.
+Never hardcode checker thresholds or extensions. Use root `*_law.py` and `limits.env` ([SPECS.md](SPECS.md)).
+Always set `encoding='utf-8', newline='\n'` on text writes for Windows/WSL2.
+Tests live in `core/tools/test/workspace/gates/` and `core/tools/test/law/`. See `SETUP.md` and `code/ROADMAP-verify.md`.
 
 <!-- routing:start -->
 ## Routing

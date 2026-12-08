@@ -18,10 +18,10 @@ Intent: `ROADMAP.md` · Known defects/checks: `ISSUES.md`
 
 | Subdirectory | Description |
 |--------------|-------------|
-| `academy/` | Research, teaching, academic work |
+| `academy/` | Research, teaching, and academic work. |
 | `brain/` | Personal OS: goals, attention, ideas, life. Agent collaborates here. |
 | `branches/` | Personal life management — health, finances, and home construction |
-| `code/` | Software projects developed under this workspace |
-| `core/` | Agent library: skills, agents, prompts, flows, tools. Provider-agnostic. |
-| `models/` | Local model checkpoints and weights used across research and code projects |
+| `code/` | Software projects developed under this workspace. |
+| `core/` | Provider-agnostic agent library. |
+| `models/` | Local model checkpoints and weights for research and code. |
 <!-- routing:end -->
