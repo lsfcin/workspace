@@ -11,7 +11,8 @@
 ## Agora
 
 - [context-inject-ablation] — rodar experimento limpo congelado em `academy/papers/wos-ablation/exp-2026-12-08/` (`gpt-smoke` → `gpt-core`, 1 run por vez, `gpt-6.2-sol` e inferiores; com folga de cota Codex), juiz cego (`blind_judge.py`) e veredito em `core/experiments/subagent-context-chain.md` + `core/profile.txt`
-- [wos-diet] — `layagrep` + RLCD PoC (após `[context-inject-ablation]` fechar o baseline; `[session-carry]` segue na sequência)
+- [session-carry] — experimento de auto-compactação agressiva (`28k` vs `floor+28k` + *state file* vs resumos nativos) em cima do baseline fechado pela ablação
+- [delegate-v1] — fechar prova restante de `v1` + diversificação de provedor/cota + adoção no `/craft` para destravar `[orchestrate-by-default]` (`core/ROADMAP-workers.md`); `[wos-diet]` (`layagrep`/Laya/`kev` + RLCD PoC) segue na sequência
 
 ## Measurement — does any of this earn its keep
 
@@ -31,8 +32,8 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Why* — provar empiricamente se os micro-`CONTEXT.md` head-only (`nearest` 563 B vs `full` 2.204 B) vencem `none` (0 arquivos no disco) em qualidade por token, com artigo publicável como subproduto opcional (Lucas, 2026-12-08).
 *Done when* — matriz medida e julgada sem contaminação, veredito registrado em `core/experiments/subagent-context-chain.md` e `core/profile.txt` atualizado conforme regra congelada.
 
-**🟡 avaliar `layagrep` (Laya local + calibração RLCD) e `jevgrep` para seleção cirúrgica de arquivos**
-*What* — executar PoC local de `gak4u/layagrep` / Laya System-1 (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (Sessão 3, logo após higienização de `CONTEXT.md`).
+**🟡 avaliar `layagrep` (Laya local + calibração RLCD), `kev` e `jevgrep` para seleção cirúrgica de arquivos**
+*What* — executar PoC local de `gak4u/layagrep` / Laya System-1 e da alternativa [`jaredpalmer/kev`](https://github.com/jaredpalmer/kev) (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (após `[context-inject-ablation]`, `[session-carry]` e `[delegate-v1]`).
 *Why* — Lucas (INBOX 2026-09-30; 2026-12-04): busca semântica local pode cortar exploração, mas só deve gerar valor após calibração adequada em cima do repo.
 *Done when* — veredito medido (zero-shot vs calibrado vs baseline) em 5 buscas reais e 3 refatorações no WOS.
 
