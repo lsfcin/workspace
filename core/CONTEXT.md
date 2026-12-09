@@ -10,13 +10,13 @@ Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS
 |--------------|-------------|
 | `agents/` | Agent definitions; load as system prompt to spawn a specialist worker. |
 | `experiments/` | What we measured about this workspace, when, and what changed because of it. One file per question. |
-| `flows/` | Workflow protocols; each names the agents and steps to execute. |
-| `hooks/` | The enforcement layer: git hooks, agent lifecycle hooks, and the Level 0 checks they run. |
+| `flows/` | Workflow protocols that name the agents and steps to execute. |
+| `hooks/` | Enforcement for commits and agent tool calls. |
 | `norms/` | Rules obeyed rather than enforced. One file each; `AGENTS.md`'s rule block is generated from them. |
 | `prompts/` | Prepared session prompts — copy-paste into parallel agent sessions. Each file notes target level/effort and deliverable. |
 | `refs/` | Captured references for the agent library — level-1 links in `core/refs/REFS.md`. |
 | `skills/` | Provider-agnostic workflows you can request by name in chat. |
-| `tools/` | CLI tools callable via bash, one directory per family; routing block auto-synced on save. |
+| `tools/` | Command-line tools grouped by capability. |
 
 | File | Description |
 |------|-------------|
