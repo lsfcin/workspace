@@ -6,5 +6,5 @@ level: C
 section: Context engineering & progressive disclosure
 contributions:
 - '[src: web:instagram.com] Classify every skill step as probabilistic (model), deterministic (code/script), or human-in-the-loop; move deterministic steps out of prompts into scripts and trace skill runs.'
-- '[src: web:instagram.com] Verification tiers: beginner = dedicated verification skill; advanced = SDLC where a fresh subagent verifies each stage independently.'
+- '[src: web:instagram.com] Verification levels: beginner = dedicated verification skill; advanced = SDLC where a fresh subagent verifies each stage independently.'
 - '[src: web:instagram.com] Keep CLAUDE.md/AGENTS.md lean by converting repeated instructions into deterministic hooks.'
