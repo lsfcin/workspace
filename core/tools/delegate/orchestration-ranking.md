@@ -33,7 +33,7 @@
 | Pattern / Source | Evidence | Condition to open | Where tracked |
 |---|---|---|---|
 | Reversible compression & cross-session pruning (`headroom-context-compression.yaml`, `tokeneconomizer.yaml`) | `[C]` | Verify primary papers/repos and test on top of LOD + `/orchestrate` baseline in `[wos-diet]`. | `ROADMAP-workers.md` `[wos-diet]` |
-| System-1 local routers/selectors (`layagrep`, `kev`, `kem-glitchcatclub-jev-vs-laya`) | `[C]` | Measure VRAM/RAM + RLCD calibration vs `CONTEXT.md` + `rg` + LOD after `[context-inject-ablation]`. | `ROADMAP.md` § Measurement |
+| System-1 local routers/selectors (`layagrep`, `kev`, `kem-glitchcatclub-jev-vs-laya`) | `[C]` | Measure VRAM/RAM + RLCD calibration vs `CONTEXT.md` + `rg` + LOD after `[context-inject-ablation]`. | `ROADMAP.md` (`[context-inject-ablation]`) |
 | Learned routing & uncertainty cascades (`a-unified-approach-to-routing-and-cascading.yaml`, `ucci-calibrated-uncertainty-for-cascade-routing.yaml`, RouteLLM) | `[P]` `[A]` | Only after `workers.tsv` / `delegations.tsv` holds hundreds of labeled outcomes per `work` (RouteLLM is near chance <1,500 labels). | `ROADMAP-workers.md` § v3 |
 | Playbook deltas & workflow memory (`agentic-context-engineering-ace.yaml`, Reflexion, Ralph "signs", AWM, DSPy) | `[A]` `[P]` `[C]` | Turn repeated logged failures into one-line role pre-prompt signs in `roles.txt`, gated on regression cases. | `ROADMAP-workers.md` § v2–v3 |
 | Claude Advisor (`REFS.md` `[advisor]`) & Omega loop (`REFS.md` `[omega-loop]`) | `[V]` `[C]` | Measure whether mid-task strong-model consults cut or increase total tokens vs `CASCADE`. | `ROADMAP-workers.md` § v3 |
@@ -42,5 +42,5 @@
 
 - **Invented "100–200k quality cliff" chart** (`REFS.md` `[context-evidence]`): Instagram post admitted a fabricated source. Our `100k/130k` rule stands on **WOS's own measured cost staircase** (`output-cost.md`), never on social-media charts.
 - **Self-rated worker confidence** (Xiong 2024, `orquestracao-panel2.md`): overconfident and uncalibrated — permanently banned from `delegation.py`.
-- **LoopForge platform & worker heartbeats** (`ROADMAP.md § Rejected`, 2026-11-21): heavy Docker/MySQL stack rejected; only its `[Agent | Script | Human-gate]` SOP taxonomy is borrowed.
+- **LoopForge platform & worker heartbeats** (rejected in `ROADMAP.md`, 2026-11-21): heavy Docker/MySQL stack rejected; only its `[Agent | Script | Human-gate]` SOP taxonomy is borrowed.
 - **Parallel code writers on shared files** (Cognition) & **unverified free/community benchmarks** (Omega, TokenEconomizer, Headroom): never adopt without matched local A/B.
