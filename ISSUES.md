@@ -5,8 +5,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`worker_guard.py` (`systemd-run`) quebra com `${...}` no prompt**: systemd expande `${...}` (`Invalid environment variable name`); escapar `$`→`$$` ou passar via arquivo/stdin. [src: agent 2026-12-10]
-- **`context-meter.py` silencioso no AGY CLI**: sessão atingiu 260k sem disparar 75k/95k/130k; `transcript.find()` precisa ler `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`. [src: agent 2026-12-10]
 - **`delegate/rank.py` sem chamadores**: 0 callers em produção, `models.txt` 13/21 `-`; aposentar `rank.py` e expor 24h + `in-use` em `--list`. [src: agent 2026-12-10]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]
