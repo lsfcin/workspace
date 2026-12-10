@@ -30,7 +30,7 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 
 
 **🟡 [local-inference-options] Local inference**
-*What* — [colibri-streaming] Pin JustVugg/colibri version/model; check RAM/disk, latency and tokens/s before download (high priority); old GPU lead distinct. [glm52-comparison] Match model/harness/budget; compare local/hosted cost and memory semantics. [strata-local] Memory, disk, quality on our laptop. [mesh-llm] Trusted nodes, network cost. [deepinfer] Vendor datacenter research, not laptop. [airllm] Verify Kimi-in-C, storage, seconds/token before download. [model-continuity] Provenance, licence, integrity of used models. [gpu-unlock] Check supported workloads, precision, power and whole-task results. [qwen-modified] Compare provenance/licence, hardware and quality with original; fewer refusals prove no quality gain. [twil-8b] Run TwIL-8B Q4 on the laptop: total memory, latency, quality at equal context; published scores are bf16. *Done when* — Fit evidenced.
+*What* — [colibri-streaming] Pin JustVugg/colibri; check RAM/disk/tok/s first (high prio). [glm52-comparison] Local vs hosted cost/memory. [strata-local] Laptop memory/disk/quality. [mesh-llm] Trusted nodes/cost. [deepinfer] Datacenter only. [airllm] Verify Kimi-in-C storage/speed first. [model-continuity] Provenance/licence/integrity. [gpu-unlock] Workloads/precision/power. [qwen-modified] Provenance/hardware/quality vs original. [twil-8b] TwIL-8B Q4 on laptop vs bf16 scores. [inkling] Verify Inkling primary card/benchmarks (`refs/thinking-machines-inkling-looped-local.yaml`). *Done when* — Fit evidenced.
 
 **🟡 [academic-evidence-tools] Academic evidence intake**
 *What* — Assess paginated query/date mail search, robust long attachment names, cached-email PDF evidence and official PROGEPE/federal personnel bulletin discovery. Inspect Downloads/progressao-scripts before reuse; preserve the reported progression evidence (279/2024, 1.022/2025) as attributed leads. Shared defect: ISSUES.md [b20261024-mail-search-attachments]; Claude/Codex reports, 24–28 Oct. *Why* — RDA/progression need the same reliable intake. *Done when* — A bounded evidence search retrieves its documents with provenance.
@@ -51,7 +51,7 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 
 
 **🟢 [visual-tools] Captured visual tools — backlog**
-*What* — Compare Hairline/ff-tracking/Papermorph for editing, accessibility and fidelity; [web-motion] browser visual export; [anatomy] animation and sprites; [motionmaxxing] Compare one teaching animation for editability/accessibility/render cost (Instagram lead; refs/REFS.md). [t3-video] Assess hardware/licence/runtime and visual/teaching fit before a trial (Instagram lead; refs/REFS.md). [video-motion-skills] assess HyperFrames/Remotion/Manim (Sisinty Vaibhav), p5.brush (Rishi Jain) and Scenario 3D OS agent skills (refs/REFS.md). *Why* — Better teaching and agent visuals. *Done when* — Fit or rejection evidenced.
+*What* — Compare Hairline/ff-tracking/Papermorph (editability/a11y/fidelity); [web-motion] browser export; [anatomy] animation/sprites; [motionmaxxing]/[t3-video] teaching fit/licence/render cost (refs/REFS.md); [video-motion-skills] HyperFrames/Remotion/Manim, p5.brush, Scenario 3D OS (refs/REFS.md). *Why* — Teaching/agent visuals. *Done when* — Fit or rejection evidenced.
 
 **🟢 [expert-depth] Prompt depth — backlog**
 *What* — Compare the attributed Felix Rieseberg prompt with prepare/research: raw sources, methods and independent checks. *Done when* — Useful cuts or rejection.
@@ -79,7 +79,7 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 *What* — Shared installation checks; assess local spreadsheet support before adding packages. Refs: refs/REFS.md ([dependency-provenance]). *Why* — Feature switches do not prove installation. *Done when* — Missing dependencies give single diagnosis.
 
 **🟡 [drive-doc-update] Existing document updates — backlog**
-*What* — Assess in-place document replacement preserving identity/history/access, including failures. Consumer: ../academy/administration/coordenacao-lc/novo-ppc-bcc/ROADMAP-ementas.md [drive-update]. *Why* — Missing drive_core capability reported 19 Oct. *Done when* — Authorized update verifies; norms/edit.md binds originals. *Open, Lucas decides* (21 Nov, CAPD Nº 22): creating a new file per change is not workable (Lucas). There are two variants. (a) The agent rewrites only a file it created, tagged at creation with `appProperties`, and only while the head revision is still the one it wrote: the agent and Lucas share one Google account, so Drive's user fields cannot tell them apart. (b) `put --replace <id>` uploads a new version on the same id, with per-act authorization.
+*What* — In-place doc replacement preserving identity/history/access (`../academy/administration/coordenacao-lc/novo-ppc-bcc/ROADMAP-ementas.md [drive-update]`). *Why* — Missing drive_core capability (19 Oct). *Done when* — Authorized update verifies; norms/edit.md binds originals. *Lucas decides* (21 Nov, CAPD Nº 22): (a) rewrite only agent-created files tagged via `appProperties` while head revision matches; (b) `put --replace <id>` with per-act OK.
 
 
 **🟡 Promotion outside session close**
@@ -106,7 +106,7 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 *What* — Canva: review billing and alternatives before more build work. Decide shapes/connectors versus SVG with Lucas; verify MCP grant or Apps SDK fallback. Through /craft, k10 must reproduce k1 without human clicks, oracle-verified; reread shared deck each turn. Evidence: tools/slides/SPECS.md, outputs/canva-poder-desenho.md, outputs/.drafts/canva-poder/{oracle.py,mcp_spike.py}. *Why* — Lucas prefers Canva; copied seeds retain motion. *Done when* — Verified k10 lets Lucas choose the home.
 
 **🟡 [cross-harness-delegation] Every feature works on every harness, and delegates from any of them**
-*What* — **One map** (Lucas, 2026-11-24): per harness (Claude Code, Codex, Copilot, opencode, agy, ZCode, pi, DeepSeek harness), what works — skills, hooks, session id, git wrapper, headless call, workers orchestrated from it. Lucas picked (2026-11-24, panel argon): `core/harnesses.txt` gains a column per feature, each cell naming the CLI version it was proven on, flagged at the close when that CLI moves; risk: bumping versions untested. [codex-parity] Recheck 2-Nov (../outputs/codex-audit-20261102/auditoria.md). [r-cli] Memory portability. [pstack] Completion/invariants/throughput. [context-evidence] Context/planning/checks; no invented 100k cutoff. [model-regression] Pin versions, effort, context/settings. *Why* — Agnostic, unproven. *Done when* — Every cell is proven or names its ISSUES defect; source/public checks green.
+*What* — **One map** (Lucas, 2026-11-24, panel): `core/harnesses.txt` gets one column per feature (skills/hooks/session-id/git-wrapper/headless/workers) across Claude/Codex/Copilot/opencode/agy/ZCode/pi/DeepSeek, citing proven CLI version (flagged at close on version bump). [codex-parity] Recheck `../outputs/codex-audit-20261102/auditoria.md`. [r-cli] Memory portability. [pstack] Invariants/throughput. [context-evidence] No invented 100k cutoff. [model-regression] Pin versions/effort/settings. *Why* — Agnostic, unproven. *Done when* — Every cell proven or linked to ISSUES; checks green.
 
 
 
@@ -194,6 +194,13 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 
 
 **🟢 gslides WCAG contrast lint; mutool draw -w for previews** — pdftoppm crops page bounds (25 Sep).
+
+
+**🔴 [cnpq-ai-compliance] Portaria CNPq 3.004/2026 in research, teaching & delegate** (ref `refs/cnpq-portaria-3004-2026-iag-iap.yaml`)
+*What* — Check DOU scope, then add mandatory IAG/IAP disclosure + human-validation gate to `core/flows/research/` and `brain/goals/teaching-materials.md` (`[cnpq-ia-ensino]`), and block confidential proposals/peer reviews/LGPD data on external `delegate` routes. *Why* — In force 16 Nov 2026. *Done when* — Research/teaching emit disclosure and delegate blocks confidential payloads.
+
+**🟢 [app-security-audit] AI-app security & legal-compliance check flow** (refs `refs/vibe-coding-security-20.yaml`, `refs/app-legal-compliance-checklist.yaml`)
+*What* — Reusable check flow covering 20 AI-app attack vectors (OWASP-validated) and baseline legal/UX/a11y/SDK compliance (non-normative). *Why* — Repeated ad-hoc checks. *Done when* — One app audit runs end to end with primary sources.
 
 ## Blocked — waiting on a trigger
 

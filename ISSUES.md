@@ -5,7 +5,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`wrapper.register()` no AGY mistura `session_id` de subagente paralelo com o pai**: subagente nativo sobrescreve o PID ancestral compartilhado, fazendo `take`/`roundup` do pai enxergar a sessão do filho. [src: agent 2026-12-08]
+- **`wrapper.register()` no AGY mistura `session_id` de subagente paralelo com o pai**: subagente sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics` (sujos/feature); `pls-pix`/`wos-ablation` com blurb local. [src: agent 2026-12-04]
 - **Worker Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou usar Chromium. [src: agent 2026-12-04]
 - **Mensagem do `BRANCH LOCK` omite o outbox**: cita `take`, não `core/run tools/wos/note <repo> <file> <text>`. [src: agent 2026-12-04]
@@ -13,7 +13,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Routing sync lista dirs gitignored e cria stub `CONTEXT.md`**: `studies/_shots/` ganhou stub cobrado pelo Read gate. [src: agent 2026-12-01]
 - **`memory-reminder` mistura CLI ativo e daemon Codex com sessões abandonadas**: filtrar por CPU/mtime e fechar daemon ocioso. [src: agent 2026-12-03]
 - **`is_twin` só aceita `source: ../<stem>.pdf`**: twin de .doc/.docx não é isento dos tetos. Aceitar, com caso em `test_pdf_twin.py`. [src: agent 2026-11-26]
-- **Processo de agente sem prazo**: o `memory-reminder` nomeia CLIs vivos há um dia, mas um `&` de agente (Foundry, 6 dias) segue sem prazo: `systemd-run --user --collect -p RuntimeMaxSec=`. [src: agent 2026-11-26]
+- **Processo de agente sem prazo**: `memory-reminder` lista CLIs >1d, mas `&` de agente (Foundry, 6d) segue sem prazo: `systemd-run --user --collect -p RuntimeMaxSec=`. [src: agent 2026-11-26]
 - **aiwbot vaza memória** (3,7 GiB em 2 h): `MemoryMax=1G` agora o reinicia; o vazamento segue sem causa. [src: agent 2026-11-26]
 - **A cópia do modo artifact não leva `brain/` nem o espelho de skills**: `verify.py fast` falha lá e passa na árvore real. [src: agent 2026-11-26]
 - **`handoff --take` aceita o nome do repo, `wos/take` exige o caminho** (assimetria). Um resolvedor só. [src: agent 2026-11-26]
@@ -22,9 +22,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Codex aberto de dentro do Claude herda `CLAUDE_CODE_SESSION_ID`**; `lock.SESSION_ENV` lê esse antes de `CODEX_THREAD_ID` (25 Nov). [src: agent 2026-11-25]
 - **Espelhos de skills não seguem `claim`/`switch`** (untracked): `inbox.md` diferente entre branches falha `test_a_mirror_dirtied_by_a_merge` até `sync-skills` (25 Nov). [src: agent 2026-11-25]
 - **verify fast checa a árvore inteira**: commit paralelo em `code/docs-ufrpe` deu 13 erros falsos (25 Nov). [src: agent 2026-11-25]
-- **`routing()` só re-sincroniza o pai imediato** (`commit/generators.py` 43-44): em `<pasta>/<nome>/<nome>.md`, 30 no disco e 5 na tabela; subir até ancestral com CONTEXT.md (24 Nov). [src: agent 2026-11-24]
+- **`routing()` só re-sincroniza o pai imediato** (`commit/generators.py:43-44`): em `<pasta>/<nome>/<nome>.md` (30 disco/5 tabela), subir até ancestral com CONTEXT.md (24 Nov). [src: agent 2026-11-24]
 - `session/context` despeja `-tmp-describe-*`; `gforms.md` foge do padrão de nome das skills (25 Nov). [src: agent 2026-11-25]
-- **Roundup stats and cost messages missing after an apparent fix (Lucas, twice).** Only Claude Code has Stop delivery (`close-report`); verify per harness. [src: agent 2026-11-23]
+- **Roundup stats/cost ausentes (Lucas, 2x).** Só Claude Code entrega Stop (`close-report`); verificar por harness. [src: agent 2026-11-23]
 - **`context_synchronizer.py code` gravou `code/wos/CONTEXT.md`** no clone público; pular `WORKSPACE_MARKERS` como `_under_code`. [src: agent 2026-11-23]
 - **Workers do painel não leem a web**: Codex (`Internal Error`) e argon falharam em página pública (23/11); declarar em `core/workers.txt` ou dar rede. [src: agent 2026-11-23]
 
@@ -112,7 +112,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Scheduled disk cleanup depends on a tool absent from the active tree**; SETUP lacks the scheduling and the models/ symlinks (24 Oct). `b20261024-disk-cleanup-install`
 - **The Claude memory symlink targets the absent brain/memory** (24 Oct). Remove the integration. `b20261024-retired-memory-pointer`
 - UNGATED WRITE misattributes paths after `cd`, and reads a literal `$S/file` as a path (16 Oct, 3 Nov). `b20261017-ungated-write-cwd`
-- Video batches dizem ok na falha: galerias vazias ("38 ok", 17 Nov), parciais perdidas, `--level full` sem camada visual (25 Nov, `agy not logged in`), cookie jar read-only (Errno 30). [src: Lucas 2026-11-19] `b20261017-video-batch-results`
+- Video batches dizem ok na falha: galerias vazias ("38 ok", 17 Nov), parciais perdidas, `--level full` sem visual (`agy not logged in`), cookie read-only (Errno 30); repro 12-10: `/p/` cai em `web/fetch` sem shebang (`Errno 8`, `ok=True`), `--level full` trava >120s no VLM (`ocr`+`speech` ok em ~50s). [src: Lucas 2026-11-19] `b20261017-video-batch-results`
 - **Brain stats staging**: refreshed goal files left unstaged (14–24 Oct); a path-only commit leaves the index old, HEAD and disk new (5961a25, eeba4ab, 51ba029, 25–26 Nov). `b20261014-brain-stats-staging`
 - **PDF conversions overrun; low-confidence pages inflate audit references (25 Sep–9 Oct).** `b20261014-pdf-conversion-audit`
 - **Python scripts opening PDFs escape command-text detection (26 Sep).** `b20261014-pdf-script-read`

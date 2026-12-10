@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [context-inject-ablation] — rodar experimento limpo congelado em `academy/papers/wos-ablation/exp-2026-12-08/` (`gpt-smoke` → `gpt-core`, 1 run por vez, `gpt-6.2-sol` e inferiores; com folga de cota Codex), juiz cego (`blind_judge.py`) e veredito em `core/experiments/subagent-context-chain.md` + `core/profile.txt`
-- [session-carry] — experimento de auto-compactação agressiva (`28k` vs `floor+28k` + *state file* vs resumos nativos) em cima do baseline fechado pela ablação
-- [delegate-v1] — fechar prova restante de `v1` + diversificação de provedor/cota + adoção no `/craft` para destravar `[orchestrate-by-default]` (`core/ROADMAP-workers.md`); `[wos-diet]` (`layagrep`/Laya/`kev` + RLCD PoC) segue na sequência
+- [orchestrate-by-default] — **próximo passo #1**: criar a skill leve `/orchestrate` (gate de orçamento 100k, contrato YAML/artefato por worker, background tasks + timer de liveness, checkpoint de intenção e verificação por subagente fresco — opt-in, sem mexer em `AGENTS.md` nem contaminar a ablação) + fechar a prova restante de `[delegate-v1]` usando o fix de `b20261017-video-batch-results` como contrato real (`core/ROADMAP-workers.md`)
+- [cnpq-ai-compliance] — sessão curta e urgente: incorporar a Portaria CNPq nº 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
+- [context-inject-ablation] — fixar o SHA/worktree congelado em `academy/papers/wos-ablation/exp-2026-12-08/SPECS.md`, rodar `gpt-smoke` → `gpt-core` (1 run por vez, com folga de cota Codex) + `blind_judge.py`, destravando `[session-carry]` e `[wos-diet]` (`layagrep`/Laya/`kev`/`headroom`/`TokenEconomizer` + RLCD PoC) na sequência
 
 ## Measurement — does any of this earn its keep
 
