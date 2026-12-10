@@ -8,8 +8,8 @@ Tests the law definitions and filename gate directly (*what is legal*); tree-sca
 
 | Subdirectory | Description |
 |--------------|-------------|
-| `entropy/` | What each entropy check counts, and where it must stay silent. **One file per check, not one per module** — so a name here answers to a question, and only sometimes to a file next door. |
-| `platform/` | The platform boundary's coverage: the one module allowed to know what an operating system is, and the credential-tightness ruling that rides on it. |
+| `entropy/` | Correctness and boundary tests for entropy checks (one file per check, not per module). |
+| `platform/` | Coverage for the platform boundary: OS detection and credential-tightness rulings. |
 
 | File | API | Description |
 |------|-----|-------------|

@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [orchestrate-by-default] — **próximo passo #1**: criar a skill leve `/orchestrate` (gate de orçamento 100k, contrato YAML/artefato por worker, background tasks + timer de liveness, checkpoint de intenção e verificação por subagente fresco — opt-in, sem mexer em `AGENTS.md` nem contaminar a ablação) + fechar a prova restante de `[delegate-v1]` usando o fix de `b20261017-video-batch-results` como contrato real (`core/ROADMAP-workers.md`)
+- [orchestrate-by-default] — **próximo passo #1**: rodar o experimento A/B pareado de 3 tarefas (Solo vs Orquestrado: `b20261017-video-batch-results`, `[roundup-advance]`, `b20261110-handoff-gate-prose` — runner/contratos prontos no scratch) numa sessão fresca `<100k`, aplicar o fix de `video`, corrigir `context-meter.py` no AGY + `${...}` no `worker_guard.py`, e adicionar flags `in-use` + 24h em `delegate/ask --list` (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: incorporar a Portaria CNPq nº 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 - [context-inject-ablation] — fixar o SHA/worktree congelado em `academy/papers/wos-ablation/exp-2026-12-08/SPECS.md`, rodar `gpt-smoke` → `gpt-core` (1 run por vez, com folga de cota Codex) + `blind_judge.py`, destravando `[session-carry]` e `[wos-diet]` (`layagrep`/Laya/`kev`/`headroom`/`TokenEconomizer` + RLCD PoC) na sequência
 

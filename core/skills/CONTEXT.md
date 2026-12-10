@@ -32,6 +32,7 @@
 | `install.md` | Install this workspace on the machine you are running on: check every step in SETUP.md, report what is missing, and execute it. Takes one feature short name, or nothing for everything. |
 | `iso-visual.md` | Isoroll visual-semantics reference: image-to-text conventions, known model failure modes, and how to verify visual output. Load before touching isoroll guides, kits, sprites or scenes. |
 | `mail.md` | Triage Gmail across all configured accounts — classify, confirm routes, write to brain/INBOX.md. |
+| `orchestrate.md` | Orchestrate multi-step work under a 100k-token healthy target (130k hard limit) for the orchestrator and 75k target (100k hard) per worker, using narrow contracts and cross-vendor checks. |
 | `prepare.md` | Turn a raw task into an optimized agent prompt: interviews for intent, classifies the task, recommends model and effort. |
 | `prof.md` | Pedagogia transformadora, construcionismo, gamificação séria e prática docente — router. Carrega as subskills relevantes antes de planejar, auditar ou ministrar aulas. |
 | `publish.md` | Rebuild the public repo from this workspace and push it — what crosses, what the target regenerates, and the target's own suite as the gate. One way: nothing is ever edited on the far side. |
