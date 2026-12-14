@@ -48,3 +48,29 @@ swapon --show
 ```
 Deve exibir `/dev/zram0` com prioridade maior que `/swap.img`. Depois de um app fechar sozinho, ver quem agiu: `journalctl -u earlyoom -u systemd-oomd --since today` e `journalctl -k -g oom-kill`.
 
+## Firefox e FLC na RTX 3050
+
+No Dell G15, o Firefox e o FLC renderizam na RTX para liberar a Intel para os testes. O menu do GNOME e os comandos `firefox` e `flc` passam por `~/.local/bin/rtx-apps`. O lançador procura a RTX 3050 em `switcherooctl list` e usa `switcherooctl launch -g` com o ID encontrado. O Firefox Snap abre em XWayland (`MOZ_ENABLE_WAYLAND=0`), como foi validado nesta máquina. [NVIDIA PRIME Render Offload](https://download.nvidia.com/XFree86/Linux-x86_64/595.58.03/README/primerenderoffload.html)
+
+### Desfazer e refazer
+
+O arquivo `desativado` devolve a escolha da GPU ao sistema.
+
+```bash
+mkdir -p ~/.config/rtx-apps
+touch ~/.config/rtx-apps/desativado
+```
+
+Para reativar a RTX, retire o arquivo.
+
+```bash
+rm -f ~/.config/rtx-apps/desativado
+```
+
+Nos dois casos, feche por completo o Firefox e o FLC e abra-os de novo pelo menu. Uma janela nova pode reaproveitar o processo que já está aberto. Confira os processos na seção `Processes` de `nvidia-smi`.
+
+### Reinstalação
+
+- Instale o AppImage Linux em `~/.local/opt/flc/FLC.AppImage` com permissão de execução. Na primeira abertura, o FLC pode pedir autorização para atualizar seu perfil AppArmor em `/etc/apparmor.d/flc-appimage` para esse caminho. [Releases do FLC](https://github.com/phenomen/flc/releases/latest)
+- Recrie `~/.local/bin/rtx-apps` com os destinos `/snap/bin/firefox` e `~/.local/opt/flc/FLC.AppImage` e os links `firefox` e `flc` para ele. O lançador usa o nome do link para escolher o aplicativo, repassa os argumentos e executa o aplicativo diretamente se `~/.config/rtx-apps/desativado` existir.
+- Copie `/var/lib/snapd/desktop/applications/firefox_firefox.desktop` para `~/.local/share/applications/`. Troque o caminho do executável em cada `Exec=` por `/home/lucas/.local/bin/firefox`, mantenha os argumentos e use `DBusActivatable=false` na entrada principal. Crie `com.phenomen.flc.desktop` na mesma pasta com `Exec=/home/lucas/.local/bin/flc`. [Especificação dos atalhos](https://specifications.freedesktop.org/desktop-entry/latest-single/)
