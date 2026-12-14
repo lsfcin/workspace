@@ -112,14 +112,13 @@ Measured from AGY `transcript.jsonl` API token counts (`input_tokens + cache_rea
 | **0 plugins, bare `/tmp`** (`02f7f605`, `neon-low`: no WOS skills / `AGENTS.md` / hooks) | 0 (0 / 0 / 0) | **9,192** | −15,359 (−62.6%) | **3.17 s** |
 
 - **All 11 third-party AGY plugins** cost **13,298 tokens (54.2% of boot)** and **~56 s of cold startup latency** (driven by 5 plugin MCP servers + 51.1 KB of skill frontmatter + 4 rules). Even keeping just `gemini-api` + `scientific-literature` cost **+3,813 tok/session**.
-- **Entire WOS workspace boot cost** (`11,253 − 9,192`): only **2,061 tokens** total for all **22 WOS skills** (`4,531` chars ≈ `~55–60` tok/skill) + `AGENTS.md` (`1.9 KB`) + PreInvocation reminder. **The measurement refuses cutting the 22 WOS skills**: all 22 combined are 6.5× smaller than the third-party plugins and 29× smaller than inline planning reads.
+- **Entire WOS boot** (`11,253 − 9,192`): **2,061 tok** for 22 skills (`4,531` chars) + `AGENTS.md` (`1.9 KB`) + reminder — **refuses cutting WOS skills** (6.5× smaller than plugins, 29× smaller than inline reads).
 
-**B. Live *plan-by-orchestration* A/B (`03437820` vs `67b85a7d`, both `gemini-4-neon-high`):**
-- `67b85a7d` (inline reads of 17 files): `step0_ctx` `24,663` → **`85,036` tok** pre-code (`+60,373` tok planning overhead).
-- `03437820` (`handoff --take` + 1 `research` subagent on `flash` digesting 6 files in ~85 lines): `step0_ctx` `25,077` → **`32,643` tok** at full plan presentation (`+7,566` tok overhead) — **−87.5% planning read overhead** and **−61.6% total pre-code context**.
-- Combined with the new 0-plugin boot floor (`11.2k`), future AGY sessions reach full plan at **`~18–20k` tokens (−77% vs `85k`)**.
+**B. Live *plan-by-orchestration* A/B (`03437820` vs `67b85a7d`, `gemini-4-neon-high`):**
+- `67b85a7d` (17 inline reads): `24,663 → 85,036 tok` (`+60,373` planning).
+- `03437820` (`handoff --take` + 1 `flash` gatherer): `25,077 → 32,643 tok` (`+7,566`, **−87.5%** planning / **−61.6%** total). With 0-plugin floor (`11.2k`), full plan lands at **`~18–20k` (−77%)**.
 
-### Results 6 — Cross-harness boot floor, Codex diet & Claude DMI (2026-12-14)
+### Results 6 — Cross-harness boot, Codex/Claude diet & DMI (2026-12-14)
 
 Headless turn-0 (`Reply only: ok`) in `/mnt/workspace`:
 
@@ -130,11 +129,13 @@ Headless turn-0 (`Reply only: ok`) in `/mnt/workspace`:
 | **Codex** (`gpt-6.2-sol`) | Baseline (9 plugins + `node_repl`) | **18,064** | — | 10.15 s |
 | **Codex** (`gpt-6.2-sol`) | Live `~/.codex` (9 plugins + `node_repl` off) | **16,451** | **−1,613** | — |
 | **Codex** (`gpt-6.2-sol`) | Isolated `CODEX_HOME` (0 plugins/MCP/`.system`) | **14,833** | **−3,231** | **4.88 s** |
-| **Claude** (`opus`) | Headless baseline (0 local MCPs) | **20,386** | — | 4.98 s |
+| **Claude** (`opus`) | Headless baseline (`claude.ai Claude Docs`) | **19,899–20,386** | — | 4.98 s |
 | **Claude** (`opus`) | + `disable-model-invocation: true` (8 rituals) | **20,124** | **−262** | — |
+| **Claude** (`opus`) | + `disableClaudeAiConnectors` (`-p`) | **18,052** | **−1,847** | — |
+| **Claude** (TUI `/context`) | + `disableArtifact` + `disableClaudeAiConnectors` + `cc-plugin-easel@builtin: false` | **18,500** (`0` MCP) | **−8,600** | — |
 
-- Disabled 9 plugins + `node_repl` in `~/.codex/config.toml` (backup `.bak-20261214`) and pruned 11 `/tmp/*` project rows. Global Claude `bash-compact-rewrite.py` verified non-duplicate.
-- **Open lead (Lucas `/context`):** interactive Claude TUI still shows **8.0k** MCPs (`6.3k` tools + `1.7k` instructions) despite empty `~/.claude.json` `mcpServers`.
+- Codex: disabled 9 plugins + `node_repl` (`~/.codex/config.toml.bak-20261214`), pruned 11 `/tmp/*` rows.
+- Claude TUI v2.1.346: 50 hidden MCP tools (`6.9k` tools + `1.7k` instr = `8.6k` tok: `claude-artifacts` 41, `claude.ai Claude Docs` 8, `easel` 1) disabled in `~/.claude/settings.json` (`.bak-20261214`) → `0` MCPs.
 
 ## What changed
 

@@ -5,7 +5,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **Claude Code TUI ainda carrega ~8.0k tok de MCPs (`MCP tools: 6.3k` + `MCP server instructions: 1.7k`)** mesmo com `mcpServers: []` em `~/.claude.json` (prováveis conectores Claude.ai / plugins remotos não visíveis em `claude -p`); auditar fonte e desligar se não usados. [src: Lucas `/context` 2026-12-14]
 - **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); investigar encerramento/higiene. [src: agent 2026-12-14]
 - **`delegate/ask --list` sem visão 24h/`in-use`** (`rank.py` já removido na F0; `models.txt` 13/21 `-`): expor 24h + `in-use` em `--list` (F3). [src: agent 2026-12-10, atualizado 2026-12-14]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]

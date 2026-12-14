@@ -1,8 +1,8 @@
 ---
 name: orchestrate
 description: >
-  Orchestrate multi-step work under a 100k-token healthy target (130k hard limit) for the
-  orchestrator and 75k target (100k hard) per worker, using narrow contracts and cross-vendor checks.
+  Load first on any multi-step (>2 steps) or handoff task before reading files or running commands inline;
+  <=100k orchestrator (130k hard), <=75k worker, narrow contracts & cross-vendor checks.
 ---
 
 # /orchestrate

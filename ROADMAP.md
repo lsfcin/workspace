@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [wos-diet] — **próximo passo #1 (fechar ponta solta + `/publish` antes de `[deterministic-control-plane]`):** investigar os **8.0k tok de MCPs no Claude Code TUI** (`MCP tools: 6.3k` + `MCP server instructions: 1.7k`), validar `.md` LOD ao vivo (slices vs full re-read) em Claude/Codex/OpenCode e rodar `/publish` (Codex `policy.py`/`turn.py`/`SubagentStart`, dieta Codex 9 plugins+`node_repl`, OpenCode `session.created`, `md-read-lod` isentando skills e higiene/DMI das 22 skills já fechados) (`core/ROADMAP-workers.md`)
-- [deterministic-control-plane] — F0 (`rank.py` apagado + outbox), F1 (`critic` pré-`bring()` + 141 testes) e F2 (auditoria 85k) fechadas; próximo: F3 (`in-use` `(PID, start_time)` + 24h no `--list` + revisar ranking de `critic_rows()` após timeouts `deepseek` / ruído `nemotron`), F4 (`benchmarks.txt` AA v5.0.2 + `ask plan`/`run`), F5 (`/orchestrate`) (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — **próximo passo #1:** F0 (`rank.py` apagado + outbox), F1 (`critic` pré-`bring()` + 141 testes) e F2 (auditoria 85k) fechadas; próximo: F3 (`in-use` `(PID, start_time)` + 24h no `--list` + revisar ranking de `critic_rows()` após timeouts `deepseek` / ruído `nemotron`), F4 (`benchmarks.txt` AA v5.0.2 + `ask plan`/`run`), F5 (`/orchestrate`) (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
+- [wos-diet] — dieta multi-harness + `.md` LOD ao vivo (12/12) + MCPs Claude TUI (`−8.6k` tok) + `/publish` fechados; próximo depois de `[deterministic-control-plane]`: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` RLCD PoC e avaliação de `headroom`/`TokenEconomizer`/`CONTEXT.md` API (`core/ROADMAP-workers.md`)
 
 ## Measurement — does any of this earn its keep
 
