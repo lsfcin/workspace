@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [deterministic-control-plane] — **próximo passo #1:** F0 (`rank.py` apagado + outbox), F1 (`critic` pré-`bring()` + 141 testes) e F2 (auditoria 85k) fechadas; próximo: F3 (`in-use` `(PID, start_time)` + 24h no `--list` + revisar ranking de `critic_rows()` após timeouts `deepseek` / ruído `nemotron`), F4 (`benchmarks.txt` AA v5.0.2 + `ask plan`/`run`), F5 (`/orchestrate`) (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — **próximo passo #1:** plano de 4 fases consolidado (evidência 2026-12-14: 79% lookup/cerimônia, 6 pools, padrão serial, `cap=1/pool`, `flash_lite`). Próximo: **Fase A (F3)** (`pool` em `workers.txt`, `active_workers/` `(PID, start_time)` `cap=1/pool`, 24h no `--list`, recalibrar `critic_rows()` + `/orchestrate`), depois **Fase B** (LUTs `.wos/{sym,doc,map}.tsv` + `wos state` + trava `SOAKING`/`fires.tsv`), **Fase C** (`ask plan`/`run` + `pools.tsv` + diff `/roundup`), **Fase D** (FSM wizards `verify`/`ship` + trace miner) (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 - [wos-diet] — dieta multi-harness + `.md` LOD ao vivo (12/12) + MCPs Claude TUI (`−8.6k` tok) + `/publish` fechados; próximo depois de `[deterministic-control-plane]`: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` RLCD PoC e avaliação de `headroom`/`TokenEconomizer`/`CONTEXT.md` API (`core/ROADMAP-workers.md`)
 
