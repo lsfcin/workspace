@@ -83,6 +83,11 @@ Unblocked 2026-09-15: the machine is dual boot and `/mnt/windows` is that instal
 One session from Windows does it: WSL2 + Ubuntu, clone, `/install`, read the names out of `winget.exe search` / `choco search`. `SETUP.md` names no operating system today, so what that session discovers goes back into it as a step.
 The other two answers are in: `is_owner_only()` reads the ACL back rather than trusting `st_mode`, and `core/tools/deps.txt` carries a `floor` column — a floor, not a ceiling, because the failure is a distro shipping something too old, never a release from the future.
 
+**🟡 [health-repo] Migrate `branches/health` into private `lsfcin/health` repo** (2026-12-12)
+*What* — Migrate `branches/health` from tracked Workspace files into the existing private `lsfcin/health` repository (which already holds the exercise Markdown, standalone HTML and existing refs), preserving current local references, removing old paths from the Workspace index, and ignoring the nested checkout.
+*Why* — Keeps personal health data isolated in its own private repo without cluttering the Workspace index.
+*Done when* — `branches/health` is gitignored in Workspace, tracked only in `lsfcin/health`, and local references resolve.
+
 ## Workers — who else can do the work
 
 One delegation policy for outside workers and harness subagents: [core/ROADMAP-workers.md](core/ROADMAP-workers.md).
