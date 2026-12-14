@@ -5,6 +5,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); investigar encerramento/higiene. [src: agent 2026-12-14]
 - **`delegate/rank.py` sem chamadores**: 0 callers em produção, `models.txt` 13/21 `-`; aposentar `rank.py` e expor 24h + `in-use` em `--list`. [src: agent 2026-12-10]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]
