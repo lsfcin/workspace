@@ -119,11 +119,28 @@ Measured from AGY `transcript.jsonl` API token counts (`input_tokens + cache_rea
 - `03437820` (`handoff --take` + 1 `research` subagent on `flash` digesting 6 files in ~85 lines): `step0_ctx` `25,077` → **`32,643` tok** at full plan presentation (`+7,566` tok overhead) — **−87.5% planning read overhead** and **−61.6% total pre-code context**.
 - Combined with the new 0-plugin boot floor (`11.2k`), future AGY sessions reach full plan at **`~18–20k` tokens (−77% vs `85k`)**.
 
+### Results 6 — Cross-harness boot floor, Codex diet & Claude DMI (2026-12-14)
+
+Headless turn-0 (`Reply only: ok`) in `/mnt/workspace`:
+
+| Harness | Arm | Turn-0 tok | Δ | Latency |
+|---|---|---:|---:|---:|
+| **AGY** (`neon`) | 0 plugins (Results 5) | **11,253** | −13,298 | 4.9–6.3 s |
+| **OpenCode** | workspace (`workspace-policy`+`rtk`) | **13,369** | — | 9.13 s |
+| **Codex** (`gpt-6.2-sol`) | Baseline (9 plugins + `node_repl`) | **18,064** | — | 10.15 s |
+| **Codex** (`gpt-6.2-sol`) | Live `~/.codex` (9 plugins + `node_repl` off) | **16,451** | **−1,613** | — |
+| **Codex** (`gpt-6.2-sol`) | Isolated `CODEX_HOME` (0 plugins/MCP/`.system`) | **14,833** | **−3,231** | **4.88 s** |
+| **Claude** (`opus`) | Headless baseline (0 local MCPs) | **20,386** | — | 4.98 s |
+| **Claude** (`opus`) | + `disable-model-invocation: true` (8 rituals) | **20,124** | **−262** | — |
+
+- Disabled 9 plugins + `node_repl` in `~/.codex/config.toml` (backup `.bak-20261214`) and pruned 11 `/tmp/*` project rows. Global Claude `bash-compact-rewrite.py` verified non-duplicate.
+- **Open lead (Lucas `/context`):** interactive Claude TUI still shows **8.0k** MCPs (`6.3k` tools + `1.7k` instructions) despite empty `~/.claude.json` `mcpServers`.
+
 ## What changed
 
-- **All 11 AGY plugins uninstalled (2026-12-14):** `step0_ctx` dropped **24,551 → 11,253 tok (−54.2%)** and cold boot **62.5 s → ~5.5 s**. All 11 are official marketplace bundles and remain 1-command on-demand via `agy plugin install <name>` (e.g., `scientific-literature`, `gemini-api`, `modern-web-guidance-plugin`); zero MCPs remain at boot.
-- ***Plan-by-orchestration* codified (2026-12-14):** `core/skills/orchestrate.md` now mandates delegating initial orientation (`ROADMAP*`, `ISSUES.md`, `INBOX.md`, `experiments/*`) to a cheap read-only `gatherer` (`<=1.5k` tok digest), and `core/tools/wos/close/agora.py` (`brief()`) no longer tells the orchestrator to read the whole `ROADMAP` inline.
-- **22 WOS skills kept intact:** total WOS boot overhead (`2,061` tok including `AGENTS.md` and hooks) does not justify trimming skill descriptions at the expense of trigger recall.
+- **All 11 AGY plugins uninstalled (2026-12-14):** `24,551 → 11,253 tok (−54.2%)`, boot `62.5 → ~5.5 s`; 1-command reinstall via `agy plugin install <name>`.
+- ***Plan-by-orchestration* codified (2026-12-14):** `orchestrate.md` & `agora.py` delegate initial orientation to a `<=1.5k` tok gatherer (`85k → 32.6k`).
+- **22 WOS skills kept intact:** total WOS boot (`2,061` tok) does not justify trimming descriptions; 8 explicit rituals marked `disable-model-invocation: true` (`−262` tok on Claude).
 
 - **The memory-store question is answered: do not fold it.** At ~1,198 tok it is not where the cost is. The always-loaded-context item is updated.
 - **The cuts were made and are worth ~394 tok** (~256 from `RTK.md` leaving the always-loaded chain, ~138 from six skill descriptions), against a scoped ceiling of ~1,600. The rest of the ceiling is caveman, which Lucas kept — see [`caveman-cost.md`](caveman-cost.md).
