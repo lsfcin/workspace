@@ -83,6 +83,23 @@ The 842 tokens are the listing itself, and they are paid by the skills whether o
 
 **The first run of this table said 11.2% across 295 names, and it was wrong the way every other number in this directory has been wrong at least once.** The attribution searched a Bash command for one of our paths anywhere in it, so `sed -n 1,200p core/tools/wos/roundup` billed 11,003 chars to roundup — reading a tool's SOURCE counted as that tool printing, and 234 of the 295 "tool names" were paths that had merely been grepped. The fix anchors the match at the start of a command segment; the 8.4 points went back to `Bash`, where they were always spent. Guarded by `test_reading_a_tool_s_source_is_not_that_tool_printing`. This is the third time an instrument here printed a startling number that did not survive re-deriving it by hand — see § Three corrections in [`output-cost.md`](output-cost.md), whose lesson is exactly this one.
 
+### Results 4 — AGY boot floor & inline planning bloat (2026-12-14)
+
+Measured from AGY `transcript.jsonl` API token counts (`input_tokens + cache_read_tokens`) across 8 recent AGY sessions (`67b85a7d`, `ca0cc271`, `0547c2bb`, `55cde792`, `ff0e958e`, `841a0961`, `f6f2a24c`, `2ee721b6`) and full tool payloads in `67b85a7d/transcript_full.jsonl`:
+
+| Source | Tokens (API) | Share of 85k | Notes |
+|---|---:|---:|---|
+| AGY step-0 boot floor (`gemini-4-neon-high`, n=3) | **24,663 – 25,411** | 29% | `hydrogen-medium`: 29.3–29.9k (n=3); `sonnet-agy`: 39.7–41.1k (n=2) |
+| ↳ *inside boot: 117 AGY plugin skills + 3 rules* | *~10–12k (est.)* | *~13%* | 49 KB frontmatter (`flutter` 25, `scientific-literature` 19, `genomics` 18, `structural-biology` 16, `chemistry` 14, `firebase` 13) + 4.6 KB rules vs 22 workspace skills + 1.9 KB `AGENTS.md` |
+| Inline planning reads (`67b85a7d`, steps 4–37) | **+60,373** | **71%** | 27 calls / 171,750 chars (~2.85 chars/tok): 17 files read directly (`INBOX.md`, 3 `ROADMAP*.md`, `delegate/*`, `workers.py`, `orchestrate.md`) |
+| **Pre-code total (`67b85a7d`, step 37)** | **85,036** | 100% | Reached before writing the first line of code |
+
+**Finding:** The 85k pre-code context was **not** a blown-up boot floor (Neon's floor is 24.7k, matching Claude Code's 24–27k) — **71% (+60.4k)** came from the orchestrator reading source/roadmap files directly during planning instead of delegating discovery to a `gatherer` worker. Inside the boot floor itself, 117 globally installed non-workspace plugin skills (~49 KB frontmatter) are the top unverified cut candidate.
+
+**Experimental hypotheses to test next (not yet adopted as rules):**
+1. *Plan-by-orchestration*: run `handoff --take` + one narrow `gatherer` worker (`<=1.5k` tok digest) before planning; target pre-plan context ~28–30k (−65% vs 85k).
+2. *Plugin ablation (Method 2 on AGY)*: measure step-0 delta with unused domain plugins disabled.
+
 ## What changed
 
 - **The memory-store question is answered: do not fold it.** At ~1,198 tok it is not where the cost is. The always-loaded-context item is updated.

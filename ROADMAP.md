@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [deterministic-control-plane] — **próximo passo #1** (A/B 3/3 provado: −98,6% contexto, 25/27 vs 19/27; `worker_guard` + AGY `context-meter` + 3 fixes aplicados): construir v0 da fachada determinística em `delegate/` (`critic` pré-`bring()`, `ask plan`/`run`, hard gates + árvore de custo/tarefa AA v5.0.2 + `in-use` `(PID, start_time)` + 24h em `--list`, apagar `rank.py`, ler `Downloads/agent-orchestration-quotas.md`) (`core/ROADMAP-workers.md`)
-- [cnpq-ai-compliance] — sessão curta e urgente: incorporar a Portaria CNPq nº 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
-- [context-inject-ablation] — fixar o SHA/worktree congelado em `academy/papers/wos-ablation/exp-2026-12-08/SPECS.md`, rodar `gpt-smoke` → `gpt-core` (1 run por vez, com folga de cota Codex) + `blind_judge.py`, destravando `[session-carry]` (incl. *Adaptive Context Management* no `INBOX.md`: limiares 60/80/120/150k orq · 80/100/150/180k exec + compactação voluntária/handoff) e `[wos-diet]` na sequência
+- [wos-diet] — **próximo passo #1 (limpeza de boot floor + skills sob demanda):** ablação AGY (`agy plugin disable` nos 11 plugins / 117 skills + 4 rules + 5 MCPs) medindo `step0_ctx` antes/depois, curadoria sob demanda pro WOS, medição das 22 skills do WOS no boot e teste de *plan-by-orchestration* (`core/experiments/context-window.md` Results 4) (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — F0 (`rank.py` apagado + outbox), F1 (`critic` pré-`bring()` + 141 testes) e F2 (auditoria 85k) fechadas; próximo: F3 (`in-use` `(PID, start_time)` + 24h no `--list` + revisar ranking de `critic_rows()` após timeouts `deepseek` / ruído `nemotron`), F4 (`benchmarks.txt` AA v5.0.2 + `ask plan`/`run`), F5 (`/orchestrate`) (`core/ROADMAP-workers.md`)
+- [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 
 ## Measurement — does any of this earn its keep
 
