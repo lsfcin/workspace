@@ -19,7 +19,7 @@ description: >
 
 | Role | Inevitable base | Healthy target | Hard limit | Action at threshold |
 |------|-----------------|----------------|------------|---------------------|
-| Orchestrator | ~11–32k | **<=100k** | **130k** | `75k`: stop direct reads, delegate rest · `95k`: judge if <=130k closes a solid milestone, else `/roundup` · `130k`: stop new work, `/roundup` now |
+| Orchestrator | ~11–32k | **<=100k** | **130k** | `75k`: stop direct reads, delegate rest · `95k`: judge if <=130k closes a solid milestone, then full `/roundup` (`core/skills/roundup.md` Phases 1–5 + `handoff --write`, not just the git script) · `130k`: stop new work, full `/roundup` now |
 | Subagent / worker | ~18–25k | **<=75k** | **100k** | Slice contracts narrow so workers never need >75k; return `status: split` if scope balloons |
 
 > **Honesty rule:** `context-meter.py` fires on `UserPromptSubmit`, not mid-turn. Discipline inside a turn comes from the rules below, not from hoping a hook stops you mid-batch.

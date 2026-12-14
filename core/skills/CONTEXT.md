@@ -37,7 +37,7 @@
 | `prof.md` | Pedagogia transformadora, construcionismo, gamificação séria e prática docente — router. Carrega as subskills relevantes antes de planejar, auditar ou ministrar aulas. |
 | `publish.md` | Rebuild the public repo from this workspace and push it — what crosses, what the target regenerates, and the target's own suite as the gate. One way: nothing is ever edited on the far side. |
 | `research.md` | Execute a research workflow from the workspace Core research system. |
-| `roundup.md` | Full session-close ritual: drain the lists, route session knowledge to durable files, then verify and hand off. Use at session end. |
+| `roundup.md` | Full session-close ritual (Phases 1–5 + handoff --write + resume command — NOT just the core/tools/wos/roundup git script). Run at session end or when context-meter hits 95k/130k. |
 | `sheets.md` | Read and edit Google Sheets in place across all configured accounts — cells by A1 address, values as TSV, style, conditional rules and validation as a JSON spec. |
 | `slides.md` | Make slide decks that look and teach well — lectures, talks, conference/defense, pitch — router. Loads the craft subskills, and the provider leaf (gslides) to read and edit decks. |
 <!-- routing:end -->
