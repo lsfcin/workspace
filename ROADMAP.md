@@ -10,9 +10,9 @@
 
 ## Agora
 
-- [orchestrate-by-default] — **próximo passo #1**: rodar o experimento A/B pareado de 3 tarefas (Solo vs Orquestrado: `b20261017-video-batch-results`, `[roundup-advance]`, `b20261110-handoff-gate-prose` — runner/contratos prontos no scratch) numa sessão fresca `<100k`, aplicar o fix de `video`, corrigir `context-meter.py` no AGY + `${...}` no `worker_guard.py`, e adicionar flags `in-use` + 24h em `delegate/ask --list` (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — **próximo passo #1** (A/B 3/3 provado: −98,6% contexto, 25/27 vs 19/27; `worker_guard` + AGY `context-meter` + 3 fixes aplicados): construir v0 da fachada determinística em `delegate/` (`critic` pré-`bring()`, `ask plan`/`run`, hard gates + árvore de custo/tarefa AA v5.0.2 + `in-use` `(PID, start_time)` + 24h em `--list`, apagar `rank.py`, ler `Downloads/agent-orchestration-quotas.md`) (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: incorporar a Portaria CNPq nº 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
-- [context-inject-ablation] — fixar o SHA/worktree congelado em `academy/papers/wos-ablation/exp-2026-12-08/SPECS.md`, rodar `gpt-smoke` → `gpt-core` (1 run por vez, com folga de cota Codex) + `blind_judge.py`, destravando `[session-carry]` e `[wos-diet]` (`layagrep`/Laya/`kev`/`headroom`/`TokenEconomizer` + RLCD PoC) na sequência
+- [context-inject-ablation] — fixar o SHA/worktree congelado em `academy/papers/wos-ablation/exp-2026-12-08/SPECS.md`, rodar `gpt-smoke` → `gpt-core` (1 run por vez, com folga de cota Codex) + `blind_judge.py`, destravando `[session-carry]` (incl. *Adaptive Context Management* no `INBOX.md`: limiares 60/80/120/150k orq · 80/100/150/180k exec + compactação voluntária/handoff) e `[wos-diet]` na sequência
 
 ## Measurement — does any of this earn its keep
 

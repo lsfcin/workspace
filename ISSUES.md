@@ -84,7 +84,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Two verify-fast failures on 17 Nov in deleted tests**; recheck nothing intermittent remains. `b20261117-verify-intermittent`
 - **Processo morto com 137, sem rastro**: suíte no pre-commit (10 Nov) e roundup (16 Nov). `b20261110-exit-137`
 - **Gate pós-chamada do plugin opencode sem teste**: after-hook não repassa shell (10 Nov). `b20261110-opencode-post-gate`
-- **O `handoff-gate` recusa comando que só CITA um handoff** em prosa; dividir helper com `pdf-gate` (10 Nov). `b20261110-handoff-gate-prose`
 - **O `handoff-gate` trata todo `outputs/handoff-*.md` como handoff** e bloqueou saída de painel (10 Nov). `b20261110-handoff-gate-prefix`
 - **`core/run -m pytest` quebra** com "can't open core/-m" (10 Nov; de novo 19 Nov). `b20261110-core-run-module`
 - **Em plan mode, o pdf-gate bloqueia a leitura de um PDF sem gêmeo**, porque gerar o gêmeo é escrita (10 Nov). Proposta: gêmeo no scratchpad. `b20261110-pdf-gate-plan-mode`
@@ -113,7 +112,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 - **Scheduled disk cleanup depends on a tool absent from the active tree**; SETUP lacks the scheduling and the models/ symlinks (24 Oct). `b20261024-disk-cleanup-install`
 - **The Claude memory symlink targets the absent brain/memory** (24 Oct). Remove the integration. `b20261024-retired-memory-pointer`
 - UNGATED WRITE misattributes paths after `cd`, and reads a literal `$S/file` as a path (16 Oct, 3 Nov). `b20261017-ungated-write-cwd`
-- Video batches dizem ok na falha: galerias vazias ("38 ok", 17 Nov), parciais perdidas, `--level full` sem visual (`agy not logged in`), cookie read-only (Errno 30); repro 12-10: `/p/` cai em `web/fetch` sem shebang (`Errno 8`, `ok=True`), `--level full` trava >120s no VLM (`ocr`+`speech` ok em ~50s). [src: Lucas 2026-11-19] `b20261017-video-batch-results`
 - **Brain stats staging**: refreshed goal files left unstaged (14–24 Oct); a path-only commit leaves the index old, HEAD and disk new (5961a25, eeba4ab, 51ba029, 25–26 Nov). `b20261014-brain-stats-staging`
 - **PDF conversions overrun; low-confidence pages inflate audit references (25 Sep–9 Oct).** `b20261014-pdf-conversion-audit`
 - **Python scripts opening PDFs escape command-text detection (26 Sep).** `b20261014-pdf-script-read`

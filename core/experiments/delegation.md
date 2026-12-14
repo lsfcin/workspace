@@ -66,7 +66,17 @@ One contract green on two providers (sol, argon). The leak is the choice between
 | 8 | sol | ok on try 1, checks green (`gates/read`); **adopted** (with 4 minor critic fixes) | 572 | 486 | no (critic reviewed) |
 | 9 | sonnet-agy | ok on try 2 (try 1 edited `AGENTS.md`, caught by `write_paths`), checks green | 353 | 439 | no (critic reviewed; rejected `-1` for 7 bash-parsing bypasses, 5 unpinned tests, unauthorized env var) |
 
-n = 2 coding contracts: no paired alone-vs-delegated A/B yet. Both runs show `<500` report tokens into the orchestrator thread, and the cross-vendor critic caught real bash-parsing bypasses in Run 9 without the orchestrator reading full files.
+n = 2 coding contracts before the paired A/B below. Both runs show `<500` report tokens into the orchestrator thread, and the cross-vendor critic caught real bash-parsing bypasses in Run 9 without the orchestrator reading full files.
+
+2026-12-10 → 2026-12-14, **paired Solo vs Orchestrated A/B (n = 3 real WOS tasks, hermetic `git archive HEAD` snapshots, blind judge `hydrogen` over randomized X/Y diffs)**: Solo = `claude -p --model sonnet`; Orchestrated = `delegate/produce` on `sol` (`gpt-6.2-sol`) + cross-vendor `critic` (`hydrogen`; `t1`/`t3` critic hit transient 429 during run, `t2` critic = `NONE`, all 3 blind-judged after quota reset).
+
+| Task | Solo (`sonnet`) ok · s · $ · peak ctx | Orch (`sol`+`hydrogen`) ok · s · ΔC_orch · retries | ΔCtx vs Solo | Blind judge (`hydrogen`, /9) |
+|---|---|---|---|---|
+| `t1-video` (`b20261017-video-batch-results`) | ok · 252.9s · $0.84 · 97,056 (60t) | ok · 416.0s · 1,212 · 0 | **−98.8%** | **Orch 9 vs 8** (hermeticity + subprocess tests) |
+| `t2-roundup` (`[roundup-advance]`) | ok · 101.8s · $0.36 · 51,649 (30t) | ok · 276.4s · 595 · 0 | **−98.8%** | **Orch 9 vs 6** (fetches origin + stronger tests) |
+| `t3-handoff-gate` (`b20261110-handoff-gate-prose`) | ok · 81.3s · $0.26 · 41,196 (19t) | ok · 362.4s · 747 · 0 | **−98.2%** | **Orch 7 vs 5** (shell/AST tokenizer vs regex) |
+
+**Verdict (3/3 Orchestrated wins, 25/27 vs 19/27 blind quality):** total orchestrator context across all 3 tasks was **2,554 tokens** vs **189,901 summed Solo peak context** (**−98.6%**), 100% first-try green, 0 retries, every modified file `<=199` lines; all 3 winning `orch` patches adopted. Tradeoff: wall-clock ~2–4× slower than Solo (acceptable under `/orchestrate` quality + quota-burn objective).
 
 ## What changed
 
