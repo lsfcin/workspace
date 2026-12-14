@@ -90,7 +90,7 @@ Measured from AGY `transcript.jsonl` API token counts (`input_tokens + cache_rea
 | Source | Tokens (API) | Share of 85k | Notes |
 |---|---:|---:|---|
 | AGY step-0 boot floor (`gemini-4-neon-high`, n=3) | **24,663 – 25,411** | 29% | `hydrogen-medium`: 29.3–29.9k (n=3); `sonnet-agy`: 39.7–41.1k (n=2) |
-| ↳ *inside boot: 117 AGY plugin skills + 3 rules* | *~10–12k (est.)* | *~13%* | 49 KB frontmatter (`flutter` 25, `scientific-literature` 19, `genomics` 18, `structural-biology` 16, `chemistry` 14, `firebase` 13) + 4.6 KB rules vs 22 workspace skills + 1.9 KB `AGENTS.md` |
+| ↳ *inside boot: 117 AGY plugin skills + 4 rules + 5 MCPs* | *~10–12k (est.)* | *~13%* | 51.1 KB frontmatter (`flutter` 25, `scientific-literature` 19, `genomics` 18, `structural-biology` 16, `chemistry` 14, `firebase` 13) + 4 rules + 5 MCPs vs 22 workspace skills (4.5 KB) + 1.9 KB `AGENTS.md` |
 | Inline planning reads (`67b85a7d`, steps 4–37) | **+60,373** | **71%** | 27 calls / 171,750 chars (~2.85 chars/tok): 17 files read directly (`INBOX.md`, 3 `ROADMAP*.md`, `delegate/*`, `workers.py`, `orchestrate.md`) |
 | **Pre-code total (`67b85a7d`, step 37)** | **85,036** | 100% | Reached before writing the first line of code |
 
@@ -100,7 +100,30 @@ Measured from AGY `transcript.jsonl` API token counts (`input_tokens + cache_rea
 1. *Plan-by-orchestration*: run `handoff --take` + one narrow `gatherer` worker (`<=1.5k` tok digest) before planning; target pre-plan context ~28–30k (−65% vs 85k).
 2. *Plugin ablation (Method 2 on AGY)*: measure step-0 delta with unused domain plugins disabled.
 
+### Results 5 — AGY plugin ablation, WOS boot floor & live *plan-by-orchestration* A/B (2026-12-14)
+
+**A. Method-2 AGY boot-floor ablation** (`agy -p "Reply only: ok" --output-format json`, `gemini-4-neon-low` / `neon-high`, `input_tokens` at turn 0):
+
+| Arm (conversation IDs) | Active plugins (skills / rules / MCPs) | `step0_ctx` (API tok) | Δ vs Baseline | Cold turn-0 latency |
+|---|---:|---:|---:|---:|
+| **Baseline** (`463e22a0`, `neon-low`) | 11 (117 / 4 / 5) | **24,551** | — | **62.49 s** |
+| **Keep 2 CS-adjacent** (`4e344cf3`, `neon-low`: `gemini-api` + `scientific-literature`) | 2 (24 / 0 / 3) | **15,066** | **−9,485 (−38.6%)** | **6.63 s** |
+| **0 plugins, WOS workspace** (`b8817b3b`, `b5ba7aca` `neon-low`; `93bdda8c` `neon-high`) | 0 (0 / 0 / 0) | **11,253** (`11,251–11,256`, n=3) | **−13,298 (−54.2%)** | **4.93–6.32 s** |
+| **0 plugins, bare `/tmp`** (`02f7f605`, `neon-low`: no WOS skills / `AGENTS.md` / hooks) | 0 (0 / 0 / 0) | **9,192** | −15,359 (−62.6%) | **3.17 s** |
+
+- **All 11 third-party AGY plugins** cost **13,298 tokens (54.2% of boot)** and **~56 s of cold startup latency** (driven by 5 plugin MCP servers + 51.1 KB of skill frontmatter + 4 rules). Even keeping just `gemini-api` + `scientific-literature` cost **+3,813 tok/session**.
+- **Entire WOS workspace boot cost** (`11,253 − 9,192`): only **2,061 tokens** total for all **22 WOS skills** (`4,531` chars ≈ `~55–60` tok/skill) + `AGENTS.md` (`1.9 KB`) + PreInvocation reminder. **The measurement refuses cutting the 22 WOS skills**: all 22 combined are 6.5× smaller than the third-party plugins and 29× smaller than inline planning reads.
+
+**B. Live *plan-by-orchestration* A/B (`03437820` vs `67b85a7d`, both `gemini-4-neon-high`):**
+- `67b85a7d` (inline reads of 17 files): `step0_ctx` `24,663` → **`85,036` tok** pre-code (`+60,373` tok planning overhead).
+- `03437820` (`handoff --take` + 1 `research` subagent on `flash` digesting 6 files in ~85 lines): `step0_ctx` `25,077` → **`32,643` tok** at full plan presentation (`+7,566` tok overhead) — **−87.5% planning read overhead** and **−61.6% total pre-code context**.
+- Combined with the new 0-plugin boot floor (`11.2k`), future AGY sessions reach full plan at **`~18–20k` tokens (−77% vs `85k`)**.
+
 ## What changed
+
+- **All 11 AGY plugins uninstalled (2026-12-14):** `step0_ctx` dropped **24,551 → 11,253 tok (−54.2%)** and cold boot **62.5 s → ~5.5 s**. All 11 are official marketplace bundles and remain 1-command on-demand via `agy plugin install <name>` (e.g., `scientific-literature`, `gemini-api`, `modern-web-guidance-plugin`); zero MCPs remain at boot.
+- ***Plan-by-orchestration* codified (2026-12-14):** `core/skills/orchestrate.md` now mandates delegating initial orientation (`ROADMAP*`, `ISSUES.md`, `INBOX.md`, `experiments/*`) to a cheap read-only `gatherer` (`<=1.5k` tok digest), and `core/tools/wos/close/agora.py` (`brief()`) no longer tells the orchestrator to read the whole `ROADMAP` inline.
+- **22 WOS skills kept intact:** total WOS boot overhead (`2,061` tok including `AGENTS.md` and hooks) does not justify trimming skill descriptions at the expense of trigger recall.
 
 - **The memory-store question is answered: do not fold it.** At ~1,198 tok it is not where the cost is. The always-loaded-context item is updated.
 - **The cuts were made and are worth ~394 tok** (~256 from `RTK.md` leaving the always-loaded chain, ~138 from six skill descriptions), against a scoped ceiling of ~1,600. The rest of the ceiling is caveman, which Lucas kept — see [`caveman-cost.md`](caveman-cost.md).

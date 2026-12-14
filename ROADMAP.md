@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [wos-diet] — **próximo passo #1 (limpeza de boot floor + skills sob demanda):** ablação AGY (`agy plugin disable` nos 11 plugins / 117 skills + 4 rules + 5 MCPs) medindo `step0_ctx` antes/depois, curadoria sob demanda pro WOS, medição das 22 skills do WOS no boot e teste de *plan-by-orchestration* (`core/experiments/context-window.md` Results 4) (`core/ROADMAP-workers.md`)
+- [wos-diet] — **próximo passo #1 (horizontalizar dieta + arrumar a casa em Claude/Codex/AGY/OpenCode → `/publish`):** fix `core/hooks/codex/policy.py` (injeção `CONTEXT.md`), auditar boot/plugins em Claude/Codex/OpenCode, revisar/podar/alinhar as 22 skills WOS (avaliando carga sob demanda) e auditar LOD de `.md` (`ROADMAP`/`ISSUES`) em todos os harnesses antes de seguir para `[deterministic-control-plane]` (`core/ROADMAP-workers.md`)
 - [deterministic-control-plane] — F0 (`rank.py` apagado + outbox), F1 (`critic` pré-`bring()` + 141 testes) e F2 (auditoria 85k) fechadas; próximo: F3 (`in-use` `(PID, start_time)` + 24h no `--list` + revisar ranking de `critic_rows()` após timeouts `deepseek` / ruído `nemotron`), F4 (`benchmarks.txt` AA v5.0.2 + `ask plan`/`run`), F5 (`/orchestrate`) (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 

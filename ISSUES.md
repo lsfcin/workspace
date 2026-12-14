@@ -5,8 +5,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **Codex CLI perde injeção silenciosa de `CONTEXT.md` em leituras fora de `cat/head/tail/sed`**: `succeeded()` em `core/hooks/codex/policy.py:105-137,179` falha em leituras via `rg`/`grep`/`python3` (pulando `context-tracker.py`), causando bloqueio (exit 2) no `apply_patch` e retrabalho; além disso `UserPromptSubmit` omite `session/turn.py` e `SubagentStart` cai em `return 0` (`policy.py:160-171`). [src: Lucas + audit 2026-12-14]
 - **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); investigar encerramento/higiene. [src: agent 2026-12-14]
-- **`delegate/rank.py` sem chamadores**: 0 callers em produção, `models.txt` 13/21 `-`; aposentar `rank.py` e expor 24h + `in-use` em `--list`. [src: agent 2026-12-10]
+- **`delegate/ask --list` sem visão 24h/`in-use`** (`rank.py` já removido na F0; `models.txt` 13/21 `-`): expor 24h + `in-use` em `--list` (F3). [src: agent 2026-12-10, atualizado 2026-12-14]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]
 - **Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou Chromium. [src: agent 2026-12-04]
