@@ -48,11 +48,13 @@ def material(step, root):
                                 or workers.secret_law.scan_text(text, Path('prompt')))
 def trusted(row):
     return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
-def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False):
-    role, allow = step['role'], step.get('allow_extreme') is True
+def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False, pools=None, now=None):
+    role, allow, pools = step['role'], step.get('allow_extreme') is True, pools or {}
     score = {'coder': 'code', 'critic': 'review'}.get(role)
     prices = {name: price for name, row in benchmarks.items() if (price := pool.number(row.get('cost_usd'))) is not None}
     eligible = [r for r in candidates if r.get('depleted', '-') == '-'
+                and not pool.is_cooling(q := pools.get(r.get('pool'), {}), now) and not pool.is_5h_blocked(q, now)
+                and (not q or pool.weekly_slack(q, now) > 0)
                 and (not score or (r['worker'] not in ('terra', 'nemotron-vl', 'luna') and r.get('job') not in ('vision', 'batch')))
                 and (not step['sensitive'] or trusted(r))
                 and (not step['write_paths'] or r.get('tools', 'tools') == 'tools')
@@ -65,8 +67,13 @@ def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_w
     jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',)}.get(role, (role,))
     return max(eligible, key=lambda r: (
         r['worker'] not in unreliable, prefer_medium and r.get('level') == 'medium',
-        pool.number(benchmarks.get(r['worker'], {}).get(score), -1), -prices.get(r['worker'], math.inf) if prefer_medium else 0,
-        pool.is_free(r) == (score is None), r.get('job', jobs[0]) in jobs), default={})
+        r.get('job', jobs[0]) in jobs,
+        pool.number(benchmarks.get(r['worker'], {}).get(score), -1) >= 0 if score else True,
+        pool.number(pools.get(r.get('pool'), {}).get('used_pct'), 0.0) < 75.0,
+        pool.number(benchmarks.get(r['worker'], {}).get(score), -1),
+        pool.weekly_slack(pools.get(r.get('pool'), {}), now),
+        -prices.get(r['worker'], math.inf) if prefer_medium else 0,
+        pool.is_free(r) == (score is None)), default={})
 def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None, benchmarks_path=None, now=None, today=None):
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, ancestors = graph(spec, root)
@@ -82,14 +89,14 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     sources = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
     unreliable = (Counter(call['route'] for call in calls if call['status'] != 'ok')
                   - Counter(call['route'] for call in calls if call['status'] == 'ok'))
-    available = pool.rank_candidates(catalog, pool.load_pools(state / 'pools.tsv'), pool.active_pools(state / 'active_workers'), now)
+    available = pool.rank_candidates(catalog, pools := pool.load_pools(state / 'pools.tsv'), pool.active_pools(state / 'active_workers'), now)
     for sid, step in steps.items():
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
             _, contract, step['sensitive'] = material(step, root)
             authors = {steps[d].get('vendor') for d in ancestors[sid]} | {step.get('author_vendor')}
-            route = choose(step, authors - {None, '', '-'}, available, benchmarks, unreliable, parent_worker=spec.get('parent_worker'),
-                           prefer_medium=(step.get('work') or contract.get('work') or spec.get('work')) in medium_work)
+            route = choose(step, authors - {None, '', '-'}, available, benchmarks, unreliable, parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
+                           prefer_medium=(step.get('work') or contract.get('work') or spec.get('work')) in medium_work, pools=pools, now=now)
             seconds, tokens = (60, 20000) if step['role'] == 'critic' else (180, 45000)
         estimates = pool.estimate((step['role'], route.get('worker', step['kind'])), sources, seconds, tokens)
         expect_s = estimates['p50_s']

@@ -31,6 +31,12 @@ def marker(session: str) -> Path:
 
 def arm(session: str, agent: str) -> None:
     """Called by roundup: remember which repositories this session's transcript proves it edited."""
+    try:
+        import soaking
+        if session and session.strip().lower() not in soaking.PLACEHOLDERS:
+            soaking.record_fire('soaking-fires', session, kind='roundup', repo=ROOT)
+    except (ImportError, OSError, ValueError):
+        pass
     log = transcript(session, agent, ROOT)
     info = choose(ROOT, ROOT, session, agent, log)
     edited = [r['key'] for r in info['repos'] if r['lines']]

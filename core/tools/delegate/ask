@@ -2,7 +2,7 @@
 import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-import delegation, plan, produce, sandbox, score, workers  # noqa: E402
+import delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
 tool_law.require('delegate')
 ROLES = {r['role']: r['pre'] for r in workers.table(HERE / 'roles.txt')}
@@ -125,7 +125,7 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
     p.add_argument('--out', help='write the answer here')
     p.add_argument('--only', choices=catalog)
     p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-')
-    for flag in ('--debate', '--list', '--check'):
+    for flag in ('--debate', '--list', '--check', '--quota'):
         p.add_argument(flag, action='store_true')
     feedback = p.add_mutually_exclusive_group()
     feedback.add_argument('--rate', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON], with a line number or last')
@@ -143,8 +143,7 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
         if board := score.scoreboard(produce.RUNS):
             print(board)
         return 0
-    if a.list or a.check:
-        return listing() if a.list else check()
+    if a.quota or a.list or a.check: return quota.main([]) if a.quota else listing() if a.list else check()
     if not a.prompt:
         p.error('a contract or a prompt file, or - for stdin')
     rows, call = [catalog[a.only]] if a.only else None, caller or workers.call

@@ -4,6 +4,10 @@
 <!-- routing:start -->
 ## Routing
 
+| Subdirectory | Description |
+|--------------|-------------|
+| `plan/` | Unit tests for delegate pool pacing, deterministic ask plan/run, and zero-token plan --diff calibration. |
+
 | File | API | Description |
 |------|-----|-------------|
 | `produce_helpers.py` | `root`, `run_produce`, `critic_routes` | Shared fixtures and helpers for artifact-mode delegate tests (`test_produce.py`, `test_critic*.py`). |

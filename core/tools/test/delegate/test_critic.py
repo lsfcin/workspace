@@ -1,5 +1,5 @@
 # T1 delegate critic: cross-vendor pre-bring() review, rejection retry, tamper detection, and fail-closed verdicts.
-import pathlib, subprocess
+import os, pathlib, shutil, subprocess
 import pytest
 import delegation, produce, sandbox, workers
 from produce_helpers import CONTRACT, REPLY, _stub_guard, critic_routes, root  # noqa: F401
@@ -183,3 +183,30 @@ def test_critic_changes_stop_publication_and_retries(root, monkeypatch, critic_r
     assert events == ['a', 'reviewer']
     failure = delegation.sections(report)['Last Failure']
     assert failure.startswith('critic (reviewer) ') and all(reason in failure for reason in reasons)
+
+
+def test_critic_sandbox_wraps_git_on_path_and_restores_env(root, monkeypatch, critic_routes):
+    author, critic = critic_routes
+    wrapper = root / 'core/hooks/git/git'
+    wrapper.parent.mkdir(parents=True)
+    wrapper.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8', newline='\n')
+    wrapper.chmod(0o755)
+    monkeypatch.setenv('GIT_DIR', '/bogus')
+    monkeypatch.setenv('PATH', '/usr/bin')
+    monkeypatch.delenv('WOS_SANDBOX', raising=False)
+    contract = CONTRACT.replace('attempt:', 'critic: always\nattempt:')
+
+    def caller(worker, prompt, role, *, cwd, write, judge=None):
+        copy = pathlib.Path(cwd)
+        assert os.environ.get('WOS_SANDBOX') == '1' and 'GIT_DIR' not in os.environ
+        assert pathlib.Path(shutil.which('git')).resolve() == (copy / 'core/hooks/git/git').resolve()
+        if worker == 'a':
+            (copy / 'artifact.txt').write_text('ok\n', encoding='utf-8', newline='\n')
+            return workers.Result(worker, 'm', 'ok', REPLY, 0.1)
+        return workers.Result(worker, 'm', 'ok', 'verdict: pass', 0.1)
+
+    status, _ = produce.produced(contract, {'test'}, {'-': ''}, rows=[author], caller=caller, root=root,
+                                 critic_candidates=[critic])
+    assert status == 'ok'
+    assert os.environ.get('PATH') == '/usr/bin' and os.environ.get('GIT_DIR') == '/bogus'
+    assert 'WOS_SANDBOX' not in os.environ

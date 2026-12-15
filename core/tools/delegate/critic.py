@@ -1,6 +1,7 @@
 # critic.py — cross-vendor pre-bring() review on the isolated sandbox copy: choose reviewers, parse strict verdicts, and verify the critic never mutates the copy or real tree.
 from __future__ import annotations
 
+from contextlib import nullcontext
 import pathlib
 import re
 import subprocess
@@ -95,7 +96,8 @@ def critique(critics, caller, prompt, copy, tried, *, box, repo) -> tuple[str, b
     unavailable = []
     for crow in critics:
         who = crow['worker']
-        r = caller(who, prompt, 'critic', cwd=str(copy), write=False)
+        with (box.worker_env(copy) if hasattr(box, 'worker_env') else nullcontext()):
+            r = caller(who, prompt, 'critic', cwd=str(copy), write=False)
         evidence = []
         try:
             if escaped := box.escaped(repo, repo_before):

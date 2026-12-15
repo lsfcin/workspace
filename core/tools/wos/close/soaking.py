@@ -25,8 +25,10 @@ REPORT_LIMIT = 12
 
 
 def default_fires_path(repo: Path) -> Path:
-    if 'WOS_FIRES_PATH' in os.environ:
-        return Path(os.environ['WOS_FIRES_PATH'])
+    if fires := os.environ.get('WOS_FIRES_PATH'):
+        return Path(fires)
+    if state := os.environ.get('WOS_SESSION_STATE'):
+        return Path(state) / 'fires.tsv'
     return repo / 'core/state/fires.tsv'
 
 
@@ -75,6 +77,9 @@ def record_fire(feature: str, session: str, kind: str = 'fire', detail: str = ''
                 path: Path | None = None, repo: Path | None = None) -> None:
     if kind.strip().lower() == 'register':
         raise ValueError('record_fire kind cannot be register; use register()')
+    if path is None and not os.environ.get('WOS_FIRES_PATH') and not os.environ.get('WOS_SESSION_STATE'):
+        if os.environ.get('PYTEST_CURRENT_TEST') or session.strip().lower().startswith('test-'):
+            return
     with _writer(path if path is not None else default_fires_path(repo or ROOT)) as (stream, header):
         _append(stream, header, feature, session, kind, detail)
 

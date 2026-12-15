@@ -9,6 +9,7 @@
 # ## Last Failure instead, and after `of` tries the next route takes the task in a fresh copy.
 from __future__ import annotations
 
+from contextlib import nullcontext
 import datetime
 import os
 import pathlib
@@ -76,52 +77,53 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
     for row in (rows if rows is not None else ladder())[:MAX_RUNGS]:
         copy, failed_edit, won = box.make(repo), False, False
         try:
-            for n in range(1, of + 1):
-                before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
-                cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
-                r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
-                           cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
-                if escaped := (box.escaped(repo, before) if hasattr(box, 'escaped') else []):
-                    last = (f'sandbox escape: {", ".join(escaped)} changed in the real tree outside the copy'
-                            ' (if the orchestrator wrote them, it broke the rule: never write the repo while a worker runs)')[-1200:]
-                    tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
-                    failed_edit = failed_edit or bool(box.changed(copy))  # the copy is kept: an escape never costs the work
-                    break
-                if r.status != 'ok':
-                    tried.append(f'{row["worker"]}: {r.status}')
-                    break
-                seen, changed = delegation.read(r.text), box.changed(copy)
-                if seen['status'] in ('blocked', 'split'):
-                    return report(c, seen['status'], tried + [f'{row["worker"]}: {seen["status"]}'], r.text, [], [], start)
-                out, failed = delegation.outside(changed, writes), [x for x in box.check(copy, c['checks']) if x[1]]
-                stop_after_critic = False
-                if seen['status'] == 'ok' and changed and not out and not failed:
-                    evidence = ''
-                    if needs_critic(seen, c):
-                        critics = critic_rows(row, critic_candidates)
-                        if critics:
-                            prompt = pre_critic + critic_prompt(cc, r.text, box.diff(copy))
-                            evidence, stop_after_critic = critic.critique(critics, caller, prompt, copy, tried, box=box, repo=repo)
-                        elif c['critic'] == 'always':
-                            evidence, stop_after_critic = 'critic unavailable (no cross-vendor critic available)', True
-                        else:
-                            tried.append('critic: skipped (no eligible cross-vendor critic)')
-                    if not evidence:
-                        files = [(prefix + p, h) for p, h in box.bring(copy, repo, changed)]
-                        won = True
-                        return report(c, 'ok', tried + [f'{row["worker"]}: ok on try {n}'], r.text, files, c['checks'], start)
-                else:
-                    status = seen['status'] if seen['status'] in delegation.STATUSES else 'bad-format'
-                    rejected = '' if status == 'ok' else f'worker returned status: {status}\n'
-                    detail = delegation.failure(out, failed, changed, limit=1200 - len(rejected))
-                    evidence = (rejected + detail).strip() or 'artifact checks failed without diagnostic output'
-                failed_edit = failed_edit or bool(changed)
-                tried.append(f'{row["worker"]} try {n}: {evidence.splitlines()[0][:100]}')
-                if stop_after_critic:
-                    return report(c, 'fail', tried, evidence, [], [], start, kept=copy)
-                if last == evidence:
-                    break
-                last = evidence
+            with (box.worker_env(copy) if hasattr(box, 'worker_env') else nullcontext()):
+                for n in range(1, of + 1):
+                    before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
+                    cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
+                    r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
+                               cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
+                    if escaped := (box.escaped(repo, before) if hasattr(box, 'escaped') else []):
+                        last = (f'sandbox escape: {", ".join(escaped)} changed in the real tree outside the copy'
+                                ' (if the orchestrator wrote them, it broke the rule: never write the repo while a worker runs)')[-1200:]
+                        tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
+                        failed_edit = failed_edit or bool(box.changed(copy))  # the copy is kept: an escape never costs the work
+                        break
+                    if r.status != 'ok':
+                        tried.append(f'{row["worker"]}: {r.status}')
+                        break
+                    seen, changed = delegation.read(r.text), box.changed(copy)
+                    if seen['status'] in ('blocked', 'split'):
+                        return report(c, seen['status'], tried + [f'{row["worker"]}: {seen["status"]}'], r.text, [], [], start)
+                    out, failed = delegation.outside(changed, writes), [x for x in box.check(copy, c['checks']) if x[1]]
+                    stop_after_critic = False
+                    if seen['status'] == 'ok' and changed and not out and not failed:
+                        evidence = ''
+                        if needs_critic(seen, c):
+                            critics = critic_rows(row, critic_candidates)
+                            if critics:
+                                prompt = pre_critic + critic_prompt(cc, r.text, box.diff(copy))
+                                evidence, stop_after_critic = critic.critique(critics, caller, prompt, copy, tried, box=box, repo=repo)
+                            elif c['critic'] == 'always':
+                                evidence, stop_after_critic = 'critic unavailable (no cross-vendor critic available)', True
+                            else:
+                                tried.append('critic: skipped (no eligible cross-vendor critic)')
+                        if not evidence:
+                            files = [(prefix + p, h) for p, h in box.bring(copy, repo, changed)]
+                            won = True
+                            return report(c, 'ok', tried + [f'{row["worker"]}: ok on try {n}'], r.text, files, c['checks'], start)
+                    else:
+                        status = seen['status'] if seen['status'] in delegation.STATUSES else 'bad-format'
+                        rejected = '' if status == 'ok' else f'worker returned status: {status}\n'
+                        detail = delegation.failure(out, failed, changed, limit=1200 - len(rejected))
+                        evidence = (rejected + detail).strip() or 'artifact checks failed without diagnostic output'
+                    failed_edit = failed_edit or bool(changed)
+                    tried.append(f'{row["worker"]} try {n}: {evidence.splitlines()[0][:100]}')
+                    if stop_after_critic:
+                        return report(c, 'fail', tried, evidence, [], [], start, kept=copy)
+                    if last == evidence:
+                        break
+                    last = evidence
         finally:
             if failed_edit and not won:
                 if kept:

@@ -15,7 +15,6 @@ import lut  # noqa: E402
 from active_workers import process_start_time
 
 
-
 def _git(repo, *args):
     return subprocess.run(['git', *args], cwd=repo, check=True, capture_output=True,
                           encoding='utf-8').stdout.strip()
@@ -240,3 +239,11 @@ def test_post_commit_refreshes_before_auto_push_and_handles_errors(repo, monkeyp
     unavailable = True
     post_commit._refresh_luts(repo)
     assert not lut.is_fresh(repo)
+
+def test_fires_isolation_and_report_arm(tmp_path, monkeypatch):
+    import report, soaking
+    monkeypatch.delenv('WOS_FIRES_PATH', raising=False); monkeypatch.setenv('WOS_SESSION_STATE', str(tmp_path / 'st'))
+    monkeypatch.setattr(report, 'ROOT', tmp_path); monkeypatch.setattr(report, 'STATE', tmp_path / 'out')
+    soaking.register('soaking-fires', 'audit', repo=tmp_path); report.arm('sess-1', 'claude')
+    assert soaking.default_fires_path(tmp_path) == tmp_path / 'st/fires.tsv' and soaking.audit(tmp_path)['soaking-fires']['sessions'] == 1
+    monkeypatch.delenv('WOS_SESSION_STATE', raising=False); soaking.record_fire('plan-diff', 'test-bogus', repo=tmp_path); assert not (tmp_path / 'core/state/fires.tsv').exists()

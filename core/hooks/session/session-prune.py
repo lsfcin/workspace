@@ -24,7 +24,7 @@ STORES = ('claude_ctx_seen_*', 'claude_ctx_inject_*', 'claude_agy_post_ctx_*', '
           'claude_iface_seen_*', 'claude_facades_*', 'claude_cg_reminded_*',
           'claude_nostub_*', 'claude_branch_*', 'claude_ctx_meter_*', 'claude_agent_ctx_*',
           'claude_ctx_compacted_*', 'claude_web_retry_*', 'claude_rtk_compact_*', 'claude_md_lod_seen_*',
-          'claude_lod_pending_*', 'dirt_before_*', 'turn_*', 'agy_session_start_*')
+          'claude_lod_pending_*', 'dirt_before_*', 'turn_*', 'agy_session_start_*', 'statusline_*')
 
 
 def _bytes(path, info, device, cutoff, gemini=False):

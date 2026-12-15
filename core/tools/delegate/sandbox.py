@@ -22,14 +22,32 @@ TAIL = 1200  # chars of a failed check's output a retry gets; the rest is noise 
 _GIT = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
         '-c', 'user.name=delegate', '-c', 'user.email=delegate@localhost', '-c', 'core.quotePath=false']
 
+def _real_git() -> str:
+    path = os.pathsep.join(
+        d for d in os.environ.get('PATH', '').split(os.pathsep)
+        if d and not d.replace('\\', '/').rstrip('/').endswith('/core/hooks/git')
+    )
+    return shutil.which('git', path=path) or 'git'
+
+def _git_wrapper_dir(copy: pathlib.Path | None = None) -> pathlib.Path | None:
+    for base in (copy, pathlib.Path(__file__).resolve().parents[3]):
+        if base and (base / 'core' / 'hooks' / 'git' / 'git').is_file():
+            return base / 'core' / 'hooks' / 'git'
+    return None
+
 def environment():
     return {**{k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}, 'WOS_SANDBOX': '1'}
 
 @contextmanager
-def worker_env():
-    keys = (*_GIT_LOCAL, 'WOS_SANDBOX')
+def worker_env(copy: pathlib.Path | None = None):
+    keys = (*_GIT_LOCAL, 'WOS_SANDBOX', 'PATH')
     saved = {k: os.environ.pop(k) for k in keys if k in os.environ}
     os.environ['WOS_SANDBOX'] = '1'
+    path = saved.get('PATH', '')
+    if git_dir := _git_wrapper_dir(copy):
+        os.environ['PATH'] = f'{git_dir}{os.pathsep}{path}' if path else str(git_dir)
+    elif path:
+        os.environ['PATH'] = path
     try:
         yield
     finally:
@@ -38,7 +56,7 @@ def worker_env():
         os.environ.update(saved)
 
 def _git(copy: pathlib.Path, *args: str) -> str:
-    return subprocess.run([*_GIT, '-C', str(copy), *args], check=True, capture_output=True, env=environment(), text=True, encoding="utf-8").stdout
+    return subprocess.run([_real_git(), *_GIT[1:], '-C', str(copy), *args], check=True, capture_output=True, env=environment(), text=True, encoding="utf-8").stdout
 
 def owner(root: pathlib.Path, write_paths: list) -> tuple[pathlib.Path, str]:
     """Owning repo and its path prefix, including for nested repos."""
@@ -62,7 +80,7 @@ def make(root: pathlib.Path) -> pathlib.Path:
     copy = pathlib.Path(tempfile.mkdtemp(prefix='delegate-', dir=scratch_root(tree=True)))
     _ACTIVE.add(copy)
     tree = _git(root, 'stash', 'create').strip() or 'HEAD'
-    archive = subprocess.run(['git', '-C', str(root), 'archive', tree], check=True, capture_output=True, env=environment()).stdout
+    archive = subprocess.run([_real_git(), '-C', str(root), 'archive', tree], check=True, capture_output=True, env=environment()).stdout
     subprocess.run(['tar', '-x', '-C', str(copy)], input=archive, check=True)
     new = _git(root, 'ls-files', '-z', '--others', '--exclude-standard').split('\0')
     for p in filter(None, new):
@@ -73,6 +91,12 @@ def make(root: pathlib.Path) -> pathlib.Path:
         (copy / '.venv').symlink_to(root / '.venv')
     _git(copy, 'init', '-q')
     _git(copy, 'add', '-A')
+    archived = [p for p in _git(root, 'ls-tree', '-r', '-z', '--name-only', tree).split('\0')
+                if p and (copy / p).exists()]
+    if archived:
+        subprocess.run([_real_git(), *_GIT[1:], '-C', str(copy), 'add', '-f',
+                        '--pathspec-from-file=-', '--pathspec-file-nul'],
+                       input='\0'.join(archived), check=True, env=environment(), text=True, encoding='utf-8')
     _git(copy, 'commit', '-q', '-m', 'base')
     return copy
 
@@ -88,7 +112,7 @@ def _applied(root: pathlib.Path) -> pathlib.Path:
 
 def snapshot(root: pathlib.Path, *, file_state: bool = False) -> dict[str, str]:
     """Hash dirty and untracked paths, with HEAD under ''. A copy audit includes modes and symlink targets."""
-    head = subprocess.run([*_GIT, '-C', str(root), 'rev-parse', '-q', '--verify', 'HEAD'], capture_output=True, env=environment(), text=True, encoding='utf-8')
+    head = subprocess.run([_real_git(), *_GIT[1:], '-C', str(root), 'rev-parse', '-q', '--verify', 'HEAD'], capture_output=True, env=environment(), text=True, encoding='utf-8')
     seen = {'': head.stdout.strip()}
     for p in changed(root):
         seen[p] = _disk(root, p)
@@ -119,7 +143,7 @@ def _start(root: pathlib.Path, head: str, p: str) -> str:
     """The content hash of a path that was clean at the start: its blob in that HEAD, or missing."""
     if not head:
         return 'missing'
-    r = subprocess.run([*_GIT, '-C', str(root), 'show', f'{head}:{p}'], capture_output=True, env=environment())
+    r = subprocess.run([_real_git(), *_GIT[1:], '-C', str(root), 'show', f'{head}:{p}'], capture_output=True, env=environment())
     return _sig(r.stdout) if r.returncode == 0 else 'missing'
 
 def changed(copy: pathlib.Path, *scope: str) -> list[str]:

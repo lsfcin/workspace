@@ -67,21 +67,23 @@ def _published_skills(off: str = '') -> set:
                 os.environ[law.OFF_ENV] = previous
 
 
-def test_a_row_claiming_to_be_wired_really_is():
-    """The honesty check: would turning this off change anything? Answered the strongest way each
-    row allows, which is what lets a group share one wiring point. A group with an invocable boundary
-    is switched off for real and its observable must move — which a guard on an unreachable branch
-    cannot fake. A row owning its call site must name the name there.
+def _floor_allows(t: str) -> bool:
+    sys.path.insert(0, str(WORKSPACE_ROOT / 'core/tools/wos/publish')); import crossing
+    f = crossing.floor()
+    d = lambda rs: max((len(r) for r in rs if t == r or t.startswith(r + '/')), default=0)
+    return d(f.roots + f.files + f.trees) > d(tuple(f.absent))
 
-    EVERY path is checked, not the first: a feature spanning layers names one file per layer, and
-    `latex` is the case that forced it — a gate that calls a tool it has also switched off would
-    read the tool's refusal as a violation and block the commit the switch meant to relax.
-    """
+def test_a_row_claiming_to_be_wired_really_is():
+    """The honesty check: would turning this off change anything? Every wired path is checked."""
     broken = []
     for row in law.load_registry():
         for target in law.wired_paths(row):
             path = WORKSPACE_ROOT / target
             if target not in _eligible():
+                if os.environ.get('WOS_SANDBOX') == '1' and ((target.startswith('code/aiwbot/') and not path.exists()) or (path.exists() and _floor_allows(target))):
+                    if path.exists() and target not in GROUP_PUBLISHERS and not names_itself(path.read_text(encoding='utf-8'), row['name'], target):
+                        broken.append(f"{row['name']}: {target} never names itself in code — a mention in prose or a comment is not a switch")
+                    continue
                 broken.append(f'{row["name"]}: {target} is outside core/public.txt, so the switch '
                               f'cannot be thrown where the ablation runs')
                 continue

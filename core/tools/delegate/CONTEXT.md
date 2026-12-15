@@ -16,6 +16,7 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `plan.py` | `graph`, `workspace_path`, `material`, `trusted`, `choose` | Plan, execute and calibrate delegation from local tables. |
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
 | `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files. |
+| `quota.py` | `parse_reset`, `parse_snapshot`, `sample_agy`, `sample_all`, `update_pools` | Live 5h and weekly quota sampler into pools.tsv. |
 | `roles.txt` | — | Worker roles and stable pre-prompts read by `core/tools/delegate/ask` (head prefix-cached per provider). |
 | `sandbox.py` | `environment`, `worker_env`, `owner`, `make`, `snapshot` | Isolated git copies for worker edits and checks. |
 | `score.py` | `rate`, `scoreboard` | record verdicts in the delegation log and summarize recent results by worker and work. |
