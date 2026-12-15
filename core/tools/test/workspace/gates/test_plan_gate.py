@@ -1,0 +1,147 @@
+# PreToolUse plan-gate: blocks subagents and delegate/ask across harnesses without an active plan or waiver.
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from conftest import WORKSPACE_ROOT
+
+DISPATCH = WORKSPACE_ROOT / 'core/hooks/dispatch.py'
+HOOK = WORKSPACE_ROOT / 'core/hooks/checks/plan-gate.py'
+CODEX_POLICY = WORKSPACE_ROOT / 'core/hooks/codex/policy.py'
+AGY_POLICY = WORKSPACE_ROOT / 'core/hooks/antigravity/antigravity_policy.py'
+SESSION = 'plan-gate-test'
+
+
+def _load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _write_plan(state: Path, plan_id: str = '20261215-120000-abc1234567', step_id: str = 's1') -> None:
+    plans = state / 'plans'
+    plans.mkdir(parents=True, exist_ok=True)
+    plan = {
+        'plan_id': plan_id,
+        'created_at': '2026-12-15T12:00:00+00:00',
+        'steps': [{'id': step_id, 'kind': 'worker', 'role': 'coder'}],
+    }
+    (plans / f'{plan_id}.json').write_text(json.dumps(plan), encoding='utf-8', newline='\n')
+
+
+def _write_run(state: Path, plan_id: str, step_id: str, status: str) -> None:
+    runs = state / 'plan_runs.tsv'
+    header = 'plan_id\tstep_id\trole\troute\tpool\texpect_s\tactual_s\texpect_tok\tactual_tok\tstatus\tretries\tcritic_verdict\tts\n'
+    row = f'{plan_id}\t{step_id}\tcoder\tsol\tcodex\t60\t10\t1000\t500\t{status}\t0\t-\t2026-12-15T12:01:00+00:00\n'
+    if not runs.exists():
+        runs.write_text(header + row, encoding='utf-8', newline='\n')
+    else:
+        with runs.open('a', encoding='utf-8', newline='\n') as fh:
+            fh.write(row)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    state = tmp_path / 'state'
+    state.mkdir()
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(state))
+    monkeypatch.setenv('WOS_SESSION_STATE', str(state))
+    monkeypatch.setenv('WOS_FEATURES_OFF', 'branch-lock')
+    for name in ('CLAUDE_TOOL_INPUT', 'CLAUDE_TOOL_NAME'):
+        monkeypatch.delenv(name, raising=False)
+    return state
+
+
+def _run_dispatch(tool_name: str, tool_input: dict) -> subprocess.CompletedProcess:
+    payload = {'cwd': str(WORKSPACE_ROOT), 'session_id': SESSION, 'tool_name': tool_name, 'tool_input': tool_input}
+    return subprocess.run([sys.executable, str(DISPATCH)], input=json.dumps(payload),
+                          capture_output=True, encoding='utf-8', timeout=10)
+
+
+@pytest.mark.parametrize('tool_name,tool_input', [
+    ('Agent', {'prompt': 'do work'}),
+    ('Task', {'description': 'do work'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask prompt.md'}),
+    ('Bash', {'command': 'python3 core/tools/delegate/ask --only codex -'}),
+])
+def test_blocks_subagents_and_delegate_ask_without_plan(env, tool_name, tool_input):
+    done = _run_dispatch(tool_name, tool_input)
+    assert done.returncode == 2
+    assert 'PLAN GATE' in done.stderr
+
+
+@pytest.mark.parametrize('tool_name,tool_input', [
+    ('Bash', {'command': 'core/run tools/delegate/ask plan spec.json'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask run 20261215-120000-abc1234567'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask --list'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask --quota'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask --waive 1'}),
+    ('Bash', {'command': 'ls -la'}),
+    ('Grep', {'pattern': 'plan-gate'}),
+])
+def test_allows_plan_commands_and_unrelated_tools(env, tool_name, tool_input):
+    done = _run_dispatch(tool_name, tool_input)
+    assert done.returncode == 0
+
+
+def test_active_plan_allows_and_finished_plan_blocks(env):
+    _write_plan(env, 'p1', 's1')
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 0
+    assert _run_dispatch('Bash', {'command': 'core/run tools/delegate/ask prompt.md'}).returncode == 0
+    _write_run(env, 'p1', 's1', 'ok')
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 2
+
+
+def test_waivers_unlock_gate(env):
+    _write_plan(env, 'p1', 's1')
+    _write_run(env, 'p1', 's1', 'waived')
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 0
+
+    (env / 'plans' / 'p1.json').unlink()
+    (env / 'plan_runs.tsv').unlink()
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 2
+    waive = subprocess.run([sys.executable, str(HOOK), '--waive', SESSION],
+                           capture_output=True, encoding='utf-8', timeout=10)
+    assert waive.returncode == 0
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 0
+
+
+def test_disabled_feature_passes_through(env, monkeypatch):
+    monkeypatch.setenv('WOS_FEATURES_OFF', 'plan-gate,branch-lock')
+    assert _run_dispatch('Agent', {'prompt': 'work'}).returncode == 0
+
+
+def test_antigravity_shim_enforces_plan_gate(env):
+    agy = _load_module('antigravity_policy_test', AGY_POLICY)
+    assert agy.pre_tool({'name': 'invoke_subagent', 'args': {'TypeName': 'research'}}, SESSION)['decision'] == 'deny'
+    assert agy.pre_tool({'name': 'swarm', 'args': {'action': 'add', 'name': 'w1'}}, SESSION)['decision'] == 'deny'
+    assert agy.pre_tool({'name': 'swarm', 'args': {'action': 'status'}}, SESSION)['decision'] == 'allow'
+    assert agy.pre_tool({'name': 'run_workflow', 'args': {'Description': 'x'}}, SESSION)['decision'] == 'deny'
+    _write_plan(env, 'p1', 's1')
+    assert agy.pre_tool({'name': 'invoke_subagent', 'args': {'TypeName': 'research'}}, SESSION)['decision'] == 'allow'
+
+
+def test_codex_shim_enforces_plan_gate(env):
+    for tool_name, tool_input in (
+        ('spawn_agent', {'prompt': 'do work'}),
+        ('Bash', {'command': 'core/run tools/delegate/ask prompt.md'}),
+    ):
+        payload = {'hook_event_name': 'PreToolUse', 'session_id': SESSION,
+                   'cwd': str(WORKSPACE_ROOT), 'tool_name': tool_name, 'tool_input': tool_input}
+        done = subprocess.run([sys.executable, str(CODEX_POLICY)], input=json.dumps(payload),
+                              capture_output=True, encoding='utf-8', timeout=10)
+        assert done.returncode == 2
+        assert 'PLAN GATE' in done.stderr
+
+    _write_plan(env, 'p1', 's1')
+    payload = {'hook_event_name': 'PreToolUse', 'session_id': SESSION,
+               'cwd': str(WORKSPACE_ROOT), 'tool_name': 'spawn_agent', 'tool_input': {'prompt': 'do work'}}
+    done = subprocess.run([sys.executable, str(CODEX_POLICY)], input=json.dumps(payload),
+                          capture_output=True, encoding='utf-8', timeout=10)
+    assert done.returncode == 0

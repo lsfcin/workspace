@@ -69,8 +69,8 @@ def orchestrate_state_file(session_id: str) -> Path:
 	return session_state(f'claude_orch_remind_{session_id}.txt')
 
 
-def maybe_remind_orchestrate(session_id: str, ctx: int) -> str:
-	if ctx != 0 or not feature_law.is_enabled('orchestrate-reminder'):
+def maybe_remind_orchestrate(session_id: str, ctx: int = 0) -> str:
+	if not feature_law.is_enabled('orchestrate-reminder'):
 		return ''
 	marker = orchestrate_state_file(session_id)
 	if marker.exists():

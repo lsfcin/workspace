@@ -158,7 +158,7 @@ def main() -> int:
 	cap = capability(tool, tool_input)
 	gates = load_table().get((moment, cap), [])
 	if not gates:
-		return 0  # 'other' selects nothing — a Grep or a TodoWrite pays for no gate at all
+		return 0  # no gates declared for this (moment, capability)
 
 	# THE PAYLOAD IS HANDED ON THROUGH THE ENV, which is the flat-schema arm hook_input.parse_stdin
 	# already prefers (hook_input.py). stdin is consumed once and cannot be re-read nine times, and

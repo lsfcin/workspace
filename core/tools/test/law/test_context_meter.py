@@ -220,6 +220,7 @@ def test_codex_meter_emits_native_facts_once_without_claude_cost_claims(tmp_path
     raw = {'transcript_path': path}  # Native events need not carry a model stamp.
     monkeypatch.setattr(context_meter, 'parse_stdin', lambda: (raw, '', {}, 'native', str(tmp_path)))
     monkeypatch.setattr(context_meter, 'state_file', lambda _sid: str(tmp_path / 'meter.txt'))
+    monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda name: name == 'context-meter')
     monkeypatch.setattr(context_meter.notify, 'tell', lambda _text: None)
     context_meter.main()
     first = capsys.readouterr().out
@@ -233,9 +234,9 @@ def test_codex_meter_emits_native_facts_once_without_claude_cost_claims(tmp_path
 def test_orchestrate_reminder_fires_once_on_turn_one(tmp_path, monkeypatch):
     monkeypatch.setattr(context_meter, 'orchestrate_state_file', lambda sid: tmp_path / f'{sid}.txt')
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda name: name == 'orchestrate-reminder')
-    assert context_meter.maybe_remind_orchestrate('s1', 1000) == ''
-    first = context_meter.maybe_remind_orchestrate('s1', 0)
+    first = context_meter.maybe_remind_orchestrate('s1', 1000)
     assert first.startswith('[orchestrate]') and '/orchestrate' in first
     assert context_meter.maybe_remind_orchestrate('s1', 0) == ''
+    assert context_meter.maybe_remind_orchestrate('s1', 2000) == ''
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda _name: False)
     assert context_meter.maybe_remind_orchestrate('s2', 0) == ''

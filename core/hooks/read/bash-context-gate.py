@@ -13,9 +13,9 @@ from chain import (
 	SKIP_PARTS,
 	context_chain,
 	emit_block_with_context,
-	inject_pending_in_batch,
 	paths_in,
 )
+from context_inject import deliver_context  # noqa: E402
 from hook_input import capability, command_only, is_subagent, load_seen, normalise, parse_stdin
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
@@ -181,14 +181,16 @@ def main() -> int:
 			key = normalise(str(ctx))
 			if key in seen_keys:
 				continue
-			if key not in seen or (inject_enabled and inject_pending_in_batch(session_id, ctx)):
+			if key not in seen:
 				seen_keys.add(key)
 				unseen.append(ctx)
 	if not unseen:
 		return 0
 	unseen.sort(key=str)
-	emit_block_with_context('⛔ CONTEXT GATE (Bash) — Read in 1 batch, then retry:', unseen, session_id,
-	                        nearest=nearest, inject_enabled=inject_enabled)
+	if inject_enabled:
+		deliver_context(unseen, session_id, nearest=nearest)  # silent: exit 0, no retry
+		return 0
+	emit_block_with_context('⛔ CONTEXT GATE (Bash) — Read in 1 batch, then retry:', unseen)
 	return 2
 
 

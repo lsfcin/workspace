@@ -1,5 +1,6 @@
 # Transparent D3 CONTEXT.md injection: atomic claim, batch grace, and curated heads.
 import hashlib
+import json
 import os
 import sys
 import time
@@ -97,33 +98,23 @@ def format_context_inject(ctx: Path, *, head_only: bool = False) -> str:
 	return f'[WOS context — {rel_path} ({label})]\n{body}'
 
 
-def emit_block_with_context(header: str, needed: list[Path], session_id: str,
-                            *, nearest: bool = True, inject_enabled: bool = True,
-                            notes: dict[Path, str] | None = None) -> None:
-	"""Print a CONTEXT GATE block to stderr; when inject_enabled, deliver CONTEXT.md inline once."""
-	if not inject_enabled:
-		print(header, file=sys.stderr)
-		for path in needed:
-			print(f'   {path}{(notes or {}).get(path, "")}', file=sys.stderr)
-		return
-	bodies, any_batch_dup = [], False
-	ctx_paths = [p for p in needed if p.name == 'CONTEXT.md']
-	leaf = ctx_paths[-1] if ctx_paths else None
-	for path in ctx_paths:
-		anc = (not nearest) and path != leaf
-		if inject_pending_in_batch(session_id, path):
-			any_batch_dup = True
-		elif (body := format_context_inject(path, head_only=anc)) and claim_inject(session_id, path):
-			mark_seen(session_id, normalise(str(path)))
-			bodies.append(body)
-	prefix = header.split(' — ', 1)[0]
-	if bodies:
-		print(f'{prefix} — CONTEXT.md delivered below; review and retry:', file=sys.stderr)
-	elif any_batch_dup:
-		print(f'{prefix} — CONTEXT.md already delivered above; review before retrying:', file=sys.stderr)
-	else:
-		print(header, file=sys.stderr)
+def emit_block_with_context(header: str, needed: list[Path], notes: dict[Path, str] | None = None) -> None:
+	"""Classic block (context-inject off): print the CONTEXT GATE header and the files owed to stderr."""
+	print(header, file=sys.stderr)
 	for path in needed:
 		print(f'   {path}{(notes or {}).get(path, "")}', file=sys.stderr)
-	for body in bodies:
-		print(f'---\n{body}', file=sys.stderr)
+
+
+def deliver_context(needed: list[Path], session_id: str, *, nearest: bool = True) -> None:
+	"""Deliver unseen CONTEXT.md heads silently as PreToolUse additionalContext; the caller exits 0."""
+	ctx_paths = [p for p in needed if p.name == 'CONTEXT.md']
+	bodies = []
+	for path in ctx_paths:
+		anc = (not nearest) and path != ctx_paths[-1]
+		if (body := format_context_inject(path, head_only=anc)) and claim_inject(session_id, path):
+			mark_seen(session_id, normalise(str(path)))
+			bodies.append(body)
+	if bodies:
+		print(json.dumps({'hookSpecificOutput': {
+			'hookEventName': 'PreToolUse', 'additionalContext': '\n\n'.join(bodies),
+		}}, ensure_ascii=False))

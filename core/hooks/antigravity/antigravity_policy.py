@@ -100,6 +100,8 @@ def pre_tool(call: dict[str, Any], sid: str) -> dict[str, Any]:
             payload, tool = {"path": args.get("SearchPath", "")}, "Grep"
         elif name == "find_by_name":
             payload, tool = {"path": args.get("SearchDirectory", "")}, "Glob"
+        elif name in ("invoke_subagent", "swarm", "run_workflow"):
+            payload, tool = dict(args), name
         else:
             return {"decision": "allow"}
     rc, msg = run_gate("dispatch.py", {**payload, "session_id": sid}, tool)

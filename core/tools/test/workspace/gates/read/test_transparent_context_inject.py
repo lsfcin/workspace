@@ -47,10 +47,10 @@ def test_d1_read_injects_once_guards_batch_and_unlocks_next_turn(context_chain_s
 	second = _run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(SIBLING)}})
 	assert second.returncode == 0 and _additional(second) == ''
 
-	# Same-batch Edit (within grace window) stays blocked without duplicating the body.
+	# Same-batch Edit (within grace window) passes silently without duplicating the body.
 	edit = {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}}
 	same_batch = _run_hook('read/context-gate.py', edit)
-	assert same_batch.returncode == 2 and 'already delivered above' in same_batch.stderr and '[WOS context —' not in same_batch.stderr
+	assert (same_batch.returncode, same_batch.stderr, same_batch.stdout) == (0, '', '')
 
 	# Next-turn Edit passes cleanly with zero retry.
 	assert _run_hook('read/context-gate.py', edit, extra_env={'WOS_CONTEXT_INJECT_GRACE': '0'}).returncode == 0
@@ -106,10 +106,11 @@ def test_d2_cold_write_delivers_once_guards_batch_and_unlocks_retry(context_chai
 	sid = f'test-{uuid.uuid4()}'
 	edit = {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}}
 	first = _run_hook('read/context-gate.py', edit)
-	assert first.returncode == 2 and 'CONTEXT.md delivered below' in first.stderr and TAG in first.stderr
+	assert (first.returncode, first.stderr) == (0, '')
+	assert TAG in _additional(first) and json.loads(first.stdout)['hookSpecificOutput']['hookEventName'] == 'PreToolUse'
 
 	sib = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(SIBLING), 'old_string': 'a', 'new_string': 'b'}})
-	assert sib.returncode == 2 and 'already delivered above' in sib.stderr and '[WOS context —' not in sib.stderr
+	assert (sib.returncode, sib.stderr, sib.stdout) == (0, '', '')
 	assert _run_hook('read/context-gate.py', edit, extra_env={'WOS_CONTEXT_INJECT_GRACE': '0'}).returncode == 0
 
 
@@ -137,9 +138,9 @@ def test_antigravity_spool_defers_seen_until_pre_invocation(context_chain_scope)
 		return json.loads(r.stdout)
 
 	assert run_agy('PostToolUse', {'conversationId': sid, 'toolCall': {'name': 'read_file', 'args': {'Path': str(TARGET)}}}) == {}
-	# Sibling edit BEFORE PreInvocation still blocks (model hasn't received spool yet).
+	# Edit BEFORE PreInvocation no longer blocks: the claimed context is already spooled for delivery.
 	pre_before = run_agy('PreToolUse', {'conversationId': sid, 'toolCall': {'name': 'edit_file', 'args': {'Path': str(TARGET), 'Target': 'a', 'Replacement': 'b'}}})
-	assert pre_before['decision'] == 'deny' and 'CONTEXT GATE' in pre_before.get('reason', '')
+	assert pre_before['decision'] == 'allow' and 'CONTEXT GATE' not in pre_before.get('reason', '')
 
 	inv1 = run_agy('PreInvocation', {'conversationId': sid, 'invocationNum': 2})
 	assert TAG in '\n'.join(s.get('ephemeralMessage', '') for s in inv1.get('injectSteps', []))
@@ -176,6 +177,7 @@ def test_context_inject_off_restores_classic_block(context_chain_scope, tmp_path
 	assert _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}})) == ''
 	blk = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}})
 	assert blk.returncode == 2 and '[WOS context —' not in blk.stderr and 'Read in 1 batch' in blk.stderr
+	assert blk.stdout == ''
 
 
 def test_d3_full_scope_delivers_each_head_once(context_chain_scope):
@@ -196,54 +198,42 @@ def test_d3_full_scope_delivers_each_head_once(context_chain_scope):
 	assert '[WOS context — core/CONTEXT.md' not in inj2
 	assert '[WOS context — core/hooks/CONTEXT.md' not in inj2
 	# Visiting a former ancestor directly adds nothing.
-	payload = {'session_id': sid, 'tool_name': 'Read',
-	           'tool_input': {'file_path': str(WORKSPACE_ROOT / 'core/hooks/file_law.py')}}
-	assert _additional(_run_hook('read/context-tracker.py', payload)) == ''
-
+	assert _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(WORKSPACE_ROOT / 'core/hooks/file_law.py')}})) == ''
 
 def test_d1_skips_untracked_skill_mirror_context(context_chain_scope):
 	context_chain_scope('full', inject='on')
-	sid = f'test-{uuid.uuid4()}'
 	mirror_skill = WORKSPACE_ROOT / '.agents/skills/inbox/SKILL.md'
-	out = _additional(_run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(mirror_skill)}}))
-	assert out == ''
-
+	assert _additional(_run_hook('read/context-tracker.py', {'session_id': f'test-{uuid.uuid4()}', 'tool_name': 'Read', 'tool_input': {'file_path': str(mirror_skill)}})) == ''
 
 def test_d2_full_scope_cold_write_embeds_full_chain(context_chain_scope):
 	context_chain_scope('full', inject='on')
 	sid = f'test-{uuid.uuid4()}'
-	blk = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}})
-	assert blk.returncode == 2 and '[WOS context — core/CONTEXT.md' in blk.stderr and TAG in blk.stderr
-	ok = _run_hook('read/context-gate.py', {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}}, {'WOS_CONTEXT_INJECT_GRACE': '0'})
-	assert ok.returncode == 0
-
+	payload = {'session_id': sid, 'tool_name': 'Edit', 'tool_input': {'file_path': str(TARGET), 'old_string': 'a', 'new_string': 'b'}}
+	blk = _run_hook('read/context-gate.py', payload)
+	body = _additional(blk)
+	assert (blk.returncode, blk.stderr) == (0, '') and '[WOS context — core/CONTEXT.md' in body and TAG in body
+	assert body.index('core/CONTEXT.md') < body.index('core/hooks/entropy/dashboard/CONTEXT.md')
+	assert _run_hook('read/context-gate.py', payload, {'WOS_CONTEXT_INJECT_GRACE': '0'}).returncode == 0
 
 @pytest.mark.parametrize('allowed,session_matches', [(False, True), (True, False), (True, True)])
 def test_context_log_guards_and_fields(context_chain_scope, tmp_path, allowed, session_matches):
 	context_chain_scope('nearest')
 	sid, log = f'test-{uuid.uuid4()}', tmp_path / 'ctx.jsonl'
-	proc = _run_hook('read/context-tracker.py', {
-		'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)},
-	}, {'WOS_CTX_LOG': str(log), 'PYTEST_CURRENT_TEST': 'context logger regression',
-	    'WOS_CTX_LOG_ALLOW_PYTEST': str(int(allowed)),
-	    'WOS_CTX_LOG_SESSION': sid if session_matches else 'another-session'})
+	env = {'WOS_CTX_LOG': str(log), 'PYTEST_CURRENT_TEST': 'context logger regression',
+	       'WOS_CTX_LOG_ALLOW_PYTEST': str(int(allowed)), 'WOS_CTX_LOG_SESSION': sid if session_matches else 'another-session'}
+	proc = _run_hook('read/context-tracker.py', {'session_id': sid, 'tool_name': 'Read', 'tool_input': {'file_path': str(TARGET)}}, env)
 	body = _additional(proc)
 	assert proc.returncode == 0 and TAG in body
 	if allowed and session_matches:
-		assert [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()] == [{
-			'session_id': sid, 'source': 'read', 'paths': [NEAREST.relative_to(WORKSPACE_ROOT).as_posix()],
-			'count': 1, 'bytes': len(body.encode('utf-8')),
-		}]
+		assert [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()] == [
+			{'session_id': sid, 'source': 'read', 'paths': [NEAREST.relative_to(WORKSPACE_ROOT).as_posix()], 'count': 1, 'bytes': len(body.encode('utf-8'))}]
 	else:
 		assert not log.exists()
 
-
 def test_nearest_head_is_also_claimed_as_ancestor(context_chain_scope):
 	context_chain_scope('full', inject='on')
-	payload = {'session_id': f'test-{uuid.uuid4()}', 'tool_name': 'Read'}
-	payload['tool_input'] = {'file_path': str(WORKSPACE_ROOT / 'core/hooks/file_law.py')}
-	first = _additional(_run_hook('read/context-tracker.py', payload))
-	assert '[WOS context — core/hooks/CONTEXT.md (loaded;' in first
+	payload = {'session_id': f'test-{uuid.uuid4()}', 'tool_name': 'Read', 'tool_input': {'file_path': str(WORKSPACE_ROOT / 'core/hooks/file_law.py')}}
+	assert '[WOS context — core/hooks/CONTEXT.md (loaded;' in _additional(_run_hook('read/context-tracker.py', payload))
 	payload['tool_input'] = {'file_path': str(TARGET)}
 	second = _additional(_run_hook('read/context-tracker.py', payload))
 	assert TAG in second and '[WOS context — core/hooks/CONTEXT.md' not in second

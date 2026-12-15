@@ -85,7 +85,7 @@ def test_every_declared_gate_exists(path):
 @pytest.mark.parametrize('moment,cap,path,kind', rows())
 def test_every_declared_gate_has_a_known_moment_capability_and_class(moment, cap, path, kind):
 	assert moment in ('pre', 'post'), f'{path}: unknown moment {moment!r}'
-	assert cap in ('shell', 'read', 'write'), f'{path}: unknown capability {cap!r}'
+	assert cap in ('shell', 'read', 'write', 'other'), f'{path}: unknown capability {cap!r}'
 	assert kind in ('blocks', 'informs'), f'{path}: unknown class {kind!r}'
 
 

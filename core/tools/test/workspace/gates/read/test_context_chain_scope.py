@@ -67,6 +67,19 @@ def _read(context, session):
     assert result.returncode == 0, result.stderr
 
 
+def _delivered(result):
+    """The text a PreToolUse hook hands the model silently, via additionalContext on exit 0."""
+    if not result.stdout.strip():
+        return ''
+    out = json.loads(result.stdout)['hookSpecificOutput']
+    assert out['hookEventName'] == 'PreToolUse'
+    return out['additionalContext']
+
+
+def _tag(context):
+    return f'[WOS context — {Path(context).relative_to(WORKSPACE_ROOT).as_posix()} ('
+
+
 def _required(result):
     out = []
     for line in result.stderr.splitlines()[1:]:
@@ -117,21 +130,22 @@ def test_nearest_allows_reads(context_chain_scope, session, tool, tool_input):
 def test_nearest_requires_only_the_closest_context(context_chain_scope, session, tool, tool_input):
     context_chain_scope('nearest')
     hook = 'bash-context-gate' if tool == 'Bash' else 'context-gate'
-    blocked = _run(hook, tool, tool_input, session)
-    assert blocked.returncode == 2, blocked.stderr
-    assert _required(blocked) == [str(NEAREST)]
+    first = _run(hook, tool, tool_input, session)
+    assert (first.returncode, first.stderr) == (0, '')
+    body = _delivered(first)
+    assert _tag(NEAREST) in body and '[WOS context — core/CONTEXT.md' not in body
 
-    _read(NEAREST, session)
-    allowed = _run(hook, tool, tool_input, session)
-    assert (allowed.returncode, allowed.stderr) == (0, '')
+    again = _run(hook, tool, tool_input, session)
+    assert (again.returncode, again.stderr, again.stdout) == (0, '', '')
 
 
 def test_nearest_does_not_substitute_a_context_already_read(context_chain_scope, session):
     context_chain_scope('nearest')
     _read(PARENT, session)
     result = _run('context-gate', 'Write', {'file_path': str(TARGET), 'content': 'a'}, session)
-    assert result.returncode == 2, result.stderr
-    assert _required(result) == [str(NEAREST)]
+    assert (result.returncode, result.stderr) == (0, '')
+    body = _delivered(result)
+    assert _tag(NEAREST) in body and _tag(PARENT) not in body
 
 
 def test_move_requires_context_for_both_changed_paths(context_chain_scope, session):
@@ -139,8 +153,10 @@ def test_move_requires_context_for_both_changed_paths(context_chain_scope, sessi
     command = {'command': f'mv {COPY_SOURCE} "{NEW_FILE}"'}
     _read(NEAREST, session)
     result = _run('bash-context-gate', 'Bash', command, session)
-    assert result.returncode == 2, result.stderr
-    assert _required(result) == [str((WORKSPACE_ROOT / COPY_SOURCE).with_name('CONTEXT.md'))]
+    assert (result.returncode, result.stderr) == (0, '')
+    body = _delivered(result)
+    assert _tag((WORKSPACE_ROOT / COPY_SOURCE).with_name('CONTEXT.md')) in body
+    assert _tag(NEAREST) not in body
 
 
 @pytest.mark.parametrize('scope', ['full', None])

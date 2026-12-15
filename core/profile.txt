@@ -138,3 +138,4 @@ toggle	language	on
 toggle	dogfood	on
 toggle	reduce	on
 toggle	lut-redirect	on
+toggle	plan-gate	on

@@ -17,7 +17,6 @@ D3 (`context-gate.py`, `bash-context-gate.py`, `context-tracker.py`, `context_in
 | `handoff-gate.py` | `command_parts`, `program_files`, `commit_message_files`, `python_files`, `shell_files` | PreToolUse: Read + Write + Bash — a handoff is opened by taking it. Every other way in is refused with the one command that does it. |
 | `lod_extractors.py` | `extract_js_ts`, `extract_dart`, `extract_tex` | Deterministic pure-Python rich interface extractors for JS/TS, Dart, and LaTeX. |
 | `lod_tabular.py` | `extract_tabular` | Streaming rich interface extractor for CSV and TSV files (never loads large files into memory). |
-| `lut-redirect.py` | `planning_doc`, `more_lines`, `read_detail`, `grep_paths`, `broad_target` | PreToolUse — point broad searches and reads to the workspace lookup tables. |
 | `md-read-lod.py` | `main` | PreToolUse: Read — serve a deterministic LOD outline before full reads of long Markdown files. |
 | `md_lod.py` | `needs_lod`, `build_lod`, `write_lod_file` | Deterministic Level-of-Detail (L0/L1) outline generator for long Markdown files. |
 | `pdf-gate.py` | `reads_raw`, `pdfs_in`, `engine_installed`, `refuse`, `main` | PreToolUse: Read + Bash — a PDF is read through its twin. Fresh twin: the PDF is blocked until the twin is read, which unlocks it. Missing or stale: refused with the command that makes it, or let through when no engine is installed. |

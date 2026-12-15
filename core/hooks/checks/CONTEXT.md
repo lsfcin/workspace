@@ -16,6 +16,7 @@ Tests live in `core/tools/test/workspace/gates/checks/` and `core/tools/test/law
 | `issues-gate.py` | `bug_ids`, `fixed_ids`, `repo_root`, `has_spec`, `main` | PreToolUse: Edit|Write on ISSUES.md — the FIXED gate requiring a matching `*b<N>[_-]*` regression spec. |
 | `line_counts.py` | `report`, `main` | The line-count gate: warn and block on authored lines, at the two numbers limits.env declares. |
 | `lut-redirect.py` | `planning_doc`, `more_lines`, `read_detail`, `grep_paths`, `broad_target` | PreToolUse — point broad searches and reads to the workspace lookup tables. |
+| `plan-gate.py` | `has_active_plan_or_waiver`, `main` | PreToolUse (shell, other) — block subagents and delegate/ask without an active ask plan or waiver. |
 | `retired-gate.py` | `main` | PostToolUse, capability `write` — a retired token reaches the agent at the edit, not at the close. |
 | `size-gate.py` | — | PreToolUse, capability write — refuse a write that would put an authored code file over the cap. |
 | `type-gate.py` | `check_name`, `failures_for`, `main` | Level 0 gate (core/SCHEMA.md § The .md type system): staged files must match a known .md type/shape, sit where allowed, carry a routing description, and never hand-list files in CONTEXT.md. Zero-token. |

@@ -221,8 +221,8 @@ def test_cli_write_file_and_edit_file_reach_gates():
             "Target": "a", "Replacement": "b",
         }},
     })
-    assert edit_res.get("decision") == "deny"
-    assert "CONTEXT GATE" in edit_res.get("reason", "")
+    assert edit_res.get("decision") == "allow"
+    assert "[WOS context" in edit_res.get("reason", "")
     assert _run_shim("PostToolUse", {
         "conversationId": sid,
         "toolCall": {"name": "edit_file", "args": {

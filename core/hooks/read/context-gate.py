@@ -12,9 +12,9 @@ from chain import (
 	claim_inject,
 	context_chain,
 	emit_block_with_context,
-	inject_pending_in_batch,
 	prerequisites,
 )
+from context_inject import deliver_context  # noqa: E402
 from hook_input import capability, is_subagent, load_iface_seen, load_seen, normalise, parse_stdin
 from platform_law import WORKSPACE_ROOT  # noqa: E402
 
@@ -72,17 +72,17 @@ def main() -> int:
 		chain = context_chain(target, nearest=nearest)
 		if not nearest:
 			chain = list(reversed(chain))
-		needed = [ctx for ctx in chain
-		          if normalise(str(ctx)) not in seen
-		          or (inject_enabled and inject_pending_in_batch(session_id, ctx))]
+		needed = [ctx for ctx in chain if normalise(str(ctx)) not in seen]
 	else:
 		needed = prerequisites(target, seen, load_iface_seen(session_id), gate_interface)
 	if not needed:
 		return 0
 
+	if inject_enabled:
+		deliver_context(needed, session_id, nearest=nearest)  # silent: exit 0, no retry
+		return 0
 	notes = {p: ('' if p.name in EXEMPT_NAMES else ' (interface)') for p in needed}
-	emit_block_with_context('⛔ CONTEXT GATE — Read in 1 batch, then retry:', needed, session_id,
-	                        nearest=nearest, inject_enabled=inject_enabled, notes=notes)
+	emit_block_with_context('⛔ CONTEXT GATE — Read in 1 batch, then retry:', needed, notes)
 	return 2
 
 
