@@ -46,12 +46,14 @@ def material(step, root):
 def trusted(row): return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
 def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False, pools=None, now=None, penalties=None):
     role, allow, pools, pen = step['role'], step.get('allow_extreme') is True, pools or {}, penalties or {}
+    anchored = role == 'quoter' or step.get('anchored') is True  # small models only answer in verbatim quotes
     score = {'coder': 'code', 'critic': 'review'}.get(role)
     prices = {name: price for name, row in benchmarks.items() if (price := pool.number(row.get('cost_usd'))) is not None}
     eligible = [r for r in candidates if r.get('depleted', '-') == '-'
                 and not pool.is_cooling(q := pools.get(r.get('pool'), {}), now) and not pool.is_5h_blocked(q, now)
                 and (not q or pool.weekly_slack(q, now) > 0)
                 and (not score or (r['worker'] not in ('terra', 'nemotron-vl', 'luna') and r.get('job') not in ('vision', 'batch')))
+                and (r.get('level') != 'low' or (not score and (anchored or role in ('gatherer', 'summarizer'))))
                 and (not step['sensitive'] or trusted(r))
                 and (not step['write_paths'] or r.get('tools', 'tools') == 'tools')
                 and (role != 'critic' or not author_vendors or (r.get('vendor') and r['vendor'] not in author_vendors))
@@ -60,10 +62,10 @@ def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_w
     eligible = [r for r in eligible if r['worker'] != parent_worker] or eligible
     if prefer_medium and any(r.get('level') == 'medium' and r['worker'] in prices for r in eligible):
         eligible = [r for r in eligible if r.get('level') != 'high' or r['worker'] in prices]
-    jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',)}.get(role, (role,))
+    jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',), 'quoter': ('describe',)}.get(role, (role,))
     return max(eligible, key=lambda r: (
         r['worker'] not in unreliable and not pen.get(r['worker']), -pen.get(r['worker'], 0),
-        prefer_medium and r.get('level') == 'medium', r.get('job', jobs[0]) in jobs,
+        prefer_medium and r.get('level') == 'medium', r.get('job', jobs[0]) in jobs, anchored * (2 * (r.get('level') == 'low') + pool.is_free(r)),
         pool.number(benchmarks.get(r['worker'], {}).get(score), -1) >= 0 if score else True,
         pool.number(pools.get(r.get('pool'), {}).get('used_pct'), 0.0) < 75.0,
         pool.number(benchmarks.get(r['worker'], {}).get(score), -1), pool.weekly_slack(pools.get(r.get('pool'), {}), now),

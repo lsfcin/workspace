@@ -22,7 +22,7 @@ description: >
 | Orchestrator | ~11–32k | **<=100k** | **130k** | `75k`: stop direct reads, delegate rest · `95k`: judge if <=130k closes a solid milestone, then full `/roundup` (`core/skills/roundup.md` Phases 1–5 + `handoff --write`, not just the git script) · `130k`: stop new work, full `/roundup` now |
 | Subagent / worker | ~18–25k | **<=75k** | **100k** | Slice contracts narrow so workers never need >75k; return `status: split` if scope balloons |
 
-> **Turn cap:** on `neon` also cap the orchestrator at **35–40 turns** (cache reads grow O(T²)). Orchestrate routine coding from `hydrogen` (or keep `neon` ultra-thin) and delegate edits to `sol` / `sonnet-agy`.
+> **Turn cap:** on `neon` also cap the orchestrator at **35–40 turns** (cache reads grow O(T²)). Orchestrate routine coding from `hydrogen`, and prefer **`neon-medium`** over `neon-high` for complex orchestration (unless deep reasoning justifies `high`), delegating edits to `sol` / `hydrogen` / `sonnet-agy`.
 
 > **Honesty rule:** `context-meter.py` fires on `UserPromptSubmit`, not mid-turn. Discipline inside a turn comes from the rules below, not from hoping a hook stops you mid-batch.
 
@@ -51,14 +51,9 @@ S2: in[contract+diff+checks] -> hydrogen [critic|gemini-4-hydrogen] -> out[findi
 | `hierarchical-read` | Read-only sub-orchestrator (`depth<=2`, `max_children<=3`) | Wide read-only survey (>20 files/papers); **never** for writes |
 | `custom` | Explicit `S1..Sn` rows with `in -> worker -> out :: ~budget \| ETA (cap)` | Novel flows that do not fit a preset |
 
-- **Session orchestration table (mandatory for `>2` steps, before Implement):** generate it deterministically via `core/run tools/delegate/ask plan <spec.json>` (validates DAG/`write_paths`, applies pool weekly slack + `core/benchmarks.txt` level-tree cost gate + historical p50/p80 estimates, persists `core/state/plans/<id>.json`) instead of hand-guessing tokens/ETAs, then run steps via `core/run tools/delegate/ask run <plan_id> [step]` (or `ask` directly when needed).
-
-| ID / Task & Subtasks | Role (`roles.txt`, extensible: coder/critic/gatherer/designer, or deterministic) | Task Prompt / Contract | Worker & Model (Pool) | Expected Window (tok) | Expected Time (ETA / cap) |
-|---|---|---|---|---|---|
-| S1 edit X | coder | contract path | sol / gpt-6.2-sol (codex) | ~50k | 5m / 10m |
-
-- Classify every step as **Deterministic (script/wrapper)**, **Probabilistic (worker)**, or **Human gate**. Move deterministic filtering, counting, and formatting into scripts (*code-before-model*).
-- Enforce `ETA (cap)` per step: if a worker exceeds its cap or sits idle without CPU progress, cancel and escalate to the next route rather than waiting indefinitely.
+- **ENFORCED `plan-gate` & Session orchestration table:** `plan-gate.py` blocks ANY subagent or `delegate/ask` call without an active `ask plan` (or explicit user waiver via `ask plan --waive "<reason>"` — always ask Lucas first). Generate the compact `<=8`ch table (model legend + numbered task list + Role/Model columns) via `core/run tools/delegate/ask plan <spec.json>`, then execute via `ask run <plan_id> [step]` (or `ask --only`).
+- **3-level split:** (1) Deterministic scripts (`0 tok`) for counting/filtering/aggregation (*code-before-model*); (2) Small/free models (`nemotron`, `claude-low`, `deepseek`, `luna`) for narrow quote-anchored `gatherer`/`summarizer`/`triage`/`ideator` tasks; (3) Paid `medium` models (`sol`, `hydrogen`, `sonnet-agy`, `claude-medium`) for coupled `coder` edits and deep `critic` reviews.
+- Classify every step as **Deterministic**, **Probabilistic**, or **Human gate**, and enforce `ETA (cap)` per step (cancel & escalate on idle/cap).
 
 ### 3. Implement (keep the orchestrator blind to raw bulk)
 - **Zero raw bulk in orchestrator:** never paste full source files, huge diffs, or raw logs into the main thread.
@@ -83,5 +78,6 @@ S2: in[contract+diff+checks] -> hydrogen [critic|gemini-4-hydrogen] -> out[findi
 - **No self-rated confidence:** require `Assumptions`, `Unverified`, and `Left untouched`. Any non-empty entry triggers a **fresh cross-vendor `critic`** (`--skip-vendor <author_vendor>`) seeing `contract + diff + check output` (also spot-check 1-in-N clean runs against spec gaming).
 - **Rejection & rollback:** if `critic` rejects an applied artifact, revert its `write_paths` cleanly (`git restore -- <paths>`) before retrying or escalating.
 - **Bounded retries:** retry `<=2` only with **new** external signal (`## Last Failure`: stderr, failing test, critic findings), then escalate cheap → strong → orchestrator. Never rescue a failed worker by reading its files into the main thread.
+- **Mandatory failure scoring:** record failures and hallucinations via `core/run tools/delegate/ask --rate <row> -1 "[HALLUCINATED-PATH] ..."` (auto-scored on failed runs; `[HALLUCINATED-PATH]` carries heavier penalty in `score.py`).
 - **Session close (`/roundup`):** `roundup` runs `ask plan --diff --apply-calibration` at zero token cost to calibrate ETAs/tokens/routing from Planned vs Actual; propose `roles.txt`/`/orchestrate`/`orchestration-ranking.md` updates only on `[DEMOTE]`/`[ROLE-GAP]`/recurring drift.
 - **Return cap:** every worker/subagent reply entering the orchestrator stays `<=400` words / `<=1.5k` tokens (`head + tail` + pointer to full file on disk).

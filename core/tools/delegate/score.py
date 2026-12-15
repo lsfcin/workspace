@@ -162,5 +162,14 @@ def penalties(log: pathlib.Path, window: int = 10) -> dict[str, int]:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Show the delegation scoreboard.')
     parser.add_argument('--score', required=True, type=pathlib.Path, metavar='LOG')
-    if board := scoreboard(parser.parse_args().score):
+    parser.add_argument('--rate-worker', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON]: rate that log row before the board')
+    args = parser.parse_args()
+    if args.rate_worker:
+        if len(args.rate_worker) not in (2, 3):
+            parser.error('--rate-worker needs ROW VERDICT [REASON]')
+        try:
+            rate(args.score, *args.rate_worker)
+        except ValueError as error:
+            parser.error(str(error))
+    if board := scoreboard(args.score):
         print(board)
