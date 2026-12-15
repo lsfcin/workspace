@@ -18,6 +18,7 @@ Guard each CLI with its registry switch through `../tool_law.py`. Default to off
 |------|-----|-------------|
 | `claim` | — | hand a repo's branch lock to a session, on Lucas's explicit word only. |
 | `deps` | — | check every dependency declared in core/tools/deps.txt, reporting what each miss breaks; --check exits 1 on any miss |
+| `determinism-roi` | — | zero-token deterministic ROI, rework, soaking, and 7d worker-mix report. |
 | `features` | — | list/toggle/check features (`core/features.txt`, `core/profile.txt`) and view runtime scoreboard. |
 | `gitwrap` | — | put the branch-lock wrapper ahead of the real git on this machine's PATH, or say whether it is. |
 | `handoff` | — | one handoff per repository, written and taken locally, without a model. |
