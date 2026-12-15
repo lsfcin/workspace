@@ -1,4 +1,5 @@
 # T0 the worker catalog: core/models.txt, core/workers.txt, core/agents/SPECS.md, core/tools/wos/levels and core/flows/craft/routing.md say one thing about which model is reached how, and a quota miss leaves the chain only for a while.
+import datetime
 import importlib.machinery
 import importlib.util
 import pathlib
@@ -54,6 +55,21 @@ def test_structured_columns_hold_what_they_claim():
         assert DATE.match(w['depleted']) and DATE.match(w['date']), w['worker']
 
 
+def test_every_worker_is_in_its_quota_pool():
+    expected = {
+        'agy-gemini-pro': {'neon'},
+        'agy-gemini-flash': {'hydrogen'},
+        'agy-3p': {'sonnet-agy'},
+        'codex': {'codex', 'sol', 'terra', 'luna'},
+        'claude-code': {'claude-high', 'claude-medium', 'claude-low'},
+        'free': {'deepseek', 'nemotron', 'glm', 'nemotron-vl', 'local'},
+    }
+    rows = workers.catalog()
+    assert len(rows) == 15
+    assert {(row['worker'], row['pool']) for row in rows} == {
+        (worker, pool) for pool, members in expected.items() for worker in members}
+
+
 def test_a_host_harness_worker_runs_the_id_levels_gives_that_level():
     harnesses = _levels().HARNESSES
     for w in workers.table(workers.CATALOG):
@@ -77,6 +93,7 @@ def test_craft_routing_points_at_models_txt_and_copies_no_benchmark():
 def test_a_quota_miss_leaves_the_chain_until_it_cools_or_an_answer_clears_it(tmp_path, monkeypatch):
     log = tmp_path / 'workers.tsv'
     monkeypatch.setattr(workers, 'LOG', log)
+    monkeypatch.setattr(workers.worker_guard, 'ACTIVE', tmp_path / 'active')
     first = workers.chain()[0]['worker']
     names = lambda now: [r['worker'] for r in workers.chain(now)]  # noqa: E731
     log.write_text(f'2026-01-01T12:00\t{first}\tm\t-\tquota\t1.0\tlimit\n', encoding='utf-8', newline='\n')
@@ -106,3 +123,36 @@ def test_quota_misses_in_a_row_cool_longer_and_only_an_ok_ends_the_run(tmp_path,
     assert not cooling_after(*four, at='2026-01-07T12:01')
     reset = (line(1, 'quota'), line(2, 'quota'), line(3, 'ok'), line(4, 'quota'))
     assert not cooling_after(*reset, at='2026-01-04T18:01')
+
+
+def test_tally_24h_accepts_legacy_and_offset_stamps_and_counts_only_the_window(tmp_path, monkeypatch):
+    log = tmp_path / 'workers.tsv'
+    monkeypatch.setattr(workers, 'LOG', log)
+    offset = datetime.datetime(2026, 12, 14, 10).astimezone(datetime.timezone.utc).isoformat()
+    log.write_text(
+        '2026-12-13T11:59\tw\tm\t-\tok\t80\n'
+        '2026-12-13T12:00\tw\tm\t-\tok\t10\n'
+        f'{offset}\tw\tm\t-\tok\t20\n'
+        '2026-12-14T12:00\tw\tm\t-\ttimeout\t900\n'
+        '2026-12-14T12:01\tw\tm\t-\tok\t70\n'
+        'invalid\tw\tm\t-\tok\t90\n'
+        '2026-12-13T11:59\told\tm\t-\tok\t7\n',
+        encoding='utf-8',
+        newline='\n',
+    )
+    assert workers.tally(24, now='2026-12-14T12:00') == {'w': (3, 2 / 3, 15)}
+    assert workers.tally()['w'] == (6, 5 / 6, 70)
+    assert workers.tally(24, now='2026-12-20T12:00') == {}
+
+
+def test_effective_stats_switch_to_the_recent_window_at_thirty_calls(tmp_path, monkeypatch):
+    log = tmp_path / 'workers.tsv'
+    monkeypatch.setattr(workers, 'LOG', log)
+    recent = '2026-12-14T10:00\tw\tm\t-\tok\t7\n'
+    log.write_text('2026-12-10T10:00\tw\tm\t-\ttimeout\t900\n' + recent * 29, encoding='utf-8', newline='\n')
+    now = datetime.datetime(2026, 12, 14, 12)
+    assert workers.effective_stats('w', now=now) == (30, 29 / 30, 7)
+    assert workers.effective_stats('missing', now=now) == (0, 0, 0)
+    with log.open('a', encoding='utf-8', newline='\n') as fh:
+        fh.write(recent)
+    assert workers.effective_stats('w', now=now) == (30, 1, 7)

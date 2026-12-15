@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import datetime
 import json, os, pathlib, shutil, statistics, sys, tempfile, time
 from typing import NamedTuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import secret_law  # noqa: E402
 import worker_guard  # noqa: E402
+from worker_guard import BUSY as BUSY, active_workers as active_workers, busy_pools as busy_pools  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG, MODELS = (ROOT / 'core' / f'{name}.txt' for name in ('workers', 'models'))
 LOG = ROOT / 'core' / 'state' / 'workers.tsv'
 TIMEOUT = 900  # the ceiling, and the deadline of a worker with too few ok calls to measure
 FLOOR_S, MIN_OK = 120, 5
+RECENT_HOURS, MIN_RECENT_CALLS = 24, 30
 COOLDOWNS_H = (6, 24, 72)  # the 1st, 2nd, 3rd+ quota miss in a row keeps a worker out this long; an ok call clears the run
 HOME = pathlib.Path.home()
 PLACES = {
@@ -63,14 +66,16 @@ def deadline(worker: str, role: str = '-') -> int:
     oks = [float(f[5]) for f in calls() if f[1] == worker and f[3] == role and f[4] == 'ok']
     return TIMEOUT if len(oks) < MIN_OK else int(min(TIMEOUT, max(FLOOR_S, 3 * statistics.quantiles(oks, n=10)[-1])))
 def chain(now: str = '') -> list[dict]:
-    return sorted((r for r in catalog() if r['chain'] != '-' and r['depleted'] == '-' and not cooling(r['worker'], now)),
+    busy = busy_pools()
+    return sorted((r for r in catalog() if r['chain'] != '-' and r['depleted'] == '-'
+                   and r.get('pool') not in busy and not cooling(r['worker'], now)),
                   key=lambda r: int(r['chain']))
 
 def find(harness: str) -> str | None:
     env, places = PLACES[harness]
     return next((p for p in (os.environ.get(env), shutil.which(harness), *places) if p and os.access(p, os.X_OK)), None)
-def run(cmd: list[str], cwd: str | None = None, timeout: int = TIMEOUT) -> tuple[int, str]:
-    code, out, err = worker_guard.spawn(cmd, cwd=cwd, timeout=timeout)
+def run(cmd: list[str], cwd: str | None = None, timeout: int = TIMEOUT, **metadata) -> tuple[int, str]:
+    code, out, err = worker_guard.spawn(cmd, cwd=cwd, timeout=timeout, **metadata)
     return code, out + err
 
 def classify(code: int, text: str) -> str:
@@ -79,11 +84,13 @@ def classify(code: int, text: str) -> str:
         return 'ok'
     if code == 124:
         return 'timeout'
+    if code == BUSY and text.startswith(worker_guard.BUSY_PREFIX):
+        return 'busy'
     low = text.lower()
     notice = next((s for s, marks in MARKS.items() if any(m in low for m in marks)), '')
-    return notice or {worker_guard.BUSY: 'busy', 127: 'missing'}.get(code, 'ok' if not code and low.strip() else 'unknown')
+    return notice or ('missing' if code == 127 else 'ok' if not code and low.strip() else 'unknown')
 
-def _codex(exe, model, prompt, cwd, timeout, write=False):
+def _codex(exe, model, prompt, cwd, timeout, write=False, **metadata):
     # A permission profile lets both filesystem modes use the network.
     filesystem_profile = ':workspace' if write else ':read-only'
     with tempfile.TemporaryDirectory() as tmp:
@@ -99,7 +106,7 @@ def _codex(exe, model, prompt, cwd, timeout, write=False):
             config.extend(['-c', f'permissions.wos-delegate.filesystem={{{path}="write"}}',
                            '-c', f'shell_environment_policy.set.TMPDIR={path}'])
         code, log = run([exe, 'exec', *config, '-m', model, '-C', cwd,
-                         '--ephemeral', '-o', str(out), prompt], timeout=timeout)
+                         '--ephemeral', '-o', str(out), prompt], timeout=timeout, **metadata)
         answer = out.read_text(encoding='utf-8') if out.exists() else ''
     return (0, answer) if code == 0 and answer.strip() else (code or 1, log)
 
@@ -117,10 +124,11 @@ def _tokens(event: dict) -> tuple[int, int]:
     io = count(payload.get('input'), payload.get('input_tokens')) + count(payload.get('output'), payload.get('output_tokens'))
     total = count(payload.get('tokens'), payload.get('total_tokens'), payload.get('total'))
     return (io + read + write if io or not total else total), read
-def _opencode(exe, model, prompt, cwd, timeout, write=False):
+def _opencode(exe, model, prompt, cwd, timeout, write=False, **metadata):
     perms = json.dumps({'external_directory': 'deny', **({} if write else {'edit': 'deny'})})
     code, raw = run(['env', f'OPENCODE_PERMISSION={perms}', exe, 'run', '--pure', '--format', 'json',
-                     *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt], cwd=cwd, timeout=timeout)
+                     *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt],
+                    cwd=cwd, timeout=timeout, **metadata)
     parts, tokens, cached = [], 0, 0
     for line in raw.splitlines():
         try:
@@ -138,12 +146,15 @@ def _opencode(exe, model, prompt, cwd, timeout, write=False):
 
 # write=True only in delegate's isolated copy (delegate/sandbox.py). claude: clean context, no project hooks, no parent session id.
 ADAPTERS = {'codex': _codex, 'opencode': _opencode,
-            'agy': lambda exe, model, prompt, cwd, timeout, write=False: run(
-                [exe, '--disable-slash-commands', *['--mode', 'accept-edits'][:2 * write], '--model', model, '-p', prompt], cwd=cwd, timeout=timeout),
-            'claude': lambda exe, model, prompt, cwd, timeout, write=False: run(
+            'agy': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
+                [exe, '--disable-slash-commands', *['--mode', 'accept-edits'][:2 * write], '--model', model, '-p', prompt],
+                cwd=cwd, timeout=timeout, **metadata),
+            'claude': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
                 ['env', '-u', 'CLAUDE_CODE_SESSION_ID', '-u', 'CLAUDECODE', exe, '-p', '--model', model, '--permission-mode',
-                 ('default', 'acceptEdits')[write], '--setting-sources', 'user', '--no-session-persistence', prompt], cwd=cwd, timeout=timeout),
-            'ollama': lambda exe, model, prompt, cwd, timeout, write=False: run([exe, 'run', model, prompt], cwd=cwd, timeout=timeout)}
+                 ('default', 'acceptEdits')[write], '--setting-sources', 'user', '--no-session-persistence', prompt],
+                cwd=cwd, timeout=timeout, **metadata),
+            'ollama': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
+                [exe, 'run', model, prompt], cwd=cwd, timeout=timeout, **metadata)}
 
 def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judge=None, write: bool = False) -> Result:  # judge(text) -> check
     row = next(r for r in catalog() if r['worker'] == worker)
@@ -156,11 +167,13 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
     if harness not in ADAPTERS:
         code, text = 127, f'{harness} is a host harness, not callable from here'
     elif exe := find(harness):
-        code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write)
+        metadata = dict(worker=worker, pool=row['pool'], harness=harness, vendor=row.get('vendor', '')) if row.get('pool') else {}
+        code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write, **metadata)
     else:
         code, text = 127, f'{harness} not found (${PLACES[harness][0]}, PATH, app place)'
     result = Result(worker, model, classify(code, text), text.strip(), round(time.monotonic() - start, 1), *usage)
-    record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
+    if result.status != 'busy':
+        record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
     return result
 def record(result: Result, role: str = '-', check: str = '') -> None:
     ok, s = result.status == 'ok', result.status
@@ -175,13 +188,29 @@ def record(result: Result, role: str = '-', check: str = '') -> None:
     except OSError:
         pass
 
-def tally() -> dict:
+def tally(window_hours: float | None = None, *, now: datetime.datetime | str | None = None) -> dict[str, tuple[int, float, float]]:
+    """Calls, success rate and median successful duration. Naive stamps use the log's local time."""
+    if window_hours is not None:
+        now = datetime.datetime.fromisoformat(now) if isinstance(now, str) else now
+        end = (datetime.datetime.now() if now is None else now).timestamp()
+        start = end - window_hours * 3600
     seen: dict = {}
     for f in calls():
+        if window_hours is not None:
+            try:
+                stamp = datetime.datetime.fromisoformat(f[0]).timestamp()
+            except ValueError:
+                continue
+            if not start <= stamp <= end:
+                continue
         seen.setdefault(f[1], []).append((f[4], float(f[5])))
     return {w: (len(c), sum(s == 'ok' for s, _ in c) / len(c),
                 statistics.median([t for s, t in c if s == 'ok'] or [0]))
             for w, c in seen.items()}
+
+def effective_stats(worker: str, *, now: datetime.datetime | str | None = None) -> tuple[int, float, float]:
+    recent = tally(RECENT_HOURS, now=now).get(worker)
+    return recent if recent and recent[0] >= MIN_RECENT_CALLS else tally().get(worker, (0, 0.0, 0))
 
 OFFERS = {'agy': ['models'], 'opencode': ['models'], 'ollama': ['list'], 'codex': ['debug', 'models']}
 
@@ -193,7 +222,7 @@ def _ids(text: str) -> set:
 def offered(harness: str) -> set | None:
     if harness not in OFFERS or not (exe := find(harness)):
         return None
-    code, text = run([exe, *OFFERS[harness]], timeout=60)
+    code, text, _ = worker_guard.spawn([exe, *OFFERS[harness]], timeout=60)
     if harness == 'codex':  # its two catalogs disagreed within an hour (2026-11-23): union, hidden ids too
         cache = pathlib.Path(os.environ.get('CODEX_HOME', HOME / '.codex')) / 'models_cache.json'
         return (_ids(text) | _ids(cache.read_text(encoding='utf-8') if cache.is_file() else '')) or None

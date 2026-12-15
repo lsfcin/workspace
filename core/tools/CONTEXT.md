@@ -33,6 +33,7 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | File | API | Description |
 |------|-----|-------------|
 | `SPECS.md` | — | Rules for `core/tools/` features: family/provider naming, auth-failure protocol, batching, and agent boundaries. |
+| `active_workers.py` | `admission_lock`, `process_start_time`, `read`, `admit`, `write_record` | Admission records for workers, with one shared lock for pooled and unpooled calls. |
 | `attachments_util.py` | `safe_name`, `month_dir`, `unique_path`, `prune_old_attachments` | shared filename/dir helpers for Core/tools attachment downloaders (gmail, telegram) |
 | `auth/gauth.py` | `grants`, `config_dir`, `get_accounts`, `primary_aliases`, `home_alias` | Google's leaf of the auth family: shared OAuth2 for every Google-backed tool |
 | `auth/grants.txt` | — | Per-tool Google OAuth scopes (`read`, `write`, `consent CLI`), read by `core/tools/auth/gauth.py`. |

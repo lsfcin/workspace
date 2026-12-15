@@ -12,6 +12,10 @@ sys.path.insert(0, str(HERE))
 import delegation  # noqa: E402
 import workers  # noqa: E402
 
+CRITIC_PRIORITY = {worker: rank for rank, worker in enumerate(
+    ('sonnet-agy', 'sol', 'hydrogen', 'claude-medium', 'deepseek'))}
+CRITIC_EXCLUDED = {'local', 'nemotron', 'nemotron-vl', 'glm', 'terra', 'luna', 'neon'}
+
 
 def needs_critic(seen: dict, c: dict) -> bool:
     mode = c.get('critic', 'auto')
@@ -19,18 +23,24 @@ def needs_critic(seen: dict, c: dict) -> bool:
 
 
 def critic_rows(author_row: dict, catalog=None) -> list[dict]:
-    """Available reviewers from another vendor, free first and Claude last among subscriptions."""
+    """Available reviewers from another vendor, with medium subscriptions before free routes."""
     vendor = author_row.get('vendor')
     if not vendor:
         return []
 
     def priority(r):
-        paid = r.get('cost') != 'free'
-        return paid, paid and r.get('harness') == 'claude', r.get('job') not in ('critic-fast', 'critic-high')
+        worker = r['worker']
+        free = r.get('cost') == 'free' or worker == 'deepseek'
+        return (free, CRITIC_PRIORITY.get(worker, len(CRITIC_PRIORITY)),
+                not free and r.get('harness') == 'claude', r.get('job') not in ('critic-fast', 'critic-high'))
 
+    busy = workers.busy_pools()
     rows = workers.catalog() if catalog is None else catalog
     return sorted((r for r in rows if r.get('vendor') and r['vendor'] != vendor
+                   and r['worker'] not in CRITIC_EXCLUDED
+                   and (r.get('cost') == 'free' or r.get('level', 'medium') == 'medium')
                    and 'EXTREME COST' not in r.get('trap', '') and r.get('depleted', '-') == '-'
+                   and r.get('live', 'ok') == 'ok' and r.get('pool') not in busy
                    and not workers.cooling(r['worker'])), key=priority)
 
 

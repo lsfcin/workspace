@@ -40,11 +40,15 @@ def test_critic_prompt_keeps_untracked_tail_visible_when_the_diff_exceeds_the_li
     (True, 'verdict: pass\nverdict: fail\nA defect.', 'critic (reviewer) rejected: A defect.'),
     (True, None, 'critic unavailable (reviewer: timeout)'),
     (False, None, 'critic unavailable (no cross-vendor critic available)'),
+    ('busy', None, 'critic unavailable (no cross-vendor critic available)'),
 ])
 def test_required_critic_fails_closed(root, monkeypatch, critic_routes, critics, reply, failure):
     author, critic = critic_routes
     if not critics:
         monkeypatch.setattr(workers, 'catalog', lambda: [author])
+    if critics == 'busy':
+        monkeypatch.setattr(workers, 'catalog', lambda: [author, {**critic, 'pool': 'agy-3p'}])
+        monkeypatch.setattr(workers, 'busy_pools', lambda: {'agy-3p'})
     contract = CONTRACT.replace('attempt: 1/2', 'critic: always\nattempt: 1/1')
     monkeypatch.setattr(sandbox, 'bring', lambda *args: pytest.fail('bring called without a pass'))
 
@@ -52,7 +56,7 @@ def test_required_critic_fails_closed(root, monkeypatch, critic_routes, critics,
         if worker == 'a':
             (pathlib.Path(cwd) / 'artifact.txt').write_text('unpublished\n', encoding='utf-8', newline='\n')
             return workers.Result(worker, 'm', 'ok', REPLY, 0.1)
-        assert critics and worker == critic['worker']
+        assert critics is True and worker == critic['worker']
         return workers.Result(worker, 'm', 'timeout' if reply is None else 'ok', reply or '', 0.1)
 
     status, report = produce.produced(contract, {'test'}, {'-': ''}, rows=[author], caller=caller, root=root)
@@ -80,12 +84,17 @@ def test_critic_never_skips_catalog_lookup(root, monkeypatch, setting):
     assert status == 'ok' and 'critic' not in report
 
 
-@pytest.mark.parametrize('author_vendor', [{}, {'vendor': 'author'}], ids=['unknown', 'same-vendor'])
-def test_auto_reports_when_no_cross_vendor_critic_is_eligible(root, monkeypatch, critic_routes, author_vendor):
+@pytest.mark.parametrize('reason', ['unknown-vendor', 'same-vendor', 'busy-pool'])
+def test_auto_reports_when_no_cross_vendor_critic_is_eligible(root, monkeypatch, critic_routes, reason):
     author, critic = critic_routes
-    author = {'worker': author['worker'], **author_vendor}
-    candidates = [{**critic, 'vendor': 'author'}] if author_vendor else [critic]
-    monkeypatch.setattr(workers, 'catalog', lambda: candidates)
+    if reason == 'unknown-vendor':
+        author = {'worker': author['worker']}
+    elif reason == 'same-vendor':
+        critic = {**critic, 'vendor': author['vendor']}
+    else:
+        critic = {**critic, 'pool': 'agy-3p'}
+        monkeypatch.setattr(workers, 'busy_pools', lambda: {'agy-3p'})
+    monkeypatch.setattr(workers, 'catalog', lambda: [critic])
     answer = REPLY.replace('## Assumptions\nnone', '## Assumptions\n- review')
 
     def caller(worker, prompt, role, *, cwd, write, judge):

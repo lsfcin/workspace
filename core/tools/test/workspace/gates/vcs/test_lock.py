@@ -149,6 +149,7 @@ def test_the_holder_never_leaves_its_feature_by_itself(tmp_path):
 def test_a_person_commits_on_develop_and_an_agent_cannot(tmp_path):
     repo = governed_repo(tmp_path)
     env = {k: v for k, v in os.environ.items() if k not in lock.SESSION_ENV}
+    env['WOS_SESSION_STATE'] = str(tmp_path / 'state')
     git = lock.real_git()
     hooks = ['-c', f'core.hooksPath={WORKSPACE_ROOT / "core/hooks"}']
     (repo / 'b.md').write_text('# B\n', encoding='utf-8', newline='\n')

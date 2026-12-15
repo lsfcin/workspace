@@ -17,6 +17,7 @@ REPLY = ('status: ok\n## Answer\ndone\n## Assumptions\nnone\n'
 def _stub_guard(monkeypatch, tmp_path):
     import worker_guard as wg
     monkeypatch.setattr(wg, 'SLOTS', tmp_path / 'slots')
+    monkeypatch.setattr(wg, 'ACTIVE', tmp_path / 'active_workers')
     monkeypatch.setattr(wg, 'memory', lambda: None)
 
 

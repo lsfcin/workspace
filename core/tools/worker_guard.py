@@ -16,17 +16,22 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import ExitStack, suppress
 from functools import cache
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import active_workers as registry  # noqa: E402
+from active_workers import ACTIVE as ACTIVE, SLOTS as SLOTS, process_start_time as process_start_time  # noqa: E402
+
 GRACE_S = 5   # a worker past its deadline gets this long after SIGTERM to flush and go
-# Admission runs before spawn. The floor keeps the laptop out of swap with workers in flight.
 MAX_LIVE = 4          # workers alive at once on this machine, every session counted
 MEM_FLOOR_MB = 2048   # MemAvailable below this, plus RESERVE_MB per live worker, refuses the spawn
 RESERVE_MB = 512
 MEM_MAX_MB = 2048     # the cgroup's ceiling for one worker and all it spawns; past it the kernel kills it
-SLOTS = Path(__file__).resolve().parents[2] / 'core' / 'state' / 'worker_slots'
 BUSY = 75             # EX_TEMPFAIL: no worker was started, try later
+BUSY_PREFIX = 'worker_guard: busy: '
 
 
 @cache
@@ -135,71 +140,71 @@ def guard(fd: int, timeout: int, cmd: list, scoped: bool = True) -> int:
             return 137
 
 
-def _alive(pid: int) -> bool:
+def active_workers(directory: Path | None = None) -> list[dict]:
+    return registry.read(ACTIVE if directory is None else directory, SLOTS)
+
+
+def busy_pools(directory: Path | None = None) -> set[str]:
+    return {row['pool'] for row in active_workers(directory)}
+
+
+def _admit(*, pool: str = '', worker: str = '') -> tuple[Path | None, str]:
+    return registry.admit(ACTIVE, SLOTS, pool=pool, worker=worker, max_live=MAX_LIVE,
+                          floor_mb=MEM_FLOOR_MB, reserve_mb=RESERVE_MB, memory=memory)
+
+
+def _refuse(why: str) -> tuple[int, str, str]:
+    message = BUSY_PREFIX + why
+    print(message, file=sys.stderr)
+    return BUSY, '', message
+
+
+def _stop_guard(proc, pipe) -> None:
+    pipe.close()   # EOF tells the guard to kill the worker if it is still running.
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        pass
-    return True
+        proc.wait(timeout=GRACE_S)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
 
 
-def _admit() -> tuple:
-    """(slot, refusal): a slot named for this caller, taken under one lock so three callers at once
-    cannot all read the same free memory. A slot whose caller died is dropped on the way."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'hooks'))
-    from platform_law import locked  # noqa: PLC0415
-    SLOTS.mkdir(parents=True, exist_ok=True)
-    with locked(SLOTS.parent / 'worker_slots.flock'):
-        live = []
-        for slot in SLOTS.iterdir():
-            if _alive(int(slot.name.split('-', 1)[0])):
-                live.append(slot)
-            else:
-                slot.unlink(missing_ok=True)
-        need = MEM_FLOOR_MB + RESERVE_MB * len(live)
-        if len(live) >= MAX_LIVE:
-            return None, f'worker refused: {len(live)} live workers, the cap is {MAX_LIVE}; retry when one ends'
-        if (free := memory()) is not None and free < need:
-            return None, (f'worker refused: {free} MB available, {need} MB needed '
-                          f'({MEM_FLOOR_MB} floor + {RESERVE_MB} for each of {len(live)} live); free memory, then retry')
-        slot = SLOTS / f'{os.getpid()}-{os.urandom(4).hex()}'
-        slot.touch()
-    return slot, ''
-
-
-def spawn(cmd: list, cwd: str | None = None, timeout: int = 900) -> tuple:
+def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
+          worker: str = '', pool: str = '', harness: str = '', vendor: str = '') -> tuple[int, str, str]:
     """(exit code, stdout, stderr) of `cmd` run under the guard, or (BUSY, '', why) when admission
     refuses. The one door every worker goes through."""
-    slot, refusal = _admit()
-    if refusal:
-        print(refusal, file=sys.stderr)
-        return BUSY, '', refusal
-    read, write = os.pipe()   # the caller's half is not inheritable: only the guard gets `read`
-    try:
-        try:
+    with ExitStack() as release:
+        with registry.admission_lock(SLOTS):
+            slot, refusal = _admit(pool=pool, worker=worker) if pool else _admit()
+            if slot is None:
+                return _refuse(refusal)
+            release.callback(slot.unlink, missing_ok=True)
             scope = contain(timeout + 2 * GRACE_S, MEM_MAX_MB)
-            argv = [*scope, sys.executable, __file__, str(read), str(timeout), '--scope' if scope else '--', *cmd]
-            proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace',
-                                    pass_fds=(read,))
-        finally:
-            os.close(read)
+            read, write = os.pipe()
+            try:
+                pipe = release.enter_context(os.fdopen(write, 'wb', buffering=0))
+                argv = [*scope, sys.executable, __file__, str(read), str(timeout), '--scope' if scope else '--', *cmd]
+                proc = release.enter_context(subprocess.Popen(
+                    argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, encoding='utf-8', errors='replace', pass_fds=(read,)))
+            finally:
+                os.close(read)
+            release.callback(_stop_guard, proc, pipe)
+            if pool and not registry.write_record(slot, pid=proc.pid, pool=pool, worker=worker,
+                                                  harness=harness, vendor=vendor):
+                return _refuse(f'worker {worker} refused: cannot verify the process start time for pool {pool}')
+            # A guard never starts the worker before its admission is recorded.
+            with suppress(BrokenPipeError):
+                pipe.write(b'1')
         try:
             out, err = proc.communicate(timeout=timeout + 4 * GRACE_S)   # the guard's own deadline, missed
-        except subprocess.TimeoutExpired:
-            os.close(write)
-            write = -1   # end-of-file: the guard kills its tree on the way out
-            proc.kill()
-            out, err = proc.communicate()
-            return 124, out or '', f'timed out after {timeout} s; the guard missed its deadline'
+        except subprocess.TimeoutExpired as late:
+            output = late.output
+            if isinstance(output, bytes):
+                output = output.decode('utf-8', 'replace')
+            return 124, output or '', f'timed out after {timeout} s; the guard missed its deadline'
         return proc.returncode, out or '', err or ''
-    finally:
-        if write >= 0:
-            os.close(write)
-        slot.unlink(missing_ok=True)
 
 
 if __name__ == '__main__':
-    sys.exit(guard(int(sys.argv[1]), int(sys.argv[2]), sys.argv[4:], scoped=sys.argv[3] == '--scope'))
+    fd = int(sys.argv[1])
+    sys.exit(guard(fd, int(sys.argv[2]), sys.argv[4:], scoped=sys.argv[3] == '--scope') if os.read(fd, 1) else 137)

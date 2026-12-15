@@ -14,6 +14,8 @@ def _admission_reads_no_machine(monkeypatch, tmp_path):
     import worker_guard
     monkeypatch.setattr(worker_guard, 'memory', lambda: None)
     monkeypatch.setattr(worker_guard, 'SLOTS', tmp_path / 'slots')
+    monkeypatch.setattr(worker_guard, 'ACTIVE', tmp_path / 'active')
+    monkeypatch.setattr(worker_guard, 'contain', lambda *args: [])
 
 def _caller(answers: dict):
     asked = []

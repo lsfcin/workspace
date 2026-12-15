@@ -4,19 +4,32 @@ import pytest
 import delegation, produce, sandbox, workers
 from produce_helpers import CONTRACT, REPLY, _stub_guard, critic_routes, root  # noqa: F401
 
-def test_critic_rows_filters_ineligible_workers_and_prioritizes_free_then_critic_jobs(monkeypatch):
+@pytest.mark.parametrize('author, expected', [
+    ('sol', ['sonnet-agy', 'hydrogen', 'claude-medium', 'deepseek']),
+    ('sonnet-agy', ['sol', 'hydrogen', 'deepseek']),
+    ('hydrogen', ['sonnet-agy', 'sol', 'claude-medium', 'deepseek']),
+    ('neon', ['sonnet-agy', 'sol', 'claude-medium', 'deepseek']),
+])
+def test_critic_rows_orders_catalog_routes_by_author_vendor(monkeypatch, author, expected):
+    monkeypatch.setattr(workers, 'cooling', lambda _: '')
+    row = next(r for r in workers.catalog() if r['worker'] == author)
+    assert [r['worker'] for r in produce.critic_rows(row)] == expected
+
+
+def test_critic_rows_filters_ineligible_workers_and_prioritizes_paid_then_free(monkeypatch):
     def row(worker, vendor='other', **options):
         return {'worker': worker, 'vendor': vendor, 'cost': 'subscription', 'job': 'coder', **options}
 
     rows = [row('same', 'author', cost='free'), row('unknown', '', cost='free'),
             row('costly', trap='EXTREME COST', cost='free'), row('depleted', depleted='2026-12-12'),
-            row('cooling', cost='free'), row('claude', harness='claude', job='critic-high'),
+            row('cooling', cost='free'), row('missing', live='missing'), row('low', level='low'),
+            row('claude', harness='claude', job='critic-high'),
             row('paid-coder'), row('paid-critic', job='critic-fast'), row('free-coder', cost='free'),
-            row('free-critic', cost='free', job='critic-high')]
+            row('free-critic', cost='free', job='critic-high'), row('deepseek', cost='free')]
     monkeypatch.setattr(workers, 'cooling', lambda w: w == 'cooling')
     author = {'vendor': 'author'}
     assert [r['worker'] for r in produce.critic_rows(author, rows)] == [
-        'free-critic', 'free-coder', 'paid-critic', 'paid-coder', 'claude']
+        'paid-critic', 'paid-coder', 'claude', 'deepseek', 'free-critic', 'free-coder']
 
 
 @pytest.mark.parametrize('heading', [*delegation.LISTS, None])
@@ -89,7 +102,7 @@ def test_critic_rejection_preserves_dirty_artifact_and_retries_with_findings(roo
 
     monkeypatch.setattr(sandbox, 'bring', record_bring)
     status, report = produce.produced(contract, {'test'}, {'-': ''}, rows=[author], caller=caller, root=root,
-                                      critic_candidates=[critic, {**critic, 'worker': 'unavailable', 'cost': 'free'}])
+                                      critic_candidates=[{**critic, 'cost': 'free'}, {**critic, 'worker': 'unavailable'}])
     assert status == 'ok' and events[-1] == 'bring'
     assert all(s in report for s in ('critic unavailable: quota', 'critic (reviewer) rejected: Missing detail.',
                                      'critic reviewer: pass', 'a: ok on try 2'))

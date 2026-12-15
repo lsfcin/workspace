@@ -188,6 +188,22 @@ def test_ladder_skips_extreme_cost_and_prioritizes_free_then_diversity(monkeypat
     assert [r['worker'] for r in produce.ladder()] == ['free', 'claude', 'same-vendor', 'same-harness']
 
 
+def test_produced_skips_busy_author_pools(root, monkeypatch):
+    rows = workers.catalog()
+    monkeypatch.setattr(workers, 'catalog', lambda: [r for r in rows if r['worker'] in ('deepseek', 'sol')])
+    monkeypatch.setattr(workers, 'busy_pools', lambda: {'free'})
+    monkeypatch.setattr(workers, 'cooling', lambda _: '')
+
+    def caller(worker, prompt, role, *, cwd, write, judge):
+        assert worker == 'sol' and write
+        (pathlib.Path(cwd) / 'artifact.txt').touch()
+        return workers.Result(worker, 'm', 'ok', REPLY, 0.1)
+
+    status, report = produce.produced(CONTRACT, {'test'}, {'-': ''}, caller=caller, root=root)
+    assert status == 'ok' and 'route: sol: ok on try 1' in report
+    assert (root / 'artifact.txt').is_file()
+
+
 @pytest.mark.parametrize('status, section', [('blocked', 'Questions'), ('split', 'Subtasks')])
 def test_report_caps_questions_and_subtasks_and_keeps_seven_log_columns(tmp_path, status, section):
     log = tmp_path / 'delegations.tsv'

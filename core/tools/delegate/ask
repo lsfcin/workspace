@@ -74,6 +74,8 @@ def debate(prompt: str, rows=None, caller=workers.call):
         try:
             r, row, _ = ask(text, rows, caller, role, used)
         except SystemExit as miss:
+            if miss.code == workers.BUSY:
+                raise
             missing.append(role)
             parts.append(f'## {role} — missing\n{miss}')
             continue
@@ -111,16 +113,22 @@ def delegated(text: str, rows=None, out: str = '', caller=workers.call, root=wor
 
 
 def listing() -> int:
-    stats, offers = workers.tally(), {}
-    print('worker\tharness\tvendor\tlevel\tchain\tid\tquota\tlive\tcalls\tok\tmedian_s\tcost\tcall_verified\tstrength\tweakness')
+    stats, recent, offers = workers.tally(), workers.tally(workers.RECENT_HOURS), {}
+    busy = workers.busy_pools()
+    print('worker\tharness\tvendor\tlevel\tchain\tid\tquota\tlive\tcalls\tok\tmedian_s\tcost\tcall_verified\tstrength\tweakness'
+          '\tpool\tin_use\tcalls_24h\tok_24h\tmedian_24h')
     for r in workers.catalog():
         n, ok, med = stats.get(r['worker'], (0, 0.0, 0))
+        n24, ok24, med24 = recent.get(r['worker'], (0, 0.0, 0))
+        pool = r['pool']
         quota = f'depleted {r["depleted"]}' if r['depleted'] != '-' else (
             f'cooling since {since}' if (since := workers.cooling(r['worker'])) else '-')
         print('\t'.join([r['worker'], r['harness'], r.get('vendor', '?'), r['level'], r['chain'],
                          r['id'], quota, workers.live(r, offers), str(n),
                          f'{ok:.0%}' if n else '-', f'{med:g}' if n else '-', r['cost'],
-                         r['call_verified'], r.get('strength', '?'), r.get('weakness', '?')]))
+                         r['call_verified'], r.get('strength', '?'), r.get('weakness', '?'),
+                         pool, 'yes' if pool in busy else '-', str(n24) if n24 else '-',
+                         f'{ok24:.0%}' if n24 else '-', f'{med24:g}' if ok24 else '-']))
     return 0
 
 
@@ -138,11 +146,11 @@ def check() -> int:
 
 
 def main() -> int:
-    names = [r['worker'] for r in workers.catalog()]
+    catalog = {r['worker']: r for r in workers.catalog()}
     p = argparse.ArgumentParser(description='Hand a task to another vendor; the next model when one gives no answer.')
     p.add_argument('prompt', nargs='?', help='a contract (YAML frontmatter) or a prompt file, or - for stdin')
     p.add_argument('--out', help='write the answer here, headed by who answered and when')
-    p.add_argument('--only', choices=names, help='ask this worker alone, in the chain or not')
+    p.add_argument('--only', choices=catalog, help='ask this worker alone, in the chain or not')
     p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-', help='the pre-prompt that opens the prompt; - for none')
     p.add_argument('--debate', action='store_true', help='advocate, opponent, mediator: three vendors')
     p.add_argument('--list', action='store_true', help='every worker: catalog, live check, call stats')
@@ -169,27 +177,42 @@ def main() -> int:
         return check()
     if not a.prompt:
         p.error('a contract or a prompt file, or - for stdin')
+    rows, caller = None, workers.call
+    if a.only:
+        row = catalog[a.only]
+        pool = row['pool']
+        if pool in workers.busy_pools():
+            print(f'delegate: {a.only} refused: pool {pool} is busy', file=sys.stderr)
+            return workers.BUSY
+
+        def call_only(worker, *args, **kwargs):
+            result = workers.call(worker, *args, **kwargs)
+            if worker == a.only and result.status == 'busy':
+                print(f'delegate: {worker} (pool {pool}): {result.text}', file=sys.stderr)
+                raise SystemExit(workers.BUSY)
+            return result
+
+        rows, caller = [row], call_only
     prompt = sys.stdin.read() if a.prompt == '-' else pathlib.Path(a.prompt).read_text(encoding='utf-8')
-    rows = [r for r in workers.catalog() if r['worker'] == a.only] if a.only else None
     if delegation.is_contract(prompt) and delegation.parse(prompt).get('return') == 'artifact':
         try:
-            status, report = produce.produced(prompt, works(), ROLES, rows)
+            status, report = produce.produced(prompt, works(), ROLES, rows, caller=caller)
         except ValueError as bad:
             raise SystemExit(str(bad))
         sys.stdout.write(report)
         return 0 if status == 'ok' else 1
     if delegation.is_contract(prompt):
         try:
-            who, text, full = delegated(prompt, rows, a.out)
+            who, text, full = delegated(prompt, rows, a.out, caller=caller)
         except ValueError as bad:
             raise SystemExit(str(bad))
         sys.stdout.write(text)
         print(f'delegate: {who} answered → {full}', file=sys.stderr)
         return 0
     if a.debate:
-        who, answer = debate(prompt, rows)
+        who, answer = debate(prompt, rows, caller=caller)
     else:
-        r, _, misses = ask(prompt, rows, role=a.role)
+        r, _, misses = ask(prompt, rows, caller=caller, role=a.role)
         for m in misses:
             print(f'delegate: skipped {m}', file=sys.stderr)
         who, answer = f'{r.worker} {r.model}', r.text + '\n'

@@ -41,9 +41,10 @@ def caller_harness(env=None) -> str:
 
 
 def ladder(job: str = 'coder') -> list:
-    """One writing route per harness, free first, favouring a different harness and vendor."""
+    """One available writing route per harness, free first, favouring a different harness and vendor."""
     caller = caller_harness()
     vendor = {'claude': 'anthropic', 'codex': 'openai', 'agy': 'google'}.get(caller, '')
+    busy = workers.busy_pools()
 
     def priority(r):
         harness = r['harness']
@@ -53,7 +54,7 @@ def ladder(job: str = 'coder') -> list:
     seen, out = set(), []
     for r in sorted(workers.catalog(), key=priority):
         if ('EXTREME COST' not in r.get('trap', '') and r.get('tools') == 'tools' and r['depleted'] == '-'
-                and r['harness'] not in seen and not workers.cooling(r['worker'])):
+                and r.get('pool') not in busy and r['harness'] not in seen and not workers.cooling(r['worker'])):
             seen.add(r['harness'])
             out.append(r)
     return out
