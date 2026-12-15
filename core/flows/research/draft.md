@@ -18,6 +18,13 @@ Write a paper-style draft for: $@
 
 Derive a short name from the topic (lowercase, hyphens, no filler words, ≤5 words). Use this short name for all files in this run.
 
+## IAG/IAP Disclosure (Portaria CNPq 3.004/2026)
+
+Include this section in every draft. Add one entry per use across all research phases, including IAP model training. Mark each unused category as “No use”.
+
+- **IAG/IAP use** — [IAG or IAP] · [tool or model] · [version or unavailable] · [research phase] · [specific purpose].
+- **Human validation** — [responsible author, checks, and status]. Authors retain full responsibility for the science. List only human authors and record AI use in the disclosure.
+
 ## Required Artifacts
 
 Every run must leave these on disk:

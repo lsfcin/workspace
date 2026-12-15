@@ -195,10 +195,6 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 
 **🟢 gslides WCAG contrast lint; mutool draw -w for previews** — pdftoppm crops page bounds (25 Sep).
 
-
-**🔴 [cnpq-ai-compliance] Portaria CNPq 3.004/2026 in research, teaching & delegate** (ref `refs/cnpq-portaria-3004-2026-iag-iap.yaml`)
-*What* — Check DOU scope, then add mandatory IAG/IAP disclosure + human-validation gate to `core/flows/research/` and `brain/goals/teaching-materials.md` (`[cnpq-ia-ensino]`), and block confidential proposals/peer reviews/LGPD data on external `delegate` routes. *Why* — In force 16 Nov 2026. *Done when* — Research/teaching emit disclosure and delegate blocks confidential payloads.
-
 **🟢 [app-security-audit] AI-app security & legal-compliance check flow** (refs `refs/vibe-coding-security-20.yaml`, `refs/app-legal-compliance-checklist.yaml`)
 *What* — Reusable check flow covering 20 AI-app attack vectors (OWASP-validated) and baseline legal/UX/a11y/SDK compliance (non-normative). *Why* — Repeated ad-hoc checks. *Done when* — One app audit runs end to end with primary sources.
 

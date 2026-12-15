@@ -1,7 +1,6 @@
-# secret_law.py — shared secret patterns: transcript `redact()` and file-blocking `scan()`.
+# secret_law.py — shared patterns for transcript redaction, file publication and delegation.
 #
-# Two families need these patterns now, so core/tools/SPECS.md § Naming puts them at this root:
-# chat/ redacts a transcript it is about to write, wos/publish refuses a file it is about to copy.
+# chat/ redacts transcripts, wos/publish refuses files it cannot copy, and delegate scans payloads.
 #
 # THE TWO JOBS ARE NOT THE SAME JOB, and the difference is the whole reason scan() exists beside
 # redact(). A transcript is Lucas's own record of a conversation that already happened: the value
@@ -95,6 +94,99 @@ def scan_text(text: str, path: pathlib.Path) -> list[Finding]:
             found.append(Finding(path, n, "CPF"))
         countdown = CPF_WINDOW if "cpf" in line.lower() else countdown - 1
     return found
+
+
+_CONFIDENTIAL_HEADER = re.compile(
+    r"\ufeff?[ \t]*(?:#{1,6}[ \t]+)?[\"']?confidential[\"']?[ \t]*:[ \t]*true[ \t]*(?:#.*)?", re.I
+)
+_CONFIDENTIAL_TAG = re.compile(r"(?<![\w`])\[(?:sigilo|confidencial|lgpd)\](?![\w`(])", re.I)
+_RESTRICTION = r"\b(?:sigilos[oa]s?|sigilo|confidenci(?:al|ais)|confidential|acesso restrito|restricted access)\b"
+_RESTRICTED = r"\b(?:restrit[oa]s?|restricted)\b"
+_RESEARCH_SUBJECT = (
+    r"\b(?:propostas?(?: de pesquisa)?|(?:research )?proposals?|projetos? de pesquisa|research projects?|"
+    r"manuscritos?|manuscripts?|cnpq)\b"
+)
+_RESEARCH = rf"(?:{_RESEARCH_SUBJECT}|\b(?:parecer(?:es)?|avaliaç(?:ão|ões))\b)"
+_AD_HOC = r"\bparecer(?:es)?\s+ad[\s-]+hoc\b"
+_PEER_REVIEW = rf"(?:{_AD_HOC}|\b(?:avaliação\s+por\s+pares|peer[\s-]+reviews?)\b)"
+_REVIEW_SUBJECT = rf"(?:{_RESEARCH_SUBJECT}|\bsigilo\b)"
+_NEAR = r"(?:[^\w.!?;]+\w+){0,4}[^\w.!?;]+"
+_CONFIDENTIAL_RESEARCH = re.compile(
+    rf"{_RESTRICTION}{_NEAR}{_RESEARCH}|{_RESEARCH}{_NEAR}{_RESTRICTION}|"
+    rf"{_RESTRICTED}[ \t]+(?:(?:à|a|ao|para|to)[ \t]+)?{_RESEARCH}|"
+    rf"{_RESEARCH}[ \t]+(?:(?:é|está|são|is|are)[ \t]+)?{_RESTRICTED}|"
+    rf"{_PEER_REVIEW}{_NEAR}{_REVIEW_SUBJECT}|{_REVIEW_SUBJECT}{_NEAR}{_PEER_REVIEW}|"
+    rf"{_AD_HOC}(?=[ \t]*:|[ \t]+(?:de|da|do|sobre)\b)|"
+    rf"^[ \t]*(?:#{{1,6}}[ \t]+)?{_AD_HOC}[ \t]*\r?$|"
+    r"\b(?:manuscritos?(?: de terceiros)? (?:em|sob) avaliação|"
+    r"(?:third-party )?manuscripts? under (?:evaluation|review)|"
+    r"parecer d[ao] (?:revisor|revisora|parecerista))\b",
+    re.I | re.M,
+)
+_MARKED_RESEARCH = re.compile(
+    rf"{_PEER_REVIEW}|\b(?:propostas? de pesquisa|projetos? de pesquisa|research (?:proposals?|projects?)|"
+    r"propostas? do CNPq|CNPq proposals?|manuscritos? de terceiros|third-party manuscripts?)\b", re.I,
+)
+
+# Exempt only a complete generic prohibition. A prefix like "never" cannot mask arbitrary text.
+_POLICY_SUBJECT = (
+    r"(?:confidential (?:research )?(?:proposals|projects)|CNPq proposals|"
+    r"(?:ad[ -]hoc )?peer[ -]review(?:s| materials)|third-party manuscripts(?: under (?:evaluation|review))?|"
+    r"manuscripts under (?:evaluation|review))"
+)
+_PUBLIC_GUIDANCE = re.compile(
+    rf"(?:never|do not) (?:send|submit|upload|share) {_POLICY_SUBJECT}"
+    rf"(?:(?:, (?:and |or )?| (?:and|or) ){_POLICY_SUBJECT})*"
+    r" to external IAG(?: tools)?(?:, including free plans)?|"
+    r"(?:nunca|não) (?:envie|enviar|submeta|submeter) propostas sigilosas(?: do CNPq)? (?:a|para) IAG externa|"
+    r"vedada inserção de (?:projetos/)?propostas sigilosas em IAG(?: e exigida conformidade LGPD)?",
+    re.I,
+)
+# A single newline can wrap prose. Keep paragraph breaks and new Markdown blocks as boundaries.
+_CLAUSES = re.compile(r"[.!?;](?=\s|$)|\r?\n(?=[ \t]*(?:\r?\n|---|#{1,6}[ \t]|[-*][ \t]|>))")
+_LABELLED_ID = re.compile(
+    r"\b(CPF|CNPJ)(?:(?:[ \t]+d[aeo]s?(?:[ \t]+[\w-]+){1,3})?[ \t]*[:=]\s*|\s+)"
+    r"(\d{11}|\d{14})\b", re.I,
+)
+_SCOPED_OPENAI_KEY = re.compile(r"\bsk-(?:proj|svcacct)-[A-Za-z0-9_-]{20,}\b")
+_BEARER_JWT = re.compile(r"\bAuthorization[ \t]*:[ \t]*Bearer[ \t]+eyJ[\w-]+\.[\w-]+\.[\w-]+\b", re.I)
+_ASSIGNED_PASSWORD = re.compile(
+    r"\b(?:senha|password)\s*[:=]\s*[\"']?"
+    r"(?=[\w!@#$%^&*.+/-]*[0-9!@#$%^&*+])[\w!@#$%^&*.+/-]{6,}"
+    r"(?=[\"'\s,;]|$)", re.I,
+)
+
+# Credentials and restricted research stay out of every route, including Ollama.
+OFFLINE_FINDINGS = frozenset({"CPF", "CNPJ", "confidentiality marker"})
+
+
+def scan_confidential(text: str, path: str = '') -> list[str]:
+    """Return distinct finding kinds, without copying paths or sensitive values into diagnostics."""
+    source = pathlib.Path(path or 'prompt')
+    found = dict.fromkeys(f.kind for f in scan_text(text, source))
+    if source.name == SECRET_FILE:
+        found[f'named {SECRET_FILE}'] = None
+    if _SCOPED_OPENAI_KEY.search(text):
+        found['OpenAI key'] = None
+    if _BEARER_JWT.search(text):
+        found['bearer token'] = None
+    if PASSWORD.search(text) or _ASSIGNED_PASSWORD.search(text):
+        found['password'] = None
+    for match in _LABELLED_ID.finditer(text):
+        label, value = match.groups()
+        if len(value) == (11 if label.upper() == 'CPF' else 14):
+            found[label.upper()] = None
+    marked = any(_CONFIDENTIAL_HEADER.fullmatch(line) or _CONFIDENTIAL_TAG.search(line)
+                 for line in text.splitlines())
+    if marked:
+        found['confidentiality marker'] = None
+    for clause in _CLAUSES.split(text):
+        clause = clause.strip(" \t\r\n-.*'\"")
+        restricted = _CONFIDENTIAL_RESEARCH.search(clause) or (marked and _MARKED_RESEARCH.search(clause))
+        if restricted and not _PUBLIC_GUIDANCE.fullmatch(' '.join(clause.split())):
+            found['confidential research'] = None
+            break
+    return list(found)
 
 
 # THE FILES THIS SCANNER CANNOT SCAN: the cases that prove it. They are synthetic by rule — a test

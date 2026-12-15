@@ -16,6 +16,11 @@ Tool names are literal. Use only tools visible in the current tool set. See `cor
 
 Review this AI research artifact: $@
 
+## Confidentiality gate (Portaria CNPq 3.004/2026)
+
+Check sharing permissions before tool use or delegation. Never submit third-party manuscripts under evaluation, CNPq proposals, or ad hoc peer reviews to external IAG tools, including free plans.
+Keep materials covered by Articles 7–8 out of IAG, including local tools. Scientific validation and peer-review decisions are non-delegable human duties.
+
 Derive a short name from the artifact name (lowercase, hyphens, no filler words, ≤5 words). Use this short name for all files in this run.
 
 This is an execution request, not a request to explain or implement the workflow instructions. Carry out the workflow with tools and durable files.

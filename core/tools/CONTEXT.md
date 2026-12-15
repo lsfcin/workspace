@@ -42,7 +42,7 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `gcli.py` | `run`, `aliases`, `auth_command` | the two things every Google-backed CLI does identically: consent, and fan out over accounts |
 | `notify/telegram` | — | tell Lucas, on the chat he already reads |
 | `phone/adb` | — | drive an Android phone over adb for design rounds: scroll-capture a screen, set an app's prefs and screenshot it, tile shots into one sheet |
-| `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan` | shared secret patterns: transcript `redact()` and file-blocking `scan()`. |
+| `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan_confidential` | shared patterns for transcript redaction, file publication and delegation. |
 | `short_name.py` | `mint` | the one line a tool spends on offering `--short-name`: mint a short link for what it created |
 | `tool_law.py` | `require` | the feature switch for core/tools features: the one guard every CLI entrypoint calls |
 | `worker_guard.py` | `contain`, `memory`, `strays`, `kill_tree`, `guard` | kill worker process tree when caller dies or deadline passes. |

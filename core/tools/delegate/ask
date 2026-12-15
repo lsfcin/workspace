@@ -4,6 +4,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
+from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402
 tool_law.require('delegate')
 ROLES = {r['role']: r['pre'] for r in workers.table(HERE / 'roles.txt')}
 def works() -> set:
@@ -11,11 +12,13 @@ def works() -> set:
 def framed(prompt: str, role: str) -> str:
     return prompt if role == '-' else f'{ROLES[role]}\n\n{prompt}'
 def ask(prompt: str, rows=None, caller=workers.call, role: str = '-', skip_vendors=()):
+    payload = framed(prompt, role)
+    require_payload(payload, explicitly_local(rows))
     misses = []
     for row in rows if rows is not None else workers.chain():
         if row['vendor'] in skip_vendors:
             continue
-        r = caller(row['worker'], framed(prompt, role), role)
+        r = caller(row['worker'], payload, role)
         if r.status == 'ok':
             return r, row, misses
         misses.append(f'{r.worker}: {r.status}: {r.text[-160:]}')
@@ -26,6 +29,8 @@ def debate(prompt: str, rows=None, caller=workers.call):
         text = prompt if role != 'mediator' else '\n\n'.join(parts) + f'\n\n## The proposal\n{prompt}'
         try:
             r, row, _ = ask(text, rows, caller, role, used)
+        except ConfidentialPayload:
+            raise
         except SystemExit as miss:
             if miss.code == workers.BUSY:
                 raise
@@ -38,13 +43,17 @@ def debate(prompt: str, rows=None, caller=workers.call):
         raise SystemExit('delegate: no model answered the debate\n' + '\n'.join(parts))
     return f'debate: {", ".join(used)}' + (f' (missing: {", ".join(missing)})' if missing else ''), '\n\n'.join(parts) + '\n'
 def delegated(text: str, rows=None, out: str = '', caller=workers.call, root=workers.ROOT) -> tuple:
+    local = explicitly_local(rows)
+    require_payload(text, local)
     c = delegation.parse(text)
     delegation.validate(c, works(), set(ROLES))
+    require_read_paths(c['read_paths'], root, local)
     inline, by_path = delegation.bundle(c['read_paths'], root)
-    rows = rows if rows is not None else workers.chain()
-    if by_path and not (rows := [r for r in rows if r.get('tools') == 'tools']):
-        raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no '
-                         'file-reading worker left in the chain; inline less, or name one with --only')
+    if by_path:
+        rows = [r for r in (rows if rows is not None else workers.chain()) if r.get('tools') == 'tools']
+        if not rows:
+            raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no '
+                             'file-reading worker left in the chain; inline less, or name one with --only')
     judged = functools.partial(caller, judge=lambda t: delegation.read(t)['check'])
     r, _, misses = ask(delegation.prompt(c, inline, by_path), rows, judged, c['role'])
     skipped(misses)
@@ -81,12 +90,13 @@ def check() -> int:
     if bad:
         print('workers: fix core/workers.txt —\n' + '\n'.join(bad), file=sys.stderr)
     return int(bool(bad))
-
 def run_step(step, root):
     text, contract, sensitive = plan.material(step, root)
+    source = step.get('contract') or step.get('task', '')
+    source_file = root / source if text != source else None
     route, role = step['route'], step['role']
     row = next((r for r in workers.catalog() if r['worker'] == route), {})
-    if row.get('pool') != step['pool'] or row.get('id', row.get('model')) != step['model'] or (sensitive and not plan.trusted(row)):
+    if row.get('pool') != step['pool'] or row.get('id', row.get('model')) != step['model']:
         raise ValueError(f'{step["id"]}: planned route is no longer eligible')
     if not contract:
         if step['write_paths']:
@@ -99,6 +109,7 @@ def run_step(step, root):
         results.append(result)
         return result
     try:
+        check_step_payload(step, text, contract, source_file, row, root, sensitive, plan.trusted)
         with sandbox.worker_env():
             code = main(['--only', route, '--role', role, '-'], text, call, root, sensitive)
     except SystemExit as error:
@@ -114,7 +125,6 @@ def run_step(step, root):
     return dict(status='fail' if role == 'critic' and verdict == 'fail' else outcome,
                 actual_tok=sum(r.tokens or 0 for r in results) or '-',
                 retries=max(0, len(primary) - 1), critic_verdict=verdict)
-
 def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ('plan', 'run') and (len(argv) > 1 or not pathlib.Path(argv[0]).is_file()):
@@ -161,16 +171,24 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
             print(f'delegate: {worker} (pool {pool}): {result.text}', file=sys.stderr)
             raise SystemExit(workers.BUSY)
         return result
-    if prompt is None:
-        prompt = pathlib.Path(a.prompt).read_text(encoding='utf-8') if a.prompt != '-' else sys.stdin.read()
-    if delegation.is_contract(prompt):
-        return contract_reply(prompt, rows, a.out, admitted, root, sensitive)
-    if a.debate:
-        who, answer = debate(prompt, rows, admitted)
-    else:
-        r, _, misses = ask(prompt, rows, admitted, a.role)
-        skipped(misses)
-        who, answer = f'{r.worker} {r.model}', r.text + '\n'
+    try:
+        if prompt is None:
+            if a.prompt == '-':
+                prompt = sys.stdin.read()
+            else:
+                file = require_file_path(pathlib.Path(a.prompt), explicitly_local(rows))
+                prompt = file.read_text(encoding='utf-8')
+        if delegation.is_contract(prompt):
+            return contract_reply(prompt, rows, a.out, admitted, root, sensitive)
+        if a.debate:
+            who, answer = debate(prompt, rows, admitted)
+        else:
+            r, _, misses = ask(prompt, rows, admitted, a.role)
+            skipped(misses)
+            who, answer = f'{r.worker} {r.model}', r.text + '\n'
+    except ConfidentialPayload as blocked:
+        print(blocked, file=sys.stderr)
+        return 1
     text = f"<!-- delegate: {who} · {datetime.datetime.now():%Y-%m-%d %H:%M} -->\n{answer}"
     if not a.out:
         sys.stdout.write(text)
@@ -182,15 +200,36 @@ def skipped(misses):
     sys.stderr.writelines(f'delegate: skipped {miss}\n' for miss in misses)
 def contract_reply(prompt, rows, out, caller, root, sensitive):
     try:
-        if delegation.parse(prompt).get('return') != 'artifact':
+        local = explicitly_local(rows)
+        require_payload(prompt, local)
+        c = delegation.parse(prompt)
+        if c.get('return') != 'artifact':
             who, text, full = delegated(prompt, rows, out, caller=caller, root=root)
             sys.stdout.write(text)
             print(f'delegate: {who} answered → {full}', file=sys.stderr)
             return 0
+        paths = c['read_paths'] + c['write_paths']
+        require_read_paths(paths, root, local)
+        def guarded(worker, payload, role='-', *args, **kwargs):
+            offline = local and worker == 'local'
+            require_payload(payload, offline)
+            if cwd := kwargs.get('cwd'):
+                copy = pathlib.Path(cwd)
+                if paths:
+                    _, prefix = sandbox.owner(root, c['write_paths'])
+                    copy_paths = [path[len(prefix):] if path.startswith(prefix) else str(root / path)
+                                  for path in paths]
+                    require_read_paths(copy_paths, copy, offline)
+                require_read_paths(sandbox.changed(copy), copy, offline)
+            return caller(worker, payload, role, *args, **kwargs)
+
         options = {'root': root} if root != workers.ROOT else {}
-        if sensitive: options['critic_candidates'] = [r for r in workers.catalog() if plan.trusted(r)]
+        if local:
+            options['critic_candidates'] = []
+        elif sensitive:
+            options['critic_candidates'] = [r for r in workers.catalog() if plan.trusted(r)]
         with sandbox.worker_env():
-            status, report = produce.produced(prompt, works(), ROLES, rows, caller=caller, **options)
+            status, report = produce.produced(prompt, works(), ROLES, rows, caller=guarded, **options)
         try:
             trail = next((line[7:] for line in report.splitlines() if line.startswith('route: ')), '')
             score.auto_rate(produce.RUNS, row='last', trail=trail or None)

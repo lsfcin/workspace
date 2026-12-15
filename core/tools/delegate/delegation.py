@@ -12,7 +12,7 @@
 # any of the three sends the answer to review.
 from __future__ import annotations
 
-import pathlib
+import os, pathlib
 import re
 
 import yaml
@@ -182,3 +182,49 @@ def failure(out_of_scope: list, failed: list, changed: list, limit: int = 1200) 
     lines += [f'you changed {p}, outside write_paths: revert it' for p in out_of_scope]
     lines += [f'check failed (exit {code}): {cmd}\n{tail}' for cmd, code, tail in failed]
     return '\n'.join(lines)[-limit:]
+
+LOOPBACK = re.compile(r'(?:https?://)?(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?/?', re.I)
+
+class ConfidentialPayload(SystemExit):
+    pass
+
+def explicitly_local(rows) -> bool:
+    return (isinstance(rows, (list, tuple)) and len(rows) == 1
+            and rows[0]['worker'] == 'local' and rows[0].get('harness') == 'ollama'
+            and bool(LOOPBACK.fullmatch(os.environ.get('OLLAMA_HOST', '').strip() or 'localhost')))
+
+def require_payload(text: str, local: bool, path: str = '') -> None:
+    import secret_law
+    found = secret_law.scan_confidential(text, path)
+    blocked = [kind for kind in found if not local or kind not in secret_law.OFFLINE_FINDINGS]
+    if not blocked:
+        return
+    raise ConfidentialPayload(
+        f'delegate: payload blocked under Portaria CNPq 3.004/2026 and LGPD ({", ".join(blocked)}). '
+        'Remove credentials before delegating. Keep covered research material out of IAG, including Ollama. '
+        'For other private material, use --only local (offline Ollama) where permitted, '
+        'or send anonymized text cleared for external sharing.')
+
+def require_file_path(file: pathlib.Path, local: bool) -> pathlib.Path:
+    import secret_law
+    path = file if file.name == secret_law.SECRET_FILE else file.resolve()
+    require_payload('', local, str(path))
+    return path
+
+def require_read_paths(paths, root, local) -> None:
+    for path in paths:
+        file = require_file_path(root / path, local)
+        if file.is_file():
+            require_payload(file.read_text(encoding='utf-8', errors='replace'), local, path)
+
+def check_step_payload(step, text, contract, source_file, row, root, sensitive, trusted_fn) -> None:
+    local = explicitly_local([row])
+    if source_file is not None:
+        require_file_path(source_file, local)
+    if not contract:
+        require_read_paths(step['read_paths'], root, local)
+    if sensitive and not trusted_fn(row):
+        require_payload(text, local)
+        if contract:
+            require_read_paths(contract['read_paths'], root, local)
+        raise ValueError(f'{step["id"]}: planned route is no longer eligible')

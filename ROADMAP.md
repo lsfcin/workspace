@@ -11,7 +11,6 @@
 ## Agora
 
 - [deterministic-control-plane] — **próximo passo #1:** Fases A, B e C entregues (`ask plan`/`run`/`--diff` + `pools.tsv` + `core/benchmarks.txt` + `session/reap` + limpeza disco/Downloads; em `## Soaking` em `core/ROADMAP-workers.md`). Próximo: **Fase D** (FSM wizards `verify`/`ship` + trace miner + calibrar `plan.py` com dados reais) (`core/ROADMAP-workers.md`)
-- [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 - [wos-diet] — dieta multi-harness + `.md` LOD ao vivo (12/12) + MCPs Claude TUI (`−8.6k` tok) + `/publish` fechados; próximo depois de `[deterministic-control-plane]`: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` RLCD PoC e avaliação de `headroom`/`TokenEconomizer`/`CONTEXT.md` API (`core/ROADMAP-workers.md`)
 
 ## Measurement — does any of this earn its keep
