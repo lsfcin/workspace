@@ -83,6 +83,7 @@ def fake(tmp_path, monkeypatch):
     os.mkfifo(fifo)
     reader = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
     monkeypatch.setattr(worker_guard, 'SLOTS', tmp_path / 'slots')
+    monkeypatch.setattr(worker_guard, 'ACTIVE', tmp_path / 'active')
     # The host's own free memory is not this test's subject: the floor has its own case below.
     monkeypatch.setattr(worker_guard, 'memory', lambda: 10 ** 6)
     if not SCOPED:
