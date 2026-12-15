@@ -1,4 +1,5 @@
-# Model quality x cost per task, for core/tools/delegate/plan.py (ask plan). Tab-separated; `-` = unknown/unconfirmed.
+# Model quality and cost per task for ask plan (TSV; - = unknown).
+
 # Source: Artificial Analysis Intelligence Index v5.0.2 (consulted 2026-12-11) + MacroscopeBench (code review); Lucas's brain/INBOX study.
 # cost_usd: average per task, includes input, output, cache and reasoning tokens. Haiku 5.5 costs were marked * in the source (unconfirmed).
 # Columns (higher is better except cost_usd): general = AA Intelligence Index; code = FrontierCode-AA 2.0 %; terminal = Terminal-Bench 4.1 %;

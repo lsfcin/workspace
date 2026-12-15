@@ -1,14 +1,12 @@
 """Quota snapshots and the measured inputs to routing and calibration."""
 from __future__ import annotations
 
-import csv
+import csv, io
 import datetime as dt
-import io
-import json
-import math
-import os
-import statistics
-import tempfile
+import json, os, tempfile
+import math, statistics
+import re
+from contextlib import suppress
 from pathlib import Path
 
 from active_workers import locked, process_start_time
@@ -25,10 +23,21 @@ def utc(value=None):
         value = dt.datetime.combine(value, dt.time())
     value = value or dt.datetime.now(dt.timezone.utc)
     return value.replace(tzinfo=value.tzinfo or dt.timezone.utc).astimezone(dt.timezone.utc)
-def read_table(path):
+def read_table(path, *, skip_comments=False):
     lines = path.read_text(encoding='utf-8').splitlines() if path.is_file() else []
-    return list(csv.DictReader(lines, delimiter='\t'))
-
+    return list(csv.DictReader((line for line in lines if not skip_comments or not line.lstrip().startswith('#')), delimiter='\t'))
+def benchmark_warnings(path, today):
+    if not path.is_file():
+        return []
+    lines = path.read_text(encoding='utf-8').splitlines()
+    headers = [next((line for line in lines if '\t' in line), ''), *(line for line in lines if line.lstrip().startswith('#'))]
+    dates = []
+    for stamp in re.findall(r'(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)', '\n'.join(headers)):
+        with suppress(ValueError):
+            dates.append(dt.date.fromisoformat(stamp))
+    updated = max(dates) if dates else dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).date()
+    age = (utc(today).date() - updated).days
+    return [f'core/benchmarks.txt is {age} days old. Refresh the benchmark data.'] if age > 30 else []
 def save_text(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, encoding='utf-8', mode='w', newline='', delete=False) as stream:
@@ -46,12 +55,10 @@ def _tsv(fields, rows, header=True):
         writer.writeheader()
     writer.writerows(rows)
     return buf.getvalue()
-
 def append_run(state, row):
     path = state / 'plan_runs.tsv'
     with locked(path.with_suffix('.lock')), path.open('a', encoding='utf-8', newline='') as stream:
         stream.write(_tsv(RUNS, [row], header=stream.tell() == 0))
-
 def load_pools(path=STATE / 'pools.tsv') -> dict[str, dict]:
     return {row['pool']: row for row in read_table(Path(path))}
 def save_pools(pools, path=STATE / 'pools.tsv'):
@@ -87,18 +94,14 @@ def active_pools(active_dir=STATE / 'active_workers') -> set[str]:
             continue
         busy.add(name)
     return busy
-
 def is_free(row):
     return row.get('pool') == 'free' or row.get('cost') == 'free'
-
 def rank_candidates(candidates, pools, busy, now=None):
     def priority(row):
         quota = pools.get(row.get('pool'), {})
         return (not is_free(row), row.get('level', 0), -weekly_slack(quota, now), row['worker'])
-
     return sorted((r for r in candidates if r.get('pool') not in busy
                    and not is_cooling(pools.get(r.get('pool'), {}), now)), key=priority)
-
 def record_cooldown(pool, seconds, path=STATE / 'pools.tsv', *, now=None):
     path, now = Path(path), utc(now)
     with locked(path.with_suffix('.lock')):
@@ -132,7 +135,6 @@ def number(value, default=None):
     except (TypeError, ValueError):
         return default
     return n if math.isfinite(n) and n >= 0 else default
-
 def percentiles(values):
     values = sorted(v for v in values if v is not None)
     return (statistics.median(values), values[math.ceil(.8 * len(values)) - 1]) if values else (None, None)

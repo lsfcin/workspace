@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Sync the Routing block in CONTEXT.md (or AGENTS.md at workspace root).
+import os
 import re
 import sys
 from pathlib import Path
@@ -110,6 +111,8 @@ def _is_emptied_index(path: Path) -> bool:
 
 
 def sync(target: Path):
+    if os.environ.get('WOS_SANDBOX') == '1':
+        return
     # The one boundary for `routing-tables` (core/SPECS.md § AD-14): pre-commit
     # (generators/routing.sh) and post-edit (postedit/sync.sh) both arrive here, so one
     # guard switches both moments off. The two fragments keep separate call sites because

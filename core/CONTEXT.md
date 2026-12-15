@@ -25,6 +25,7 @@ Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS
 | `SCHEMA-layers.md` | Frontmatter and composition rules for skills, agents, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)). |
 | `SCHEMA.md` | Law for `.md` types, placement, cutting, and canonical terms; parsed by [`schema_law.py`](hooks/schema_law.py) (drift is a bug). |
 | `SPECS.md` | Architecture decisions and conventions for the Core agent library. |
+| `benchmarks.txt` | Model quality and cost per task for ask plan (TSV; - = unknown). |
 | `features.txt` | Toggleable feature registry: group, enforcement, scope, switchability; answers live in `core/profile.txt` (`feature_law.py`). |
 | `harnesses.txt` | Supported agent harnesses and their relative skill mirror locations name	skills_dir	commands_dir |
 | `levels.txt` | Work-type to capacity level (`low`/`medium`/`high`/`max`); `tools/wos/levels` maps levels per harness. |

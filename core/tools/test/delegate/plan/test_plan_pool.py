@@ -33,6 +33,7 @@ def benchmark(tmp_path, *rows):
     path = tmp_path / 'core' / 'benchmarks.txt'
     path.parent.mkdir()
     path.write_text('# worker\teffort\tcost_usd\treview\tcode\n' + '\n'.join('\t'.join(row) for row in rows), encoding='utf-8', newline='\n')
+    return path
 
 
 def test_weekly_slack_and_quota_order(tmp_path):

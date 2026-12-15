@@ -1,14 +1,11 @@
 """Plan, execute and calibrate delegation from local tables."""
 from __future__ import annotations
-
-import argparse, hashlib, json, os, re, runpy, shlex, subprocess, time
+import argparse, hashlib, json, math, os, re, runpy, shlex, subprocess, time
 from collections import Counter
 from contextlib import nullcontext, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
-
 import delegation, pool, workers
-
 SENSITIVE = re.compile(r'(?i)(?:^|[\W_])(?:cnpq|lgpd|cpf|cnpj|pii|segredos?|\.env|confiden\w*|sens[ií]ve\w*|sensitive)(?:$|[\W_])')
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 def graph(spec, root):
@@ -51,33 +48,36 @@ def material(step, root):
                                 or workers.secret_law.scan_text(text, Path('prompt')))
 def trusted(row):
     return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
-def choose(step, author_vendors, candidates, benchmarks, parent_cost, unreliable):
+def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False):
     role, allow = step['role'], step.get('allow_extreme') is True
     score = {'coder': 'code', 'critic': 'review'}.get(role)
-    def cost(row):
-        return pool.number(benchmarks.get(row['worker'], {}).get('cost_usd'), 0 if pool.is_free(row) else None)
+    prices = {name: price for name, row in benchmarks.items() if (price := pool.number(row.get('cost_usd'))) is not None}
     eligible = [r for r in candidates if r.get('depleted', '-') == '-'
                 and (not score or (r['worker'] not in ('terra', 'nemotron-vl', 'luna') and r.get('job') not in ('vision', 'batch')))
                 and (not step['sensitive'] or trusted(r))
                 and (not step['write_paths'] or r.get('tools', 'tools') == 'tools')
                 and (role != 'critic' or not author_vendors or (r.get('vendor') and r['vendor'] not in author_vendors))
                 and (allow or not any(EXTREME.search(r.get(k, '')) for k in ('worker', 'model', 'id', 'trap')))
-                and (allow or parent_cost is None or (cost(r) is not None and cost(r) <= parent_cost))]
+                and (allow or prices.get(r['worker'], 0 if pool.is_free(r) else math.inf) <= prices.get(parent_worker, math.inf))]
+    eligible = [r for r in eligible if r['worker'] != parent_worker] or eligible
+    if prefer_medium and any(r.get('level') == 'medium' and r['worker'] in prices for r in eligible):
+        eligible = [r for r in eligible if r.get('level') != 'high' or r['worker'] in prices]
     jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',)}.get(role, (role,))
     return max(eligible, key=lambda r: (
-        r['worker'] not in unreliable, pool.number(benchmarks.get(r['worker'], {}).get(score), -1),
+        r['worker'] not in unreliable, prefer_medium and r.get('level') == 'medium',
+        pool.number(benchmarks.get(r['worker'], {}).get(score), -1), -prices.get(r['worker'], math.inf) if prefer_medium else 0,
         pool.is_free(r) == (score is None), r.get('job', jobs[0]) in jobs), default={})
-def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None, benchmarks_path=None, now=None):
+def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None, benchmarks_path=None, now=None, today=None):
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, ancestors = graph(spec, root)
     catalog = workers.catalog() if candidates is None else list(candidates)
+    medium_work = {r['work'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True) if r['level'] == 'medium'}
     path = Path(benchmarks_path) if benchmarks_path is not None else root / 'core/benchmarks.txt'
-    metrics = (workers.table(path) or pool.read_table(path)) if path.is_file() else []
+    metrics = (workers.table(path) or pool.read_table(path, skip_comments=True)) if path.is_file() else []
     efforts = {r['worker']: r.get('level') for r in catalog}
     benchmarks = {r['worker']: r for r in metrics if r.get('effort', efforts.get(r['worker'])) == efforts.get(r['worker'])
                   or r['worker'] not in efforts}
     benchmarks.setdefault('sonnet-agy', benchmarks.get('claude-medium', {}))
-    parent_cost = pool.number(benchmarks.get(spec.get('parent_worker'), {}).get('cost_usd'))
     calls = pool.worker_calls(state)
     sources = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
     unreliable = (Counter(call['route'] for call in calls if call['status'] != 'ok')
@@ -86,9 +86,10 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     for sid, step in steps.items():
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
-            _, _, step['sensitive'] = material(step, root)
+            _, contract, step['sensitive'] = material(step, root)
             authors = {steps[d].get('vendor') for d in ancestors[sid]} | {step.get('author_vendor')}
-            route = choose(step, authors - {None, '', '-'}, available, benchmarks, parent_cost, unreliable)
+            route = choose(step, authors - {None, '', '-'}, available, benchmarks, unreliable, parent_worker=spec.get('parent_worker'),
+                           prefer_medium=(step.get('work') or contract.get('work') or spec.get('work')) in medium_work)
             seconds, tokens = (60, 20000) if step['role'] == 'critic' else (180, 45000)
         estimates = pool.estimate((step['role'], route.get('worker', step['kind'])), sources, seconds, tokens)
         expect_s = estimates['p50_s']
@@ -96,9 +97,8 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
         step.update(route=route.get('worker', '-' if step['kind'] == 'worker' else step['kind']), model=route.get('id', route.get('model', '-')),
                     pool=route.get('pool', '-'), vendor=route.get('vendor', '-'), expect_s=expect_s, cap_s=cap_s,
                     expect_tok=estimates['p50_tok'] if tokens else 0, cap_tok=estimates['p80_tok'] if tokens else 0)
-    plan = {**spec, 'created_at': now.isoformat(), 'steps': list(steps.values())}
-    encoded = json.dumps(plan, sort_keys=True, ensure_ascii=False)
-    plan['plan_id'] = f'{now:%Y%m%d-%H%M%S}-' + hashlib.sha256(encoded.encode()).hexdigest()[:10]
+    plan = dict(spec, created_at=now.isoformat(), steps=list(steps.values()), warnings=pool.benchmark_warnings(path, today or now))
+    plan['plan_id'] = f'{now:%Y%m%d-%H%M%S}-' + hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
     pool.save_text(state / 'plans' / (plan['plan_id'] + '.json'), json.dumps(plan, indent=2, ensure_ascii=False) + '\n')
     return plan
 def _load(state, plan_id):
@@ -171,7 +171,7 @@ def format_plan(plan):
         fields = [f'{s["id"]} / {s.get("task", "-")}', s['role'], s.get('contract', '-'), route,
                   f'{s["expect_tok"]:g}', f'{s["expect_s"]:g}s / {s["cap_s"]:g}s']
         header.append('| ' + ' | '.join(map(cell, fields)) + ' |')
-    return '\n'.join(header)
+    return '\n'.join(header + [f'\nWarning: {warning}' for warning in plan.get('warnings', ())])
 def cli(argv, runner):
     command, *args = argv
     parser = argparse.ArgumentParser(prog=f'ask {command}')

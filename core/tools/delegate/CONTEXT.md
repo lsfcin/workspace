@@ -14,7 +14,7 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `delegation.py` | `is_contract`, `sections`, `parse`, `validate`, `bundle` | the delegation contract as text: read one, refuse what this version cannot keep, build the worker's prompt from it, and read, flag and cut what came back. Pure: no call, no disk write. |
 | `orchestration-ranking.md` | — | Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<100k target / 130k hard). |
 | `plan.py` | `graph`, `workspace_path`, `material`, `trusted`, `choose` | Plan, execute and calibrate delegation from local tables. |
-| `pool.py` | `utc`, `read_table`, `save_text`, `append_run`, `load_pools` | Quota snapshots and the measured inputs to routing and calibration. |
+| `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
 | `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files. |
 | `roles.txt` | — | Worker roles and stable pre-prompts read by `core/tools/delegate/ask` (head prefix-cached per provider). |
 | `sandbox.py` | `environment`, `worker_env`, `owner`, `make`, `snapshot` | Isolated git copies for worker edits and checks. |

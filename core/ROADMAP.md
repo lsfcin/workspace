@@ -6,6 +6,9 @@ Contract: [SCHEMA.md](SCHEMA.md). Goal: [[spec-driven-development]]. Evidence: [
 
 ## Open
 
+**🟢 [test-suite-audit] Audit and prune verification test suite (~1,800 tests) — backlog** (Lucas, 2026-12-15)
+*What* — Review the ~1,800 workspace verification tests to delete obsolete specs, unify redundant tests, update stale assertions, and add missing coverage for recent control-plane components. *Why* — Long-lived test suite has accumulated legacy checks that may no longer match current invariants. *Done when* — Redundant/obsolete tests are pruned or consolidated, gaps are covered, and the fast/full suites pass with measured runtime drop.
+
 **🟢 [graphify-audit] Graphify use and cost — backlog**
 *What* — Assess actual Graphify use, maintenance/context cost and value against current repository navigation. *Why* — Lucas questions whether it earns its overhead (INBOX 31 Oct). *Done when* — Lucas reviews evidence before retention/removal.
 
@@ -226,5 +229,5 @@ Flows/agents wait for v1 (Lucas, 25 Aug); observed 24 Aug failures preserved (or
 
 | Part | Description | Items |
 |------|-------------|-------|
-| [`ROADMAP-workers.md`](ROADMAP-workers.md) | ← add description | `delegate-v1` `orchestrate-by-default` `deterministic-control-plane` `wos-diet` `subscription-review` `wos-lut` `wos-state` `lut-redirect` `context-meter` `soaking-fires` `plan-diff` `session-reap` |
+| [`ROADMAP-workers.md`](ROADMAP-workers.md) | ← add description | `delegate-v1` `orchestrate-by-default` `deterministic-control-plane` `wos-diet` `subscription-review` `wos-lut` `wos-state` `soaking-fires` `session-reap` |
 <!-- routing:end -->

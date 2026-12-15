@@ -2,6 +2,11 @@
 # Sourced by core/hooks/post-edit.sh — a FRAGMENT, not a standalone script:
 # it relies on $file, $dir, $TSC and find_tsconfig from the caller.
 
+# Generated files can fall outside a delegate worker's write_paths.
+if [ "${WOS_SANDBOX:-}" = "1" ]; then
+	return 0
+fi
+
 # ── Sync the routing blocks: the directory's CONTEXT.md, and the index of a cut type ──
 # The FILE is passed, not its directory. Both are needed and only the file carries both: the
 # synchronizer derives the directory itself, and a part's index is found from the part's own
