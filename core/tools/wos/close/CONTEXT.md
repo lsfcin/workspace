@@ -11,4 +11,5 @@ Imported by `../roundup` (explicit args, no shared shell state; `regenerate` rec
 | `agora.py` | `roadmaps`, `defined`, `has_agora`, `agora`, `issue_ids` | Read a repository's current ROADMAP priorities and check its handoff pointers. |
 | `handoff.py` | `name_of`, `identity`, `records`, `started`, `transcript` | Repository handoffs: names and edit counts come from local records, never a model. |
 | `report.py` | `marker`, `arm`, `missing`, `render`, `deliver` | The close report: what a session cost and what it left, shown to Lucas and never to the model. |
+| `soaking.py` | `default_fires_path`, `register`, `record_fire`, `parse_soaking_tags`, `audit` | Track the real sessions that exercise shipped ROADMAP items. |
 <!-- routing:end -->

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-# UserPromptSubmit — say what the next turn costs, once per threshold crossed.
+# UserPromptSubmit — announce context and Neon turn thresholds once per session.
 #
 # The session cannot see its own size, so the decision to hand off is made blind and
 # usually made late. This reads the size the API already reported on the last assistant
 # turn (including cached input) and announces the thresholds in limits.env.
 # Zero model tokens until a threshold is crossed, and it never blocks a prompt.
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -16,7 +18,7 @@ import notify  # noqa: E402
 import transcript  # noqa: E402
 from file_law import load_limits  # noqa: E402
 from hook_input import parse_stdin  # noqa: E402
-from platform_law import session_state  # noqa: E402
+from platform_law import locked, session_state  # noqa: E402
 
 # The meter names /roundup and nothing else. Where the resume prompt lands is the skill's
 # business (core/skills/handoff.md → session-owned output); repeating the path here would put
@@ -94,6 +96,53 @@ def message(ctx: int, crossed: int, loud: int, hard: int = 0) -> str:
 	        'plan a stopping point to run /roundup; if nearly done, ignore this.')
 
 
+def turn_state_file(session_id: str, level: str) -> Path:
+	return session_state(f'claude_ctx_meter_neon_{level}_{session_id}.txt')
+
+
+def record_turn_fire(session_id: str, level: str, count: int) -> None:
+	try:
+		path = Path(os.environ.get('WOS_FIRES_PATH') or session_state('fires.tsv'))
+		with locked(path.with_suffix(path.suffix + '.lock')), path.open('a', encoding='utf-8', newline='\n') as handle:
+			if not handle.tell():
+				handle.write('ts\tfeature\tsession\tkind\tdetail\n')
+			stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
+			session = ' '.join(session_id.split())
+			handle.write(f'{stamp}\tcontext-meter\t{session}\tneon-turn-{level}\t{count}\n')
+	except (OSError, ValueError):
+		pass
+
+
+def warn_neon_turns(path: str, raw: dict, session_id: str, limits: dict) -> None:
+	warn, hard = limits.get('NEON_TURN_WARN', 0), limits.get('NEON_TURN_HARD', 0)
+	if not (warn or hard):
+		return
+	try:
+		if turn_state_file(session_id, 'hard').exists():
+			return
+	except OSError:
+		pass
+	count, model = transcript.turn_summary(path)
+	model = model or raw.get('model') or os.environ.get('AGY_MODEL') or os.environ.get('WOS_MODEL') or ''
+	if 'neon' not in str(model).casefold():
+		return
+	if hard and count >= hard:
+		level, message = 'hard', 'Stop new work and run /roundup now.'
+	elif warn and count >= warn:
+		level, message = 'warn', 'Delegate or run /roundup before cache reads grow further.'
+	else:
+		return
+	try:
+		with turn_state_file(session_id, level).open('x', encoding='utf-8', newline='\n') as handle:
+			handle.write(str(count))
+	except FileExistsError:
+		return
+	except OSError:
+		pass
+	print(f'NEON TURN CAP: {count} turns. {message}')
+	record_turn_fire(session_id, level, count)
+
+
 def main() -> None:
 	raw, _tool, _tool_input, session_id, cwd = parse_stdin()
 	path = transcript.find(raw, session_id, cwd)
@@ -109,6 +158,7 @@ def main() -> None:
 		notify.tell(f'{Path(cwd).name or "workspace"}: sessão foi autocompactada pelo harness. '
 		            f'Hora de fechar com /roundup.')
 	limits = load_limits()
+	warn_neon_turns(path, raw, session_id, limits)
 	warn, loud, hard = limits.get('CTX_WARN', 0), limits.get('CTX_LOUD', 0), limits.get('CTX_HARD', 0)
 	crossed = max((t for t in (warn, loud, hard) if t and ctx >= t), default=0)
 	if not crossed or crossed <= announced(session_id):

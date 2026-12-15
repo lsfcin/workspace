@@ -1,0 +1,178 @@
+# Usage: core/run tools/wos/session/state [REPO] [--refresh]
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from itertools import islice
+from pathlib import Path
+
+# A read-only boot must also leave the imported modules' directories alone.
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[4]
+sys.path[:0] = [str(ROOT / 'core/tools'), str(ROOT / 'core/tools/wos/close')]
+from active_workers import process_start_time  # noqa: E402
+
+try:
+    import lut
+except ModuleNotFoundError as error:
+    if error.name != 'lut':
+        raise
+    lut = None
+
+
+def _git(repo: Path, *args: str) -> str:
+    if lut is not None:
+        return lut._git(repo, *args)
+    try:
+        done = subprocess.run(['git', *args], cwd=repo, capture_output=True, encoding='utf-8',
+                              errors='replace', env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'})
+    except OSError:
+        return ''
+    return done.stdout if done.returncode == 0 else ''
+
+
+def _owner(repo: Path) -> str:
+    hooks = ROOT / 'core/hooks'
+    directory = Path(os.environ.get('WOS_SESSION_STATE') or ROOT / 'core/state')
+    if not directory.is_dir() or not (hooks / 'git/lock.py').is_file():
+        return '-'
+    sys.path[:0] = [str(hooks / 'git'), str(hooks)]
+    try:
+        from lock import holder
+        return holder(repo)[0] or '-'
+    except (ImportError, OSError, UnicodeError):
+        return '-'
+
+
+def _repo_state(repo: Path) -> str:
+    head = _git(repo, 'rev-parse', '--short', 'HEAD').strip()
+    branch = _git(repo, 'branch', '--show-current').strip() or ('detached' if head else '-')
+    status = _git(repo, 'status', '--porcelain=v1', '-z', '--untracked-files=all').split('\0')
+    dirty = 0
+    entries = iter(status)
+    for row in entries:
+        if row:
+            dirty += 1
+            if 'R' in row[:2] or 'C' in row[:2]:
+                next(entries, '')
+    return f'repo: {repo.name or repo} branch={branch} head={head or "-"} dirty={dirty} lock={_owner(repo)}'
+
+
+def _refresh(repo: Path) -> dict[str, int]:
+    if lut is None:
+        raise OSError('LUT tool is unavailable')
+    if _git(repo, 'rev-parse', '--show-toplevel') and (
+            not _git(repo, 'check-ignore', '--', '.wos/') or _git(repo, 'ls-files', '--', '.wos')):
+        raise OSError('.wos/ must be gitignored and untracked')
+    return lut.refresh(repo)
+
+
+def _luts(repo: Path, counts: dict) -> str:
+    if lut is None:
+        return 'lut: missing sym=- doc=- map=-'
+    fresh = lut.is_fresh(repo)
+    for kind in lut.HEADERS:
+        if kind in counts:
+            continue
+        try:
+            counts[kind] = sum(1 for _ in lut._rows(repo, kind))
+        except OSError:
+            counts[kind] = '-'
+    status = 'missing' if '-' in counts.values() else 'fresh' if fresh else 'stale'
+    return f'lut: {status} ' + ' '.join(f'{kind}={count}' for kind, count in counts.items())
+
+
+def _pools(state: Path) -> str:
+    pools = []
+    for path in (state / 'active_workers').glob('*.json'):
+        try:
+            row = json.loads(path.read_text(encoding='utf-8'))
+            pid, start, pool = row['pid'], row['start_time'], row['pool']
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+        if type(pid) is not int or pid < 1 or type(start) is not int or not isinstance(pool, str):
+            continue
+        try:
+            if process_start_time(pid) != start:
+                continue
+        except OSError:
+            pass  # The worker registry also keeps the pool reserved when PID identity is unavailable.
+        pools.append(pool)
+    if not pools:
+        return 'pools: idle'
+    names = ','.join(sorted(set(pools) - {''}))
+    return f'pools: active={len(pools)} busy={names or "-"}'
+
+
+def _lines(path: Path) -> list[str]:
+    try:
+        return path.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return []
+
+
+def _section(lines: list[str], names: set[str]) -> list[str] | None:
+    for index, line in enumerate(lines):
+        if line.startswith('## ') and line[3:].strip().casefold() in names:
+            for end in range(index + 1, len(lines)):
+                if lines[end].startswith(('# ', '## ')):
+                    return lines[index + 1:end]
+            return lines[index + 1:]
+    return None
+
+
+def _fires(repo: Path) -> str:
+    try:
+        import soaking
+
+        summary = soaking.summary_line(repo)
+        if summary == 'none':
+            # Keep the boot snapshot's historical count for the earlier two-column format.
+            with soaking.default_fires_path(repo).open(encoding='utf-8', newline='\n') as stream:
+                rows = (line for line in stream if line.strip() and not line.startswith('#'))
+                if next(rows, '').rstrip('\r\n') == 'tag\tsession':
+                    count = sum(line.count('\t') == 1 for line in rows)
+                    if count:
+                        summary = f'{count} recorded'
+    except (ImportError, OSError, UnicodeError):
+        summary = 'none'
+    return f'soaking/fires: {summary}'
+
+
+def _priorities(repo: Path) -> list[str]:
+    issues = _lines(repo / 'ISSUES.md')
+    opened = _section(issues, {'open', 'abertos', 'abertas'})
+    count = sum(bool(re.match(r'^[-*+]\s+(?!\[[xX]\])\S', line))
+                for line in (issues if opened is None else opened))
+    agora = _section(_lines(repo / 'ROADMAP.md'), {'agora'}) or []
+    tagged = (line for line in agora if re.search(r'\[[a-z0-9][a-z0-9-]*\](?!\()', line))
+    priorities = [' '.join(line.split())[:100].rstrip() for line in islice(tagged, 3)]
+    return [f'issues: open={count}', 'agora:' if priorities else 'agora: none', *priorities]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description='Print a boot snapshot of the workspace.')
+    parser.add_argument('repo', type=Path, nargs='?')
+    parser.add_argument('--refresh', action='store_true')
+    args = parser.parse_args()
+    start = (args.repo or Path.cwd()).expanduser().resolve()
+    top = _git(start, 'rev-parse', '--show-toplevel').rstrip('\n')
+    repo = Path(top) if top else start if args.repo else ROOT
+    state = repo / 'core/state'
+    counts, status = {}, 0
+    if args.refresh:
+        try:
+            counts = _refresh(repo)
+        except OSError as error:
+            print(f'state: {error}', file=sys.stderr)
+            status = 1
+    lines = [_repo_state(repo), _luts(repo, counts), _pools(state), _fires(repo), *_priorities(repo)]
+    for line in lines[:25]:
+        print(' '.join(line.split()))
+    return status
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

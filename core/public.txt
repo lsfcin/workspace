@@ -43,6 +43,8 @@ file	core/hooks/session/mirror-heal.py	skill-mirror machinery: it publishes skil
 file	core/tools/wos/sync-global-skills	the same machinery, for the mirrors that live in $HOME
 file	core/hooks/pre-commit	the entrypoint git dictates the name of; every gate rides it and none can claim it
 file	core/hooks/post-commit	the same, after the commit
+file	core/hooks/post-merge	the same, after a merge (refreshes .wos LUTs)
+file	core/hooks/post-checkout	the same, after a branch checkout (refreshes .wos LUTs)
 tree	core/tools/test	the suite verify.py runs; SETUP.md's last step is the clone proving itself. Safe while no `lucas` feature has a test — one that did would fail on a clone that cannot install it
 file	AGENTS.md	the always-loaded rule block, generated from core/norms/
 file	CLAUDE.md	one line, pointing at AGENTS.md

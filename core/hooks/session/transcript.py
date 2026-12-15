@@ -1,4 +1,4 @@
-# The session's own transcript, read cheaply: where it is, and what the last turn carried.
+# Locate a session transcript and read its context, compaction status, and assistant turns.
 #
 # EXTRACTED FROM context-meter.py (2026-09-15), when the statusline became its second reader. The
 # alternative was a second copy of the tail scan, which is the drift core/hooks/CONTEXT.md exists to
@@ -45,6 +45,44 @@ def _tail(path: str) -> bytes:
 		return b''
 
 
+def turn_summary(path: str | Path) -> tuple[int, str]:
+	"""Count assistant responses and retain the latest recorded model."""
+	count, model, seen = 0, '', set()
+	try:
+		with open(path, 'rb') as handle:
+			for line in handle:
+				if not any(tag in line for tag in (b'"assistant"', b'"PLANNER_RESPONSE"', b'"turn_context"')):
+					continue
+				try:
+					event = json.loads(line)
+				except (ValueError, UnicodeError):
+					continue
+				if not isinstance(event, dict) or event.get('isSidechain'):
+					continue
+				kind = event.get('type')
+				body = event.get('message') if kind == 'assistant' else event.get('payload')
+				body = body if isinstance(body, dict) else {}
+				assistant = (kind in ('assistant', 'PLANNER_RESPONSE') or event.get('role') == 'assistant'
+				             or (kind == 'response_item' and body.get('type') == 'message'
+				                 and body.get('role') == 'assistant'))
+				if not assistant and kind != 'turn_context':
+					continue
+				name = body.get('model') or event.get('model')
+				if isinstance(name, str) and name.strip() and not name.startswith('<'):
+					model = name.strip()
+				if not assistant:
+					continue
+				key = event.get('requestId') or body.get('id')
+				if isinstance(key, str) and key:
+					if key in seen:
+						continue
+					seen.add(key)
+				count += 1
+	except (OSError, TypeError, ValueError):
+		return 0, ''
+	return count, model
+
+
 def last_context(path: str) -> int:
 	"""Last recorded input in tokens, counting cached input once."""
 	chunk = _tail(path)
@@ -54,6 +92,8 @@ def last_context(path: str) -> int:
 		try:
 			event = json.loads(line)
 		except (json.JSONDecodeError, UnicodeDecodeError):
+			continue
+		if not isinstance(event, dict):
 			continue
 		if event.get('type') == 'compacted':
 			return 0  # no current measurement after compaction until a response records one

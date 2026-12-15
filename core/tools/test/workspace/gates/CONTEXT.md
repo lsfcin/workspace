@@ -9,7 +9,7 @@ Rationale and the one source-reading exception: `SPECS.md`. Naming trap for git 
 
 | Subdirectory | Description |
 |--------------|-------------|
-| `checks/` | Coverage for `core/hooks/checks/`: the standalone blocking checks the commit and edit hooks run. |
+| `checks/` | Coverage for `core/hooks/checks/`: standalone blocking commit and edit gates. |
 | `read/` | Coverage for `core/hooks/read/`: who must read what before touching a folder, and who gets handed it instead. |
 | `vcs/` | Coverage for `core/hooks/git/`: branch shape, push diagnosis, and the mirror a pull leaves stale. |
 
@@ -26,5 +26,6 @@ Rationale and the one source-reading exception: `SPECS.md`. Naming trap for git 
 | `test_b20261120_a_workspace_clone_is_not_a_project.py` | — | b20261120 regression — a workspace clone checked out under code/ is judged as the workspace. |
 | `test_b20261126_pre_read_exempts_subagents.py` | — | b20261126-pre-read-exempts-subagents regression — pre-read.py exempts subagents (AD-13). |
 | `test_bash_compact_rewrite.py` | `rtk_path` | T0 the multi-line rtk shim: it must reach lines 2+, and must never reshape shell it cannot read. |
+| `test_lut_redirect.py` | `hook`, `write_lines` | PreToolUse LUT redirects are advisory and record only actual redirects. |
 | `test_memory_gate.py` | `run` | T0 the memory gate: the workspace keeps no memory store, and a refused write is routed, not escalated. |
 <!-- routing:end -->

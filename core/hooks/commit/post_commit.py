@@ -19,6 +19,21 @@ for _stream in (sys.stdout, sys.stderr):
     _stream.reconfigure(encoding='utf-8', errors='replace')
 
 
+def _refresh_luts(repo: Path) -> None:
+    """Refresh the cache even when this commit stays local."""
+    try:
+        if not (repo / 'core/tools/wos/session/lut.py').is_file():
+            return
+        if not git('check-ignore', '--', '.wos/', cwd=repo) or git('ls-files', '--', '.wos', cwd=repo):
+            return
+        # hooksPath is global. Run the installed tool with the committing repo as its input.
+        script = Path(__file__).resolve().parents[2] / 'tools/wos/session/lut.py'
+        subprocess.Popen([sys.executable, str(script), '--quiet'], cwd=repo, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass  # A disposable cache must never interfere with post-commit.
+
+
 def _authenticated() -> bool:
     """Whether this machine can push to GitHub at all.
 
@@ -39,6 +54,9 @@ def main() -> int:
     if not gitdir:
         return 0
 
+    repo = Path(git('rev-parse', '--show-toplevel') or '.')
+    _refresh_luts(repo)
+
     # The switch, read through feature_law rather than a second reading of the registry -- same
     # law, one parser, same boundary as git/lock.py. Off means the commit stays local.
     if not feature_law.is_enabled('auto-push'):
@@ -49,7 +67,6 @@ def main() -> int:
         return 0
 
     branch = git('rev-parse', '--abbrev-ref', 'HEAD')
-    repo = Path(git('rev-parse', '--show-toplevel') or '.')
     if not lock.owned(repo) or (branch in lock.SHARED and lock.governed(repo)) or branch == 'HEAD':
         return 0
     if not git('remote', 'get-url', 'origin'):

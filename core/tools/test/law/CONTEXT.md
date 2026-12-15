@@ -21,6 +21,7 @@ Tests the law definitions and filename gate directly (*what is legal*); tree-sca
 | `test_description_gate.py` | — | T0 description check: a file this commit adds must be able to describe itself. Zero-token, verify-fast. |
 | `test_downloads.py` | — | T0 downloads hook (ROADMAP.md § Legibility, [downloads-hook]): "baixei" names what just landed. Zero-token, verify-fast. |
 | `test_file_law.py` | — | T0 file law (core/hooks/SPECS.md). Zero-token, runs in verify-fast. |
+| `test_neon_turn_cap.py` | `neon_meter` | Test Neon turn-count caps in context-meter.py and transcript.turn_summary(). |
 | `test_pr_reminder.py` | `setup`, `pr` | T0 pr-reminder (academy/administration/ROADMAP.md [docs-ufrpe-pr-inbox]): an open PR is one INBOX entry until it closes. Zero-token, gh faked. |
 | `test_type_gate.py` | — | T0 type gate (Level 0, law in core/SCHEMA.md): the uppercase allowlist. Zero-token, runs in verify-fast. |
 <!-- routing:end -->

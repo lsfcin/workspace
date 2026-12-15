@@ -15,4 +15,5 @@ Zero-token, no network; every test uses throwaway repos/origins (never touches t
 | `test_roundup.py` | `held`, `close` | T1 roundup tool (core/hooks/git/SPECS.md § Close): every repo this session holds merges back to develop. |
 | `test_roundup_skills.py` | — | T0 the session-close skills (core/SPECS.md § AD-09): what bash cannot assert about the other layer. Zero-token, no network. |
 | `test_size.py` | — | T1 size tool (ROADMAP.md § Cost): whether the workspace got smaller this session, and where. Zero-token, no network — every case builds its own throwaway repo. |
+| `test_soaking.py` | `fires`, `cli` | Test whether shipped ROADMAP items have fired across live sessions. |
 <!-- routing:end -->

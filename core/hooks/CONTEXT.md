@@ -41,8 +41,10 @@ Tests live in `core/tools/test/workspace/gates/` and `core/tools/test/law/`. See
 | `hook_input.py` | `parse_stdin`, `capability`, `command_only`, `is_bounded_read`, `is_subagent` | Shared parser for Claude Code hook stdin JSON — nested (current) and flat (legacy shim) schemas. |
 | `limits.env` | — | Numeric thresholds for the workspace, read solely through `core/hooks/file_law.py`. |
 | `platform_law.py` | `venv_script`, `interpreter`, `session_state`, `system_temp`, `scratch_root` | The platform boundary: the one file in this workspace allowed to know what an operating system is. |
+| `post-checkout` | — | Refresh the workspace lookup tables after a checkout. |
 | `post-commit` | — | auto-push feature/*. Same handoff as pre-commit beside it. Never blocks: git ignores a post-commit's exit status, and every failure here is a warning. |
 | `post-edit.sh` | — | PostToolUse, capability `write` — regenerates interfaces, checks first-line comment, syncs CONTEXT.md |
+| `post-merge` | — | Refresh the workspace lookup tables after a merge. |
 | `pre-commit` | — | Workspace pre-commit hook. Applied globally: git config --global core.hooksPath <this directory> |
 | `schema_law.py` | `load_law`, `load_scopes`, `load_retired`, `load_retired_exceptions` | Parser for `core/SCHEMA.md`, shared by every Level 0 check so no rule is copied twice. |
 | `scoreboard.py` | `path`, `enabled`, `record`, `tally`, `started` | Runtime event tally (`fired` / `blocked` / `found`) per feature, read by `tools/wos/features --scoreboard`. |

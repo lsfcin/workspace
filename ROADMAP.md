@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [deterministic-control-plane] — **próximo passo #1:** Fase A (F3: 6 pools, `active_workers/` `cap=1/pool`, 24h no `--list`, `critic_rows()` recalibrado, `/orchestrate` com tabela + diff `/roundup`) entregue. Próximo: **Fase B** (LUTs `.wos/{sym,doc,map}.tsv` + `wos state` + `PreToolUse` anti-contorno + trava `SOAKING`/`fires.tsv` + teto de turnos no `context-meter.py`), depois **Fase C** (`ask plan`/`run` + `pools.tsv` + diff `/roundup`), **Fase D** (FSM wizards `verify`/`ship` + trace miner) (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — **próximo passo #1:** Fases A e B entregues (em `## Soaking` em `core/ROADMAP-workers.md` + `core/state/fires.tsv`). Próximo: **Fase C** (`ask plan`/`run` + `pools.tsv` + **automação determinística da tabela de orquestração** + diff `/roundup`), depois **Fase D** (FSM wizards `verify`/`ship` + trace miner) (`core/ROADMAP-workers.md`)
 - [cnpq-ai-compliance] — sessão curta e urgente: Portaria CNPq 3.004/2026 (em vigor desde 16/11/2026) em `core/flows/research/`, `brain/goals/teaching-materials.md` e guardrail de dados sigilosos em `core/tools/delegate/` (`core/ROADMAP.md`)
 - [wos-diet] — dieta multi-harness + `.md` LOD ao vivo (12/12) + MCPs Claude TUI (`−8.6k` tok) + `/publish` fechados; próximo depois de `[deterministic-control-plane]`: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` RLCD PoC e avaliação de `headroom`/`TokenEconomizer`/`CONTEXT.md` API (`core/ROADMAP-workers.md`)
 

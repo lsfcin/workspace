@@ -22,7 +22,8 @@ sys.dont_write_bytecode = True   # a tool that judges a tree may not dirty it fi
 ROOT = Path(__file__).resolve().parents[3]
 # This machine's close reports; a test points it at its own tmp_path (b20261120-roundup-test-state-leak).
 STATE = Path(os.environ.get('WOS_STATE_DIR') or ROOT / 'outputs/state')
-sys.path[:0] = [str(ROOT / 'core/hooks/git'), str(ROOT / 'core/hooks'), str(ROOT / 'core/tools/verify')]
+sys.path[:0] = [str(ROOT / 'core/hooks/git'), str(ROOT / 'core/hooks'),
+                str(ROOT / 'core/tools/verify'), str(ROOT / 'core/tools/wos/close')]
 import contract  # noqa: E402
 import lock  # noqa: E402
 import outbox  # noqa: E402
@@ -164,6 +165,7 @@ def main() -> int:
     if not held:
         print('roundup: this session holds no repo')
         arm_report(args.session)   # a session that closed earlier, or only read, still gets its report
+        soaking_report()
         return 0
     dirty = {repo: out(repo, 'status', '--porcelain') for repo in held}
     if any(dirty.values()):
@@ -181,6 +183,7 @@ def main() -> int:
         print(line)
         code = code or failed
     arm_report(args.session)
+    soaking_report()
     return code
 
 
@@ -193,6 +196,17 @@ def arm_report(session: str) -> None:
         report.arm(*identity(session))
     except (ValueError, OSError):
         pass   # best-effort: a close never fails because its report could not be armed
+
+
+def soaking_report() -> None:
+    """Show live ROADMAP telemetry without changing the result of the close."""
+    try:
+        import soaking
+
+        for line in soaking.format_report(soaking.audit(ROOT)):
+            print(line)
+    except (ImportError, OSError, UnicodeError):
+        pass
 
 
 if __name__ == '__main__':
