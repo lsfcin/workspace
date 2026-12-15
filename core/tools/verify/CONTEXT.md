@@ -11,4 +11,5 @@ Verification contract + patterns for all code projects. Architecture and rules: 
 |------|-----|-------------|
 | `SPECS.md` | — | Verification contract + patterns for all code projects: levels T0-T3, script names, dump-oracle rules. Reference: code/isoroll-module/test/. |
 | `contract.py` | `discover`, `run` | How a repo declares its verification, and how to run what it declared. One definition. |
+| `fsm.py` | `verify`, `main`, `error` | Usage: core/run tools/verify/fsm.py [fast|full] [--repo ROOT] [--timeout SECONDS] |
 <!-- routing:end -->

@@ -5,6 +5,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **`plan.py:choose()` descarta `weekly_slack` de `pool.rank_candidates()` e `pools.tsv` só tem `source=seed` sem janela 5h**: além disso, `agy usage --json` mostra que Gemini Pro/Flash compartilham o mesmo bucket `Gemini Models` (`agy-3p` é separado); endereçado em `[quota-pacing-and-live-catalog]` (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
+- **`critic` cross-vendor no sandbox `delegate` tem shell bloqueado (`"git not wrapped"`)**: `sonnet-agy` em `S2b` não pôde rodar `pytest`/checks no sandbox, virando revisão só-leitura. [src: agent 2026-12-15]
+- **`test_features_wiring.py` falha no sandbox `delegate` com `pytest` do sistema ou arquivo novo não rastreado**: `core/tools/mail/gmail` exige `.venv` (`google.oauth2`) e `_eligible()` depende de arquivos elegíveis/rastreados. [src: agent 2026-12-15]
 - **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); `core/tools/wos/session/reap` classifica e limpa órfãos sem TTY, investigar encerramento limpo do daemon. [src: agent 2026-12-14, atualizado 2026-12-15]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]

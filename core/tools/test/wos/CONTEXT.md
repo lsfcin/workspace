@@ -25,4 +25,5 @@ Zero-token, no network; autouse guard in `../conftest.py` keeps tests off the re
 | `test_norms.py` | — | T0 the norms layer (core/SCHEMA-layers.md § Layer: norm): the always-loaded rule block is generated, and generating it is what makes a rule switchable. |
 | `test_permissions.py` | — | T0/T1 the permission registry and its renderer: every level is fully declared, and the rendered config is a function of the declaration rather than of whatever the last session clicked. |
 | `test_reflow.py` | — | T1 reflow: a join only ever happens mid-sentence, and never crosses something that meant to end. |
+| `test_verify_fsm.py` | — | Exercise the verify wizard with isolated contracts and symbol tables. |
 <!-- routing:end -->
