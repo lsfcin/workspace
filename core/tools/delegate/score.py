@@ -98,6 +98,67 @@ def scoreboard(log: pathlib.Path, window: int = 10) -> str:
     return '\n'.join(board)
 
 
+def auto_rate(log: pathlib.Path, row: int | str | None = None, trail: str | None = None) -> int:
+    """Populate automatic +1/-1 verdicts on unrated delegation rows; return count updated."""
+    log = log.resolve()
+    lines = _lines(log)
+    if not lines:
+        return 0
+    target: int | None = None
+    if trail is not None:
+        needle = trail.replace('\t', ' ')
+        target = next((i for i in range(len(lines) - 1, -1, -1)
+                       if len(f := lines[i].rstrip('\r\n').split('\t')) == 7 and f[3] == needle), None)
+        if target is None:
+            return 0
+    elif row is not None:
+        try:
+            number = len(lines) if row == 'last' else int(row)
+        except ValueError:
+            raise ValueError('row must be a line number or last') from None
+        if not 1 <= number <= len(lines):
+            return 0
+        target = number - 1
+
+    updated, count = [], 0
+    for idx, line in enumerate(lines):
+        content = line.rstrip('\r\n')
+        fields = content.split('\t')
+        if (target is None or idx == target) and len(fields) == 7 and (routes := _routes(fields[3])):
+            _, reason = routes[-1]
+            v = _auto(reason)
+            if v != 0:
+                verdict = '+1' if v > 0 else '-1'
+                note = reason if reason else ('failed' if v < 0 else '')
+                updated.append('\t'.join([*fields, verdict, note]) + line[len(content):])
+                count += 1
+                continue
+        updated.append(line)
+    if not count:
+        return 0
+    with tempfile.TemporaryDirectory(dir=log.parent) as directory:
+        temp = pathlib.Path(directory) / log.name
+        with temp.open('w', encoding='utf-8', newline='') as fh:
+            fh.writelines(updated)
+        temp.chmod(log.stat().st_mode & 0o777)
+        if _lines(log) != lines:
+            return 0
+        temp.replace(log)
+    return count
+
+
+def penalties(log: pathlib.Path, window: int = 10) -> dict[str, int]:
+    """Return positive penalty counts for workers with net negative recent verdicts."""
+    recent: dict[str, list[int]] = {}
+    for line in reversed(_lines(log)):
+        fields = line.rstrip('\r\n').split('\t')
+        for worker, value, _ in reversed(_events(fields)):
+            bucket = recent.setdefault(worker, [])
+            if len(bucket) < window:
+                bucket.append(value)
+    return {w: -sum(vals) for w, vals in recent.items() if sum(vals) < 0}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Show the delegation scoreboard.')
     parser.add_argument('--score', required=True, type=pathlib.Path, metavar='LOG')

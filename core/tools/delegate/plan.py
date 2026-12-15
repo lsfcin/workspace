@@ -1,11 +1,9 @@
-"""Plan, execute and calibrate delegation from local tables."""
+# plan.py — plan, execute and calibrate delegation from local tables.
 from __future__ import annotations
-import argparse, hashlib, json, math, os, re, runpy, shlex, subprocess, time
-from collections import Counter
-from contextlib import nullcontext, suppress
-from graphlib import TopologicalSorter
-from pathlib import Path
-import delegation, pool, workers
+import argparse, hashlib, json, math, os, re, runpy, shlex, subprocess, sys, time
+from collections import Counter; from contextlib import nullcontext, suppress
+from graphlib import TopologicalSorter; from pathlib import Path
+import delegation, plan_render, pool, score, workers
 SENSITIVE = re.compile(r'(?i)(?:^|[\W_])(?:cnpq|lgpd|cpf|cnpj|pii|segredos?|\.env|confiden\w*|sens[ií]ve\w*|sensitive)(?:$|[\W_])')
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 def graph(spec, root):
@@ -29,8 +27,7 @@ def graph(spec, root):
                 raise ValueError(f'{other} and {sid}: overlapping write_paths')
     return {sid: steps[sid] for sid in ancestors}, ancestors
 def workspace_path(root, name):
-    if not name or Path(name).is_absolute() or not (path := (root / name).resolve()).is_relative_to(root.resolve()):
-        raise ValueError(f'path must stay in the workspace: {name}')
+    if not name or Path(name).is_absolute() or not (path := (root / name).resolve()).is_relative_to(root.resolve()): raise ValueError(f'path must stay in the workspace: {name}')
     return path
 def material(step, root):
     prompt = step.get('contract') or step.get('task', '')
@@ -46,10 +43,9 @@ def material(step, root):
     return text, contract, bool(step.get('sensitive') or contract.get('sensitive')
                                 or any(SENSITIVE.search(str(p)) for p in [*names, *paths, prompt if is_file else ''])
                                 or workers.secret_law.scan_text(text, Path('prompt')))
-def trusted(row):
-    return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
-def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False, pools=None, now=None):
-    role, allow, pools = step['role'], step.get('allow_extreme') is True, pools or {}
+def trusted(row): return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
+def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False, pools=None, now=None, penalties=None):
+    role, allow, pools, pen = step['role'], step.get('allow_extreme') is True, pools or {}, penalties or {}
     score = {'coder': 'code', 'critic': 'review'}.get(role)
     prices = {name: price for name, row in benchmarks.items() if (price := pool.number(row.get('cost_usd'))) is not None}
     eligible = [r for r in candidates if r.get('depleted', '-') == '-'
@@ -66,14 +62,12 @@ def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_w
         eligible = [r for r in eligible if r.get('level') != 'high' or r['worker'] in prices]
     jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',)}.get(role, (role,))
     return max(eligible, key=lambda r: (
-        r['worker'] not in unreliable, prefer_medium and r.get('level') == 'medium',
-        r.get('job', jobs[0]) in jobs,
+        r['worker'] not in unreliable and not pen.get(r['worker']), -pen.get(r['worker'], 0),
+        prefer_medium and r.get('level') == 'medium', r.get('job', jobs[0]) in jobs,
         pool.number(benchmarks.get(r['worker'], {}).get(score), -1) >= 0 if score else True,
         pool.number(pools.get(r.get('pool'), {}).get('used_pct'), 0.0) < 75.0,
-        pool.number(benchmarks.get(r['worker'], {}).get(score), -1),
-        pool.weekly_slack(pools.get(r.get('pool'), {}), now),
-        -prices.get(r['worker'], math.inf) if prefer_medium else 0,
-        pool.is_free(r) == (score is None)), default={})
+        pool.number(benchmarks.get(r['worker'], {}).get(score), -1), pool.weekly_slack(pools.get(r.get('pool'), {}), now),
+        -prices.get(r['worker'], math.inf) if prefer_medium else 0, pool.is_free(r) == (score is None)), default={})
 def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None, benchmarks_path=None, now=None, today=None):
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, ancestors = graph(spec, root)
@@ -90,13 +84,14 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     unreliable = (Counter(call['route'] for call in calls if call['status'] != 'ok')
                   - Counter(call['route'] for call in calls if call['status'] == 'ok'))
     available = pool.rank_candidates(catalog, pools := pool.load_pools(state / 'pools.tsv'), pool.active_pools(state / 'active_workers'), now)
+    penalties = score.penalties(state / 'delegations.tsv')
     for sid, step in steps.items():
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
             _, contract, step['sensitive'] = material(step, root)
             authors = {steps[d].get('vendor') for d in ancestors[sid]} | {step.get('author_vendor')}
             route = choose(step, authors - {None, '', '-'}, available, benchmarks, unreliable, parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
-                           prefer_medium=(step.get('work') or contract.get('work') or spec.get('work')) in medium_work, pools=pools, now=now)
+                           prefer_medium=(step.get('work') or contract.get('work') or spec.get('work')) in medium_work, pools=pools, now=now, penalties=penalties)
             seconds, tokens = (60, 20000) if step['role'] == 'critic' else (180, 45000)
         estimates = pool.estimate((step['role'], route.get('worker', step['kind'])), sources, seconds, tokens)
         expect_s = estimates['p50_s']
@@ -112,14 +107,19 @@ def _load(state, plan_id):
     folder = state / 'plans'
     if plan_id is not None and not re.fullmatch(r'[A-Za-z0-9_-]+', plan_id):
         raise ValueError(f'invalid plan ID: {plan_id}')
-    path = folder / (plan_id + '.json') if plan_id else max(folder.glob('*.json'), default=None)
-    return json.loads(path.read_text(encoding='utf-8')) if path else None
+    paths = [folder / (plan_id + '.json')] if plan_id else sorted(folder.glob('*.json'), reverse=True)
+    for path in paths:
+        with suppress(OSError, ValueError):
+            data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+            if isinstance(data, dict) and data.get('plan_id') and data.get('created_at'): return data
+def _runs(state, plan_id):
+    return [r for r in pool.read_table(state / 'plan_runs.tsv') if r.get('plan_id') == plan_id and r.get('status') != 'busy']
 def run_plan(plan_id, step_id=None, *, dry_run=False, state_dir=pool.STATE, root=workers.ROOT, runner=None):
     state, root = Path(state_dir), Path(root)
-    plan = _load(state, plan_id)
+    if (plan := _load(state, plan_id)) is None: raise ValueError(f'{plan_id}: plan not found')
     with nullcontext() if dry_run else pool.locked(state / 'plans' / (plan_id + '.lock')):
-        rows = [r for r in pool.read_table(state / 'plan_runs.tsv') if r['plan_id'] == plan_id and r['status'] != 'busy']
-        done = {r['step_id'] for r in rows if r['status'] == 'ok'}
+        rows = _runs(state, plan_id)
+        done = {r['step_id'] for r in rows if r.get('status') in ('ok', 'waived')}
         tried = {r['step_id'] for r in rows}
         step = next((s for s in plan['steps'] if s['route'] != '-' and s['id'] not in done and set(s['depends_on']) <= done
                      and (s['id'] == step_id if step_id else s['id'] not in tried and s['kind'] != 'human')), None)
@@ -147,61 +147,52 @@ def run_plan(plan_id, step_id=None, *, dry_run=False, state_dir=pool.STATE, root
                'actual_s': round(time.monotonic() - start, 3), 'ts': pool.utc().isoformat()}
         pool.append_run(state, row)
         return row
+def waive_plan(plan_id=None, step_id=None, *, state_dir=pool.STATE):
+    state = Path(state_dir)
+    if (plan := _load(state, plan_id)) is None: raise ValueError(f'{plan_id or "latest"}: plan not found')
+    done = {r['step_id'] for r in _runs(state, plan['plan_id']) if r.get('status') in ('ok', 'waived')}
+    targets = [s for s in plan['steps'] if s['id'] not in done and (step_id in (None, '*') or s['id'] == step_id)]
+    if step_id not in (None, '*') and not targets: raise ValueError(f'{step_id}: step not found or already done')
+    ts = pool.utc().isoformat()
+    for s in targets:
+        pool.append_run(state, {**dict.fromkeys(pool.RUNS, '-'), **{k: s[k] for k in ('role', 'route', 'pool', 'expect_s', 'expect_tok')},
+                                  'plan_id': plan['plan_id'], 'step_id': s['id'], 'actual_s': 0, 'actual_tok': 0, 'status': 'waived', 'retries': 0, 'ts': ts})
+    return [s['id'] for s in targets]
 def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, now=None):
     state = Path(state_dir)
-    if (plan := _load(state, plan_id)) is None:
-        return 'plan-diff: no plans found'
-    rows = [r for r in pool.read_table(state / 'plan_runs.tsv') if r['plan_id'] == plan['plan_id'] and r['status'] != 'busy']
-    steps = {s['id']: s for s in plan['steps']}
+    if (plan := _load(state, plan_id)) is None: return 'plan-diff: no plans found'
+    rows, steps = _runs(state, plan['plan_id']), {s['id']: s for s in plan['steps']}
     rows.extend(legacy := pool.worker_diff(state, plan, rows, steps))
-    matches = [r['step_id'] for r in rows if r['step_id'] in steps and pool.pair(r) == pool.pair(steps[r['step_id']])]
+    matches = [r['step_id'] for r in rows if r.get('step_id') in steps and pool.pair(r) == pool.pair(steps[r['step_id']])]
     skipped, unplanned = steps.keys() - set(matches), len(rows) - len(matches)
-    drift = pool.percentiles(pool.number(r['actual_s']) / float(r['expect_s']) for r in rows
-                             if pool.number(r.get('actual_s')) is not None and pool.number(r.get('expect_s'), 0) > 0)
-    retries = sum(int(pool.number(r.get('retries'), 0)) for r in rows)
-    failures = sum(r['status'] != 'ok' for r in rows)
-    rejections = sum(r.get('critic_verdict', '').lower() in ('fail', 'reject', 'rejected') for r in rows)
-    if apply_calibration and rows:
-        pool.calibrate(state, rows, legacy, now)
-    return '\n'.join([f'[OK] planned={len(steps)} executed={len(steps) - len(skipped)}',
-                     f'[SKIPPED] skipped={len(skipped)}' + (f' ({", ".join(sorted(skipped))})' if skipped else ''),
-                     f'[UNPLANNED] unplanned={unplanned}',
-                     '[CALIBRATE] ETA drift p50/p80 ' + (' / '.join(f'{x:.2f}×' for x in drift) if drift[0] is not None else '-'),
-                     f'[DEMOTE] retries={retries} failures={failures} critic_rejections={rejections}'])
-def format_plan(plan):
-    header = ['Plan ' + plan['plan_id'], '| ID / Task | Role | Contract | Route (Pool) | ~Tok | ETA / Cap |', '|---|---|---|---|---:|---:|']
-    def cell(value):
-        text = ' '.join(str(value).split())
-        return (text if len(text) <= 90 else text[:89] + '…').replace('|', '&#124;')
-    for s in plan['steps']:
-        route = f'{s["route"]} ({s["pool"]})' if s['route'] != '-' else 'blocked'
-        fields = [f'{s["id"]} / {s.get("task", "-")}', s['role'], s.get('contract', '-'), route,
-                  f'{s["expect_tok"]:g}', f'{s["expect_s"]:g}s / {s["cap_s"]:g}s']
-        header.append('| ' + ' | '.join(map(cell, fields)) + ' |')
-    return '\n'.join(header + [f'\nWarning: {warning}' for warning in plan.get('warnings', ())])
+    drift = pool.percentiles(pool.number(r.get('actual_s')) / float(r['expect_s']) for r in rows
+                             if r.get('status') != 'waived' and pool.number(r.get('actual_s')) is not None and pool.number(r.get('expect_s'), 0) > 0)
+    retries, failures = sum(int(pool.number(r.get('retries'), 0)) for r in rows), sum(r.get('status') not in ('ok', 'waived') for r in rows)
+    rejections = sum((r.get('critic_verdict') or '').lower() in ('fail', 'reject', 'rejected') for r in rows)
+    if apply_calibration and rows: pool.calibrate(state, rows, legacy, now)
+    return '\n'.join([f'[OK] planned={len(steps)} executed={len(steps) - len(skipped)}', f'[SKIPPED] skipped={len(skipped)}' + (f' ({", ".join(sorted(skipped))})' if skipped else ''),
+                      f'[UNPLANNED] unplanned={unplanned}', '[CALIBRATE] ETA drift p50/p80 ' + (' / '.join(f'{x:.2f}×' for x in drift) if drift[0] is not None else '-'),
+                      f'[DEMOTE] retries={retries} failures={failures} critic_rejections={rejections}'])
+format_plan = plan_render.format_plan
 def cli(argv, runner):
     command, *args = argv
     parser = argparse.ArgumentParser(prog=f'ask {command}')
     parser.add_argument('target', nargs='?' if command == 'plan' else None)
-    if command == 'plan':
-        parser.add_argument('--diff', action='store_true')
-        parser.add_argument('--apply-calibration', action='store_true')
-    else:
-        parser.add_argument('step_id', nargs='?')
-        parser.add_argument('--dry-run', action='store_true')
-    a = parser.parse_args(args)
-    state = Path(os.environ.get('WOS_DELEGATE_STATE', pool.STATE))
+    for flag, kw in (('--diff', dict(action='store_true')), ('--apply-calibration', dict(action='store_true')), ('--waive', dict(nargs='?', const='*'))) if command == 'plan' else (
+            ('step_id', dict(nargs='?')), ('--dry-run', dict(action='store_true')), ('--waive', dict(action='store_true'))):
+        parser.add_argument(flag, **kw)
+    a, state = parser.parse_args(args), Path(os.environ.get('WOS_DELEGATE_STATE', pool.STATE))
     try:
         if command == 'run':
+            if a.waive: print('waived: ' + ', '.join(waive_plan(a.target, a.step_id, state_dir=state))); return 0
             run = run_plan(a.target, a.step_id, dry_run=a.dry_run, state_dir=state, runner=runner)
             print(f'{run["status"]}: {run.get("step_id", run.get("id"))} → {run["route"]}')
             return {'ok': 0, 'dry-run': 0, 'busy': workers.BUSY}.get(run['status'], 1)
-        if a.diff:
-            print(diff_plan(a.target, a.apply_calibration, state_dir=state))
+        if a.waive is not None: print('waived: ' + ', '.join(waive_plan(a.target, None if a.waive == '*' else a.waive, state_dir=state)))
+        elif a.diff: print(diff_plan(a.target, a.apply_calibration, state_dir=state))
         elif a.target and not a.apply_calibration:
-            print(format_plan(build_plan(json.loads(Path(a.target).read_text(encoding='utf-8')), state_dir=state)))
-        else:
-            parser.error('provide a spec file or use --diff [plan_id]')
-    except (OSError, ValueError, KeyError) as error:
-        parser.error(str(error))
+            raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
+            print(format_plan(build_plan(json.loads(raw), state_dir=state)))
+        else: parser.error('provide a spec file or use --diff [plan_id]')
+    except (OSError, ValueError, KeyError) as error: parser.error(str(error))
     return 0

@@ -1,7 +1,9 @@
 # Test roundup plan-diff calibration and orphan/temp cleanup.
 import importlib.machinery
 import importlib.util
+import json
 import subprocess
+import sys
 from pathlib import Path
 
 from conftest import WORKSPACE_ROOT
@@ -139,3 +141,38 @@ def test_skills_reference_ask_plan_diff():
     roundup = (WORKSPACE_ROOT / 'core/skills/roundup.md').read_text(encoding='utf-8')
     assert 'ask plan --diff' in orchestrate
     assert 'ask plan --diff' in roundup
+    assert 'Orchestration Audit' in roundup
+
+
+def test_stop_hook_appends_plan_diff_to_armed_report(tmp_path, monkeypatch):
+    monkeypatch.setenv('WOS_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    monkeypatch.delenv('CLAUDE_TOOL_INPUT', raising=False)
+    monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
+    plans = tmp_path / 'plans'
+    plans.mkdir()
+    (plans / 'fixture.json').write_text(json.dumps({
+        'plan_id': 'fixture', 'created_at': '2026-12-15T00:00:00Z',
+        'steps': [{'id': 'S1', 'kind': 'deterministic'}],
+    }), encoding='utf-8', newline='\n')
+    marker = tmp_path / 'close-stop-test.json'
+    marker.write_text(json.dumps({
+        'agent': 'claude', 'repos': ['pending-test-handoff'], 'asked': False,
+    }), encoding='utf-8', newline='\n')
+
+    hook = WORKSPACE_ROOT / 'core/hooks/session/close-report.py'
+    done = subprocess.run(
+        [sys.executable, '-I', str(hook)], cwd=tmp_path,
+        input=json.dumps({'session_id': 'stop-test', 'cwd': str(tmp_path)}),
+        capture_output=True, encoding='utf-8', timeout=10, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stderr == ''
+    payload = json.loads(done.stdout)
+    assert payload['decision'] == 'block'
+    assert 'pending-test-handoff' in payload['reason']
+    assert payload['systemMessage'].splitlines()[:3] == [
+        '[Orchestration Audit]', '[OK] planned=1 executed=0', '[SKIPPED] skipped=1 (S1)',
+    ]
+    assert json.loads(marker.read_text(encoding='utf-8'))['asked'] is True
+    assert not (tmp_path / 'plan_calibration.tsv').exists()

@@ -172,7 +172,7 @@ def calibrate(state, observed, legacy, now):
 def worker_diff(state, plan, rows, steps):
     """Infer assignments only for calls without structured run records in this plan's window."""
     start = utc(plan['created_at'])
-    later = (utc(json.loads(p.read_text(encoding='utf-8'))['created_at']) for p in (state / 'plans').glob('*.json'))
+    later = (utc(d['created_at']) for p in (state / 'plans').glob('*.json') if isinstance(d := json.loads(p.read_text(encoding='utf-8')), dict) and d.get('plan_id') and d.get('created_at'))
     end = min((t for t in later if t > start), default=dt.datetime.max.replace(tzinfo=dt.timezone.utc))
     remaining = [s for s in steps.values() if s['kind'] == 'worker' and not any(
         r['step_id'] == s['id'] and pair(r) == pair(s) for r in rows)]

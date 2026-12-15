@@ -112,7 +112,7 @@ def run_step(step, root):
     verdicts = [produce.critic._critic_reply(r.text)[0] for r in results if r.worker != route or role == 'critic']
     verdict = next((v for v in ('fail', 'pass') if v in verdicts), '-')
     return dict(status='fail' if role == 'critic' and verdict == 'fail' else outcome,
-                actual_tok=sum(r.tokens for r in results) if results and all(r.tokens for r in results) else '-',
+                actual_tok=sum(r.tokens or 0 for r in results) or '-',
                 retries=max(0, len(primary) - 1), critic_verdict=verdict)
 
 def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False) -> int:
@@ -129,13 +129,17 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
         p.add_argument(flag, action='store_true')
     feedback = p.add_mutually_exclusive_group()
     feedback.add_argument('--rate', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON], with a line number or last')
+    feedback.add_argument('--waive', nargs='+', metavar='ARG', help='ROW [REASON], waive a delegation row')
     feedback.add_argument('--score', action='store_true', help='show recent verdicts by worker and work')
     a = p.parse_args(argv)
-    if a.rate:
+    if a.rate or a.waive:
         try:
-            if len(a.rate) not in (2, 3):
-                raise ValueError('--rate needs ROW VERDICT [REASON]')
-            score.rate(produce.RUNS, *a.rate)
+            if a.rate:
+                if len(a.rate) not in (2, 3):
+                    raise ValueError('--rate needs ROW VERDICT [REASON]')
+                score.rate(produce.RUNS, *a.rate)
+            else:
+                score.rate(produce.RUNS, a.waive[0], 0, ' '.join(a.waive[1:]) or 'waived')
         except (OSError, ValueError) as bad:
             p.error(str(bad))
         return 0
@@ -187,6 +191,11 @@ def contract_reply(prompt, rows, out, caller, root, sensitive):
         if sensitive: options['critic_candidates'] = [r for r in workers.catalog() if plan.trusted(r)]
         with sandbox.worker_env():
             status, report = produce.produced(prompt, works(), ROLES, rows, caller=caller, **options)
+        try:
+            trail = next((line[7:] for line in report.splitlines() if line.startswith('route: ')), '')
+            score.auto_rate(produce.RUNS, row='last', trail=trail or None)
+        except OSError:
+            pass
     except ValueError as bad:
         raise SystemExit(str(bad))
     kept = report.splitlines()[2:3]

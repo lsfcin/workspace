@@ -100,3 +100,33 @@ assert 'GIT_DIR' in sandbox.os.environ
     subprocess.run([sys.executable, '-c', code, str(tmp_path)], check=True, env=env)
     assert not (tmp_path / 'discard').exists()
     assert (tmp_path / 'keep').is_dir()
+
+
+def test_diff_handles_missing_plan_short_rows_and_waive(tmp_path):
+    assert plan.diff_plan('missing-plan', state_dir=tmp_path) == 'plan-diff: no plans found'
+    candidates = [route('author', 'paid', 'a')]
+    p = make_plan(tmp_path, candidates, step('A'), step('B'))
+    # Short row without critic_verdict column (csv.DictReader produces None)
+    (tmp_path / 'plan_runs.tsv').write_text(
+        '\t'.join(pool.RUNS) + '\n'
+        + f'{p["plan_id"]}\tA\tcoder\tauthor\tpaid\t180\t90\t45000\t5000\tok\t0\n',
+        encoding='utf-8', newline='\n')
+    waived = plan.waive_plan(p['plan_id'], 'B', state_dir=tmp_path)
+    assert waived == ['B']
+    diff = plan.diff_plan(p['plan_id'], state_dir=tmp_path)
+    assert 'planned=2 executed=2' in diff and 'skipped=0' in diff and 'failures=0' in diff
+
+
+def test_run_step_records_actual_tok_when_some_results_have_zero_tokens(tmp_path, monkeypatch):
+    candidates = [route('sol', 'codex', 'openai', id='model')]
+    monkeypatch.setattr(workers, 'catalog', lambda: candidates)
+    monkeypatch.setattr(workers, 'busy_pools', lambda: set())
+    tool = _tool()
+    calls = iter([
+        workers.Result('sol', 'model', 'ok', 'done', 0.05, 450),
+        workers.Result('other', 'model', 'ok', 'done', 0.0, 0),
+    ])
+    monkeypatch.setattr(workers, 'call', lambda *a, **kw: next(calls))
+    p = make_plan(tmp_path, candidates, step('A'))
+    actual = plan.run_plan(p['plan_id'], state_dir=tmp_path, root=tmp_path, runner=tool.run_step)
+    assert actual['actual_tok'] == 450
