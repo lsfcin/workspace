@@ -13,6 +13,7 @@ Keep `isSidechain: true` records in worker mode in `session_log.walk` and `sessi
 | `context` | — | what fills the context window: what is already in it at turn 1, what the CONTEXT.md chain costs, what grows it turn over turn, and what a subagent starts with. Reads the local transcripts; no network, no model. |
 | `lut.py` | `tree_sha`, `is_fresh`, `refresh`, `lookup`, `main` | Build and query the workspace lookup tables. |
 | `reads` | — | which files a session reads, how often, and how much each re-read cost. Reads the local transcripts; no network. `--span` reads the matrix instead, which is recorded at the read and therefore answers for every harness and across sessions. |
+| `reap` | — | Usage: core/run tools/wos/session/reap [--list | --kill-orphans | --kill-stale --yes | --pid PID] |
 | `session_commands.py` | `shape`, `commands` | what the agent actually RAN in bash, by shape rather than by tool. |
 | `session_cost.py` | `rate_key`, `priced`, `turn_components`, `turn_cost` | the price of a turn. The one place rates live. |
 | `session_log.py` | `project_name`, `label`, `att_chars`, `blocks`, `output_chars` | replay local transcripts and attribute each turn's context growth. |

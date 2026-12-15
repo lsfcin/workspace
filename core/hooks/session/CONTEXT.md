@@ -13,7 +13,7 @@
 | `notify.py` | `last_sent`, `mark`, `muted`, `line`, `tell` | Notification, PreCompact — tell Lucas out of band when the session stopped needing a keyboard and started needing him. |
 | `precompact-wipe.py` | `main` | PreCompact — wipe this session's CONTEXT.md and interface markers so both chains re-read after compaction. |
 | `reminders.py` | `read_body`, `count_entries`, `inbox`, `compass`, `roadmap` | SessionStart — emit soft reminders in one voice (inbox, compass, publish, memory, outbox). |
-| `session-prune.py` | `stale`, `leftovers`, `sweep`, `main` | SessionStart — delete session marker stores older than 2 days, and temp folders a dead run left behind. See code/ROADMAP-verify.md W1. |
+| `session-prune.py` | `stale`, `leftovers`, `sweep`, `main` | SessionStart — expire local session stores and leftovers. See code/ROADMAP-verify.md W1. Markers survive reboot in session_state and need this hook for expiry. System temp can be tmpfs: a leak there costs the worker RAM (2026-11-27). |
 | `start-session.sh` | — | Neutral session-start entrypoint |
 | `statusline.py` | `remembered`, `remember`, `bar`, `line`, `main` | the context window as a line that is always on screen, and the trend across it. |
 | `transcript.py` | `find`, `turn_summary`, `last_context`, `context_limit`, `is_compacted` | Locate a session transcript and read its context, compaction status, and assistant turns. |

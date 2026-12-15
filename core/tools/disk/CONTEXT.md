@@ -8,5 +8,5 @@
 
 | File | Description |
 |------|-------------|
-| `ubuntu` | where the disk went, and the safe part of getting it back |
+| `ubuntu` | Usage: core/run tools/disk/ubuntu diagnose \| clean \| downloads [--apply] — diagnose disk usage, sweep safe caches/agent leftovers, or prune non-doc Downloads. |
 <!-- routing:end -->

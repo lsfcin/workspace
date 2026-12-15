@@ -96,6 +96,8 @@ core/run tools/wos/roundup
 
 A merge it refused (develop diverged, a conflict) is a decision, not a failure: report the line, never work around it. Work that is incoherent on its own (a half-applied refactor) is yours to pass in: `core/run tools/wos/roundup --draft`. *"The milestone is not finished"* is **not** a reason: green, coherent, partial work belongs on `develop`, where the other machine can see it.
 
+`roundup` also runs `ask plan --diff --apply-calibration` (0 tokens) to calibrate future ETAs/tokens/routing from Planned vs Actual, and reaps orphaned worker PGIDs plus stale temp/agent files (never touching live TTYs). Only if `[Plan diff]` emits `[DEMOTE]`, `[ROLE-GAP]`, or recurring drift, propose a 1-line update to `roles.txt`, `/orchestrate`, or `orchestration-ranking.md`.
+
 ---
 
 ## Phase 5 — Hand off

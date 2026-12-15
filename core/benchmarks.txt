@@ -1,0 +1,59 @@
+# Model quality x cost per task, for core/tools/delegate/plan.py (ask plan). Tab-separated; `-` = unknown/unconfirmed.
+# Source: Artificial Analysis Intelligence Index v5.0.2 (consulted 2026-12-11) + MacroscopeBench (code review); Lucas's brain/INBOX study.
+# cost_usd: average per task, includes input, output, cache and reasoning tokens. Haiku 5.5 costs were marked * in the source (unconfirmed).
+# Columns (higher is better except cost_usd): general = AA Intelligence Index; code = FrontierCode-AA 2.0 %; terminal = Terminal-Bench 4.1 %;
+#   tools = AutomationBench-AA %; analysis = AA-Briefcase v1.1 Elo; docs = GDP.pdf %; research = Terminal-Bench-Science %;
+#   reasoning = HLE-Diamond %; review = MacroscopeBench 0-100.
+# worker: name in core/workers.txt (nearest route to that model family; sonnet-agy also serves Sonnet 5.5), `-` = no route.
+# effort: max | xhigh | high | medium | low | none. Mapping is by model; the worker's own `level` column in workers.txt is what ask runs.
+# model	effort	worker	cost_usd	general	code	terminal	tools	analysis	docs	research	reasoning	review
+Opus 5.5	max	claude-high	10.04	59	46.9	59.1	69.5	1792	26.2	59.0	67.9	83.9
+Opus 5.5	xhigh	claude-high	6.05	58	44.2	59.6	65.0	1753	26.6	61.9	64.0	78.9
+Opus 5.5	high	claude-high	3.46	52	35.9	56.1	63.2	1677	28.8	49.0	55.6	73.1
+Opus 5.5	medium	claude-high	2.45	48	33.1	53.0	61.2	1612	25.6	43.3	51.4	70.1
+Opus 5.5	low	claude-high	0.98	35	15.8	31.3	52.9	1276	25.6	24.3	41.7	61.4
+Sonnet 5.5	max	claude-medium	10.02	55	41.9	65.2	71.8	1810	25.8	53.3	53.3	-
+Sonnet 5.5	xhigh	claude-medium	4.09	50	35.6	56.6	65.5	1734	24.6	52.4	44.1	-
+Sonnet 5.5	high	claude-medium	1.64	41	25.5	43.9	59.4	1632	25.2	34.3	33.8	67.6
+Sonnet 5.5	medium	claude-medium	0.78	31	11.0	30.3	54.9	1436	20.2	16.2	23.8	55.8
+Sonnet 5.5	low	claude-medium	0.51	26	7.1	20.2	49.4	1267	16.0	10.5	20.6	53.7
+Haiku 5.5	max	claude-low	1.87	37	34.9	33.3	35.4	-	-	20.0	-	-
+Haiku 5.5	xhigh	claude-low	1.09	35	29.9	28.8	36.0	-	-	18.1	-	-
+Haiku 5.5	high	claude-low	0.66	30	23.2	22.7	33.7	-	-	10.0	-	-
+Haiku 5.5	medium	claude-low	0.34	25	16.1	15.2	28.6	-	-	7.1	-	-
+Haiku 5.5	low	claude-low	0.12	19	8.0	12.6	22.9	-	-	1.9	-	-
+Gemini 4 Argon	high	-	7.06	51	25.7	58.1	77.5	-	-	52.9	-	72.8
+Gemini 4 Argon	medium	-	8.63	48	25.0	56.1	75.8	-	-	48.6	-	70.3
+Gemini 4 Argon	low	-	-	-	-	-	-	-	-	-	-	61.3
+Gemini 4 Neon	xhigh	neon	6.44	62	44.4	65.2	79.3	1697	28.0	70.0	71.3	-
+Gemini 4 Neon	high	neon	3.74	60	43.3	63.6	79.2	1631	33.4	65.7	68.4	80.2
+Gemini 4 Neon	medium	neon	1.90	55	36.9	55.1	77.8	1516	32.8	54.8	63.6	78.9
+Gemini 4 Neon	low	neon	0.88	44	26.9	32.8	76.0	1295	31.4	27.1	54.2	71.5
+Gemini 4 Hydrogen	xhigh	hydrogen	3.16	54	39.0	55.1	76.1	1566	27.6	49.5	58.8	-
+Gemini 4 Hydrogen	high	hydrogen	1.87	51	36.3	56.1	74.4	1494	30.0	41.4	54.9	77.4
+Gemini 4 Hydrogen	medium	hydrogen	0.80	41	31.5	28.3	72.0	1296	32.8	15.2	47.7	73.7
+Gemini 4 Hydrogen	low	hydrogen	0.37	27	9.3	6.6	60.5	948	28.2	2.4	32.2	60.0
+GPT-6.2 Astra	max	codex	4.00	62	45.4	64.6	77.2	1642	29.8	78.1	72.2	-
+GPT-6.2 Astra	xhigh	codex	2.52	62	49.0	66.2	76.1	1592	28.0	78.6	67.3	-
+GPT-6.2 Astra	high	codex	2.07	60	47.1	62.1	76.0	1567	28.6	75.2	65.9	83.2
+GPT-6.2 Astra	medium	codex	1.62	57	46.6	59.1	72.8	1405	28.4	74.8	56.0	81.4
+GPT-6.2 Astra	low	codex	0.66	46	32.7	51.0	68.6	1040	28.0	51.0	47.7	77.9
+GPT-6.2 Sol	max	sol	1.01	57	44.4	60.1	71.3	1611	30.0	67.6	64.0	-
+GPT-6.2 Sol	xhigh	sol	0.65	56	42.8	55.1	70.6	1576	28.4	66.7	61.8	-
+GPT-6.2 Sol	high	sol	0.56	55	40.2	58.1	69.9	1540	28.8	67.6	58.3	81.7
+GPT-6.2 Sol	medium	sol	0.41	52	41.4	53.5	70.3	1494	29.2	60.5	50.7	80.0
+GPT-6.2 Sol	low	sol	0.18	41	31.4	37.9	63.2	1227	28.6	37.1	34.5	73.0
+GPT-6.1 Terra	max	terra	0.96	51	42.1	56.6	60.2	1397	28.6	57.6	47.3	-
+GPT-6.1 Terra	xhigh	terra	0.40	45	36.9	46.5	59.9	1331	26.6	41.9	42.3	-
+GPT-6.1 Terra	high	terra	0.26	43	37.5	42.9	58.5	1264	28.0	33.3	35.4	82.3
+GPT-6.1 Terra	medium	terra	0.17	38	34.5	31.8	57.8	1189	28.4	24.8	31.3	81.2
+GPT-6.1 Terra	low	terra	0.0713	29	24.5	15.2	56.2	1032	25.6	7.6	24.9	76.1
+GPT-6.1 Terra	none	terra	0.23	30	33.4	26.3	51.0	1224	23.2	24.3	14.5	-
+DeepSeek V4 Pro	max	-	1.77	23	17.1	14.1	56.7	-	-	5.7	-	-
+DeepSeek V4 Pro	high	-	0.85	21	16.7	6.1	46.2	-	-	1.9	-	-
+DeepSeek V4 Pro	low	-	-	-	-	-	-	-	-	-	-	-
+DeepSeek V4 Pro	none	-	0.98	13	10.3	1.5	34.9	-	-	0.0	-	-
+DeepSeek V4.1 Flash	max	deepseek	0.60	32	28.2	32.3	66.6	-	-	12.9	-	72.0
+DeepSeek V4.1 Flash	high	deepseek	0.46	29	16.8	29.8	68.5	-	-	10.5	-	70.5
+DeepSeek V4.1 Flash	low	deepseek	-	-	-	-	-	-	-	-	-	70.7
+DeepSeek V4.1 Flash	none	deepseek	0.43	19	6.1	9.1	48.8	-	-	2.4	-	-

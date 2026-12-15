@@ -5,8 +5,9 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); investigar encerramento/higiene. [src: agent 2026-12-14]
-- **`delegate/ask --list` sem visão 24h/`in-use`** (`rank.py` já removido na F0; `models.txt` 13/21 `-`): expor 24h + `in-use` em `--list` (F3). [src: agent 2026-12-10, atualizado 2026-12-14]
+- **`agy` PostToolUse routing hook muta `CONTEXT.md` dentro de sandboxes `delegate/`**: ao criar arquivo novo (`sonnet-agy`/`hydrogen`), o hook altera o `CONTEXT.md` irmão e dispara `outside write_paths` falso (ignorar quando `WOS_SANDBOX=1`). [src: agent 2026-12-15]
+- **`plan.py` permite `parent_worker -> parent_worker` sem preço em `core/benchmarks.txt`**: `neon` (não listado em `benchmarks.txt`) foi escolhido para `coder` em `work=draft/test`; exigir `route != parent_worker` e preferir nível `medium` para `draft`/`test`. [src: agent 2026-12-15]
+- **`codex app-server-daemon` fica residente por dias após uso do Codex**: processos filhos persistem fora do cgroup/sessão (`~/.codex/packages/app-server-daemon/...`); `core/tools/wos/session/reap` classifica e limpa órfãos sem TTY, investigar encerramento limpo do daemon. [src: agent 2026-12-14, atualizado 2026-12-15]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]
 - **Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou Chromium. [src: agent 2026-12-04]

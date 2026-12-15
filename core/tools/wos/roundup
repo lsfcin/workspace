@@ -166,6 +166,8 @@ def main() -> int:
         print('roundup: this session holds no repo')
         arm_report(args.session)   # a session that closed earlier, or only read, still gets its report
         soaking_report()
+        plan_diff(args.session)
+        cleanup()
         return 0
     dirty = {repo: out(repo, 'status', '--porcelain') for repo in held}
     if any(dirty.values()):
@@ -184,6 +186,8 @@ def main() -> int:
         code = code or failed
     arm_report(args.session)
     soaking_report()
+    plan_diff(args.session)
+    cleanup()
     return code
 
 
@@ -207,6 +211,18 @@ def soaking_report() -> None:
             print(line)
     except (ImportError, OSError, UnicodeError):
         pass
+
+
+def plan_diff(session: str = '') -> None:
+    import cleanup as close_cleanup
+
+    close_cleanup.plan_diff(ROOT, session)
+
+
+def cleanup() -> None:
+    import cleanup as close_cleanup
+
+    close_cleanup.cleanup(ROOT)
 
 
 if __name__ == '__main__':

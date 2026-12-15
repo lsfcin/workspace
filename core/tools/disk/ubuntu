@@ -1,26 +1,14 @@
-# Usage: core/run tools/disk/ubuntu diagnose | clean [--dry-run] — where the disk went, and the safe part of getting it back
-#
-# WHY THIS EXISTS: on 2026-10-24 the root partition reached 100% with 113 GB free on the workspace
-# partition next to it. The disk was never full; the defaults were in the wrong place — every package
-# manager, model hub and editor writes under ~ and /var, which sit on the small partition. Finding
-# that took a session of du calls. This is that session as one command, so the next time is a reading.
-#
-# WHY clean NEVER RUNS sudo: it deletes only what a tool regenerates on its own (package caches,
-# thumbnails, editor leftovers the editor itself marked obsolete). The system half — apt, journal,
-# snap revisions, flatpak runtimes, old kernels — needs root, so it is PRINTED for Lucas to paste,
-# never run: a monthly cron job holding root is a worse risk than a full disk.
-#
-# WHY THE TEMP DIRECTORY TOO: it is tmpfs here, so its bytes are RAM, and 4 GB of leftovers starved
-# every worker on 2026-11-27. clean sweeps what session-prune sweeps (a day old), on demand.
-#
-# WHY THE LEAF IS NAMED ubuntu: apt, snap and flatpak are the provider. A second machine runs another
-# system, and its leaf sits beside this one (core/tools/SPECS.md § Naming).
+# Usage: core/run tools/disk/ubuntu diagnose | clean | downloads [--apply] — diagnose disk usage, sweep safe caches/agent leftovers, or prune non-doc Downloads.
+# Home, the workspace and system temp can be on separate filesystems. System temp can be RAM.
+# clean sweeps local caches and prints the system commands for Lucas to run separately.
 import argparse
 import importlib.util
 import json
+import math
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,10 +17,12 @@ import time
 _HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent))
 import tool_law  # noqa: E402
+from platform_law import AUTHORING_ROOT  # noqa: E402
 
 tool_law.require('disk')
 
 HOME = pathlib.Path.home()
+WORKSPACE_DOWNLOADS = pathlib.Path(AUTHORING_ROOT) / 'Downloads'
 TEMP = pathlib.Path(tempfile.gettempdir())
 GB = 1024 ** 3
 # Where the bytes went on 2026-10-24, in the order they were found. A new consumer is one line here.
@@ -45,6 +35,15 @@ SUDO = """sudo apt clean && sudo apt autoremove --purge -y \\
 && sudo journalctl --vacuum-size=200M \\
 && snap list --all | awk '/disabled/{print $1, $3}' | while read n r; do sudo snap remove "$n" --revision="$r"; done \\
 && flatpak uninstall --unused -y && sudo rm -f /var/crash/*.crash && df -h /"""
+DOCUMENTS = frozenset((
+    '.pdf .md .txt .doc .docx .odt .rtf .ppt .pptx .odp .xls .xlsx .ods .csv '
+    '.tsv .epub .tex .bib .org .html .htm .skp .dwg .dxf .blend .svg .fig .excalidraw .ipynb .fbx'
+).split())
+CLUTTER = frozenset((
+    '.deb .rpm .apk .pkg .appimage .tar .gz .tgz .bz2 .tbz .tbz2 .xz .txz .zst .lz .lz4 .lzma .z .br .zip .rar .7z '
+    '.iso .img .dmg .exe .msi .crdownload .part .partial .tmp .log '
+    '.png .jpg .jpeg .webp .gif .bmp .tif .tiff .heic .mp4 .mov .webm .mkv .avi .mp3 .wav .flac .ogg .m4a'
+).split())
 
 
 def size(path: pathlib.Path) -> int:
@@ -121,21 +120,81 @@ def clean(dry: bool) -> int:
             print(f'  {"would" if dry else "rm   "}  {p} ({size(p) / GB:.1f} GB)')
             if not dry:
                 shutil.rmtree(p, ignore_errors=True)
+    preview = (lambda path, n: print(f'  would  {path} ({n:,} bytes)')) if dry else None
+    removed = _prune().sweep(time.time(), TEMP, home=HOME, dry_run=dry, report=preview)
+    print(f'  {"would sweep" if dry else "swept"} session and agent files: {removed:,} logical bytes across filesystems')
     if not dry:
-        temp = shutil.disk_usage(TEMP).free
-        _prune().sweep(time.time())
-        print(f'  swept  temp leftovers a day old: {(shutil.disk_usage(TEMP).free - temp) / GB:.2f} GB')
         print(f'\nfreed {(shutil.disk_usage(HOME).free - before) / GB:.1f} GB · now {free(HOME)}')
     print('\nThe root half, for Lucas to paste (never run from here):\n' + SUDO)
     return 0
 
 
-def main() -> int:
+def downloads(apply: bool, age_days: float, folder: pathlib.Path | None = None) -> int:
+    """Sweep recognized clutter files in the top level of Downloads."""
+    keep = remove = kept_bytes = removed_bytes = failed = 0
+    cutoff = time.time() - age_days * 86400
+    if folder is None:
+        folder = WORKSPACE_DOWNLOADS if WORKSPACE_DOWNLOADS.is_dir() else HOME / 'Downloads'
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        fd = None
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if fd is not None:
+        try:
+            for name in sorted(os.listdir(fd)):
+                try:
+                    info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode):
+                        continue
+                    lower_name = name.lower()
+                    suffix = pathlib.Path(lower_name).suffix
+                    preserve = 'takeout' in lower_name or 'google photos' in lower_name or suffix in DOCUMENTS
+                    targeted = not preserve and suffix in CLUTTER and info.st_mtime < cutoff
+                    if targeted and apply:
+                        current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                        if current != info or current.st_mtime_ns != info.st_mtime_ns:
+                            targeted = False
+                        else:
+                            os.unlink(name, dir_fd=fd)
+                    if targeted:
+                        remove += 1
+                        removed_bytes += info.st_size
+                    else:
+                        keep += 1
+                        kept_bytes += info.st_size
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    failed += 1
+                    print(error, file=sys.stderr)
+        finally:
+            os.close(fd)
+    print(f'{folder} (minimum age {age_days:g} days): keep {keep} files ({kept_bytes:,} bytes), '
+          f'{"deleted" if apply else "would delete"} {remove} files ({removed_bytes:,} bytes)')
+    if failed:
+        print(f'{failed} files could not be inspected or removed', file=sys.stderr)
+    return int(failed > 0)
+
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog='disk/ubuntu')
     sub = ap.add_subparsers(dest='verb', required=True)
     sub.add_parser('diagnose')
     sub.add_parser('clean').add_argument('--dry-run', action='store_true')
-    args = ap.parse_args()
+    download = sub.add_parser('downloads')
+    download.add_argument('--path', type=pathlib.Path, help='override the Downloads directory')
+    download.add_argument('--apply', action='store_true', help='delete eligible files')
+    download.add_argument('--age-days', type=float, help='minimum age in days (default 0 for preview, 1 with --apply)')
+    args = ap.parse_args(argv)
+    if args.verb == 'downloads':
+        if args.age_days is None:
+            args.age_days = 1 if args.apply else 0
+        if not math.isfinite(args.age_days) or args.age_days < 0:
+            ap.error('--age-days must be finite and nonnegative')
+        return downloads(args.apply, args.age_days, args.path.expanduser() if args.path else None)
     return diagnose() if args.verb == 'diagnose' else clean(args.dry_run)
 
 

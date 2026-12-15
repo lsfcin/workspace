@@ -1,58 +1,16 @@
-# Usage: core/run tools/delegate/ask [--out FILE] [--only NAME] [--role ROLE | --debate] CONTRACT|PROMPT_FILE|- | --list | --check | --rate ROW VERDICT [REASON] | --score — hand a task to another vendor's model, falling to the next model when one gives no answer
-#
-# WHY THIS EXISTS: AGENTS.md puts an outside panel's verdict next to every option Lucas decides,
-# and each session rebuilt the call by hand (2026-11-04: three manual tries before the first
-# verdict). Who is in the chain, and in which order, is core/workers.txt; the call itself is
-# core/tools/workers.py, shared with describe.py.
-#
-# A CONTRACT OR A PROMPT. A file that opens with a YAML frontmatter is a delegation contract
-# (delegation.py): validated, its read_paths bundled, the answer read for its status and three lists,
-# kept whole on disk and printed cut. Anything else is a bare prompt, the outside verdict of old.
-#
-# WHY READ-ONLY: v0 answers, it never edits. The spawner writes files from the answer.
-#
-# WHY EVERY MISS FALLS THROUGH: a spent quota and a broken call both gave no verdict, and the next
-# model's verdict is worth more than a stop. Each miss is printed with its class, so a broken call
-# is never mistaken for a spent quota.
-#
-# WHY A DEBATE NEEDS THREE VENDORS: two models of one vendor are one voice (argon and flash are
-# both google). --debate gives advocate, opponent and mediator to three distinct vendors.
-import argparse
-import datetime
-import functools
-import importlib.machinery
-import importlib.util
-import pathlib
-import sys
-
+# Delegate to another vendor by prompt, contract or saved plan.
+import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
-import delegation  # noqa: E402
-import produce  # noqa: E402
-import score  # noqa: E402
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import delegation, plan, produce, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
-import workers  # noqa: E402
-
 tool_law.require('delegate')
-
 ROLES = {r['role']: r['pre'] for r in workers.table(HERE / 'roles.txt')}
-
-
 def works() -> set:
-    """The kinds of work core/levels.txt declares, through its one reader, core/tools/wos/levels."""
-    loader = importlib.machinery.SourceFileLoader('wos_levels', str(HERE.parent / 'wos' / 'levels'))
-    module = importlib.util.module_from_spec(importlib.util.spec_from_loader('wos_levels', loader))
-    loader.exec_module(module)
-    return set(module.declared())
-
-
+    return set(runpy.run_path(str(HERE.parent / 'wos' / 'levels'))['declared']())
 def framed(prompt: str, role: str) -> str:
     return prompt if role == '-' else f'{ROLES[role]}\n\n{prompt}'
-
-
 def ask(prompt: str, rows=None, caller=workers.call, role: str = '-', skip_vendors=()):
-    """The first verdict down the chain: (result, misses). SystemExit when none answered."""
     misses = []
     for row in rows if rows is not None else workers.chain():
         if row['vendor'] in skip_vendors:
@@ -62,12 +20,7 @@ def ask(prompt: str, rows=None, caller=workers.call, role: str = '-', skip_vendo
             return r, row, misses
         misses.append(f'{r.worker}: {r.status}: {r.text[-160:]}')
     raise SystemExit('delegate: no model answered\n  ' + '\n  '.join(misses))
-
-
 def debate(prompt: str, rows=None, caller=workers.call):
-    """Advocate, opponent and mediator, each from a vendor the others are not. A role nobody filled
-    is named, never fatal: the answers already paid for are kept (2026-11-24, a hung deepseek cost
-    the whole debate). Only a debate with no answer at all stops."""
     used, parts, missing = [], [], []
     for role in ('advocate', 'opponent', 'mediator'):
         text = prompt if role != 'mediator' else '\n\n'.join(parts) + f'\n\n## The proposal\n{prompt}'
@@ -84,34 +37,25 @@ def debate(prompt: str, rows=None, caller=workers.call):
     if not used:
         raise SystemExit('delegate: no model answered the debate\n' + '\n'.join(parts))
     return f'debate: {", ".join(used)}' + (f' (missing: {", ".join(missing)})' if missing else ''), '\n\n'.join(parts) + '\n'
-
-
 def delegated(text: str, rows=None, out: str = '', caller=workers.call, root=workers.ROOT) -> tuple:
-    """A contract run: (who, the cut answer to print, the path holding the full one). read_paths
-    are relative to `root`, the workspace."""
     c = delegation.parse(text)
     delegation.validate(c, works(), set(ROLES))
     inline, by_path = delegation.bundle(c['read_paths'], root)
     rows = rows if rows is not None else workers.chain()
-    if by_path:  # a file over the inline budget is opened by the worker itself, so only one that can
-        rows = [r for r in rows if r.get('tools') == 'tools']
-        if not rows:
-            raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no '
-                             'file-reading worker left in the chain; inline less, or name one with --only')
+    if by_path and not (rows := [r for r in rows if r.get('tools') == 'tools']):
+        raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no '
+                         'file-reading worker left in the chain; inline less, or name one with --only')
     judged = functools.partial(caller, judge=lambda t: delegation.read(t)['check'])
     r, _, misses = ask(delegation.prompt(c, inline, by_path), rows, judged, c['role'])
-    for m in misses:
-        print(f'delegate: skipped {m}', file=sys.stderr)
+    skipped(misses)
     seen = delegation.read(r.text)
     stamp = datetime.datetime.now()
-    full = pathlib.Path(out) if out else workers.ROOT / 'outputs' / 'delegate' / f'{stamp:%Y%m%d-%H%M%S}-{r.worker}.md'
+    full = pathlib.Path(out) if out else root / 'outputs' / 'delegate' / f'{stamp:%Y%m%d-%H%M%S}-{r.worker}.md'
     full.parent.mkdir(parents=True, exist_ok=True)
     full.write_text(r.text + '\n', encoding='utf-8', newline='\n')
     head = (f'<!-- delegate: {r.worker} {r.model} · {stamp:%Y-%m-%d %H:%M} · check {seen["check"]}'
             f' · review {"needed" if seen["review"] else "no"} -->\n')
     return f'{r.worker} {r.model}', head + delegation.cut(r.text, full=str(full)) + '\n', full
-
-
 def listing() -> int:
     stats, recent, offers = workers.tally(), workers.tally(workers.RECENT_HOURS), {}
     busy = workers.busy_pools()
@@ -130,39 +74,67 @@ def listing() -> int:
                          pool, 'yes' if pool in busy else '-', str(n24) if n24 else '-',
                          f'{ok24:.0%}' if n24 else '-', f'{med24:g}' if ok24 else '-']))
     return 0
-
-
 def check() -> int:
-    """Silent when every declared worker is reachable and still offered — core/periodicos.txt runs
-    it at every close, and a periodic job speaks only when it has news."""
-    offers = {}
-    bad = [f'{r["worker"]}: {state}' for r in workers.catalog()
-           if (state := workers.live(r, offers)) not in ('ok', 'host')]
-    bad += [f'{r["worker"]}: model {r["model"]} is not in core/models.txt'
-            for r in workers.catalog() if 'vendor' not in r]
+    offers, catalog = {}, workers.catalog()
+    bad = [f'{r["worker"]}: {state}' for r in catalog if (state := workers.live(r, offers)) not in ('ok', 'host')]
+    bad += [f'{r["worker"]}: model {r["model"]} is not in core/models.txt' for r in catalog if 'vendor' not in r]
     if bad:
         print('workers: fix core/workers.txt —\n' + '\n'.join(bad), file=sys.stderr)
-    return 1 if bad else 0
+    return int(bool(bad))
 
+def run_step(step, root):
+    text, contract, sensitive = plan.material(step, root)
+    route, role = step['route'], step['role']
+    row = next((r for r in workers.catalog() if r['worker'] == route), {})
+    if row.get('pool') != step['pool'] or row.get('id', row.get('model')) != step['model'] or (sensitive and not plan.trusted(row)):
+        raise ValueError(f'{step["id"]}: planned route is no longer eligible')
+    if not contract:
+        if step['write_paths']:
+            raise ValueError(f'{step["id"]}: write_paths require an artifact contract with checks')
+        inline, paths = delegation.bundle(step['read_paths'], root)
+        text = '\n\n'.join(filter(None, (text, inline, '\n'.join(paths))))
+    results = []
+    def call(*args, **kwargs):
+        result = workers.call(*args, **kwargs)
+        results.append(result)
+        return result
+    try:
+        with sandbox.worker_env():
+            code = main(['--only', route, '--role', role, '-'], text, call, root, sensitive)
+    except SystemExit as error:
+        code = error.code
+        if isinstance(code, str):
+            print(code, file=sys.stderr)
+    primary = [r for r in results if r.worker == route]
+    outcome = primary[-1].status if primary else 'busy' if code == workers.BUSY else 'fail'
+    if outcome == 'ok' and contract:
+        outcome = ('fail' if code else delegation.read(primary[-1].text)['status'])
+    verdicts = [produce.critic._critic_reply(r.text)[0] for r in results if r.worker != route or role == 'critic']
+    verdict = next((v for v in ('fail', 'pass') if v in verdicts), '-')
+    return dict(status='fail' if role == 'critic' and verdict == 'fail' else outcome,
+                actual_tok=sum(r.tokens for r in results) if results and all(r.tokens for r in results) else '-',
+                retries=max(0, len(primary) - 1), critic_verdict=verdict)
 
-def main() -> int:
+def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ('plan', 'run') and (len(argv) > 1 or not pathlib.Path(argv[0]).is_file()):
+        return plan.cli(argv, run_step)
     catalog = {r['worker']: r for r in workers.catalog()}
-    p = argparse.ArgumentParser(description='Hand a task to another vendor; the next model when one gives no answer.')
-    p.add_argument('prompt', nargs='?', help='a contract (YAML frontmatter) or a prompt file, or - for stdin')
-    p.add_argument('--out', help='write the answer here, headed by who answered and when')
-    p.add_argument('--only', choices=catalog, help='ask this worker alone, in the chain or not')
-    p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-', help='the pre-prompt that opens the prompt; - for none')
-    p.add_argument('--debate', action='store_true', help='advocate, opponent, mediator: three vendors')
-    p.add_argument('--list', action='store_true', help='every worker: catalog, live check, call stats')
-    p.add_argument('--check', action='store_true', help='exit 1 when a declared worker is gone')
+    p = argparse.ArgumentParser(description='Delegate a prompt or contract, or invoke plan or run.')
+    p.add_argument('prompt', nargs='?', help='contract, prompt file or - for stdin')
+    p.add_argument('--out', help='write the answer here')
+    p.add_argument('--only', choices=catalog)
+    p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-')
+    for flag in ('--debate', '--list', '--check'):
+        p.add_argument(flag, action='store_true')
     feedback = p.add_mutually_exclusive_group()
     feedback.add_argument('--rate', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON], with a line number or last')
     feedback.add_argument('--score', action='store_true', help='show recent verdicts by worker and work')
-    a = p.parse_args()
+    a = p.parse_args(argv)
     if a.rate:
-        if len(a.rate) not in (2, 3):
-            p.error('--rate needs ROW VERDICT [REASON]')
         try:
+            if len(a.rate) not in (2, 3):
+                raise ValueError('--rate needs ROW VERDICT [REASON]')
             score.rate(produce.RUNS, *a.rate)
         except (OSError, ValueError) as bad:
             p.error(str(bad))
@@ -171,59 +143,58 @@ def main() -> int:
         if board := score.scoreboard(produce.RUNS):
             print(board)
         return 0
-    if a.list:
-        return listing()
-    if a.check:
-        return check()
+    if a.list or a.check:
+        return listing() if a.list else check()
     if not a.prompt:
         p.error('a contract or a prompt file, or - for stdin')
-    rows, caller = None, workers.call
-    if a.only:
-        row = catalog[a.only]
-        pool = row['pool']
-        if pool in workers.busy_pools():
-            print(f'delegate: {a.only} refused: pool {pool} is busy', file=sys.stderr)
-            return workers.BUSY
-
-        def call_only(worker, *args, **kwargs):
-            result = workers.call(worker, *args, **kwargs)
-            if worker == a.only and result.status == 'busy':
-                print(f'delegate: {worker} (pool {pool}): {result.text}', file=sys.stderr)
-                raise SystemExit(workers.BUSY)
-            return result
-
-        rows, caller = [row], call_only
-    prompt = sys.stdin.read() if a.prompt == '-' else pathlib.Path(a.prompt).read_text(encoding='utf-8')
-    if delegation.is_contract(prompt) and delegation.parse(prompt).get('return') == 'artifact':
-        try:
-            status, report = produce.produced(prompt, works(), ROLES, rows, caller=caller)
-        except ValueError as bad:
-            raise SystemExit(str(bad))
-        sys.stdout.write(report)
-        return 0 if status == 'ok' else 1
+    rows, call = [catalog[a.only]] if a.only else None, caller or workers.call
+    pool = rows[0]['pool'] if rows else ''
+    if rows and pool in workers.busy_pools():
+        print(f'delegate: {a.only} refused: pool {pool} is busy', file=sys.stderr)
+        return workers.BUSY
+    def admitted(worker, *args, **kwargs):
+        result = call(worker, *args, **kwargs)
+        if worker == a.only and result.status == 'busy':
+            print(f'delegate: {worker} (pool {pool}): {result.text}', file=sys.stderr)
+            raise SystemExit(workers.BUSY)
+        return result
+    if prompt is None:
+        prompt = pathlib.Path(a.prompt).read_text(encoding='utf-8') if a.prompt != '-' else sys.stdin.read()
     if delegation.is_contract(prompt):
-        try:
-            who, text, full = delegated(prompt, rows, a.out, caller=caller)
-        except ValueError as bad:
-            raise SystemExit(str(bad))
-        sys.stdout.write(text)
-        print(f'delegate: {who} answered → {full}', file=sys.stderr)
-        return 0
+        return contract_reply(prompt, rows, a.out, admitted, root, sensitive)
     if a.debate:
-        who, answer = debate(prompt, rows, caller=caller)
+        who, answer = debate(prompt, rows, admitted)
     else:
-        r, _, misses = ask(prompt, rows, caller=caller, role=a.role)
-        for m in misses:
-            print(f'delegate: skipped {m}', file=sys.stderr)
+        r, _, misses = ask(prompt, rows, admitted, a.role)
+        skipped(misses)
         who, answer = f'{r.worker} {r.model}', r.text + '\n'
     text = f"<!-- delegate: {who} · {datetime.datetime.now():%Y-%m-%d %H:%M} -->\n{answer}"
-    if a.out:
-        pathlib.Path(a.out).write_text(text, encoding='utf-8', newline='\n')
-        print(f'delegate: {who} answered → {a.out}', file=sys.stderr)
-    else:
+    if not a.out:
         sys.stdout.write(text)
+        return 0
+    pathlib.Path(a.out).write_text(text, encoding='utf-8', newline='\n')
+    print(f'delegate: {who} answered → {a.out}', file=sys.stderr)
     return 0
-
+def skipped(misses):
+    sys.stderr.writelines(f'delegate: skipped {miss}\n' for miss in misses)
+def contract_reply(prompt, rows, out, caller, root, sensitive):
+    try:
+        if delegation.parse(prompt).get('return') != 'artifact':
+            who, text, full = delegated(prompt, rows, out, caller=caller, root=root)
+            sys.stdout.write(text)
+            print(f'delegate: {who} answered → {full}', file=sys.stderr)
+            return 0
+        options = {'root': root} if root != workers.ROOT else {}
+        if sensitive: options['critic_candidates'] = [r for r in workers.catalog() if plan.trusted(r)]
+        with sandbox.worker_env():
+            status, report = produce.produced(prompt, works(), ROLES, rows, caller=caller, **options)
+    except ValueError as bad:
+        raise SystemExit(str(bad))
+    kept = report.splitlines()[2:3]
+    if status == 'fail' and kept and kept[0].startswith('kept: '):
+        sandbox.keep(pathlib.Path(kept[0][6:].removesuffix(' (the last failed copy; delete it when read)')))
+    sys.stdout.write(report)
+    return int(status != 'ok')
 
 if __name__ == '__main__':
     sys.exit(main())
