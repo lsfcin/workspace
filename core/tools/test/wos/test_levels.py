@@ -15,7 +15,7 @@ from conftest import WORKSPACE_ROOT
 
 TOOL = WORKSPACE_ROOT / 'core/tools/wos/levels'
 REGISTRY = WORKSPACE_ROOT / 'core/levels.txt'
-AGENTS = WORKSPACE_ROOT / 'core/agents'
+ROLES = WORKSPACE_ROOT / 'core/roles'
 
 
 def _tool():
@@ -66,8 +66,8 @@ def test_every_agent_declares_a_level_the_registry_defines():
 	"""An agent naming a level nobody declared renders nothing, and renders it silently."""
 	module = _tool()
 	live = {row['level'] for row in module.declared().values()}
-	for name, (level, _source) in module.agents().items():
-		assert level in live, f'core/agents/{name}.md declares level {level!r}, undeclared'
+	for level, source in module.agents().values():
+		assert level in live, f'{source.relative_to(WORKSPACE_ROOT)} declares level {level!r}, undeclared'
 
 
 def test_a_rendered_definition_points_at_the_role_instead_of_copying_it():
@@ -76,12 +76,37 @@ def test_a_rendered_definition_points_at_the_role_instead_of_copying_it():
 	`.claude/` — a second definition of every worker, which is the drift this tool exists to prevent.
 	Run against a real role, because the pointer has to resolve on disk."""
 	module = _tool()
-	source = AGENTS / 'writer.md'
+	_level, source = module.agents()['writer']
+	assert source == ROLES / 'writer.md'
 	rendered = module.render(source, 'sonnet')
 	assert 'model: sonnet' in rendered and '\nlevel:' not in rendered
-	assert 'core/agents/writer.md' in rendered, 'the mirror does not say where the role is'
+	assert '[`core/roles/writer.md`](../../core/roles/writer.md)' in rendered
 	assert len(rendered) < len(source.read_text(encoding='utf-8')), \
 		'the mirror is not smaller than the role it points at — it is copying again'
+
+
+def test_set_renders_only_roles_with_a_claude_stub(tmp_path, monkeypatch):
+	module = _tool()
+	roles = tmp_path / 'core/roles'
+	roles.mkdir(parents=True)
+	monkeypatch.setattr(module, 'ROOT', tmp_path)
+	monkeypatch.setattr(module, 'SOURCE', roles)
+
+	for name, stub in (
+		('worker', 'stub: claude\n'),
+		('delegate', ''),
+		('other', 'stub: other\n'),
+		('CONTEXT', 'stub: claude\n'),
+		('SPECS', 'stub: claude\n'),
+		('_template', 'stub: claude\n'),
+	):
+		(roles / f'{name}.md').write_text(
+			f'---\nname: {name}\ndescription: Sample role.\nlevel: medium\n{stub}---\n',
+			encoding='utf-8', newline='\n',
+		)
+
+	assert module._set() == 0
+	assert {path.name for path in (tmp_path / '.claude/agents').glob('*.md')} == {'worker.md'}
 
 
 def test_check_notices_a_rendered_definition_that_drifted(tmp_path, monkeypatch):
@@ -105,7 +130,7 @@ def test_check_notices_a_rendered_definition_that_drifted(tmp_path, monkeypatch)
 
 def test_the_live_tree_matches_what_it_declares():
 	"""The other half, and the one that catches a real drift: whatever is rendered in this repo
-	right now must still be a function of core/agents/."""
+	right now must still be a function of core/roles/."""
 	assert _tool()._check() == 0, 'a rendered agent definition drifted — run `levels --set`'
 
 

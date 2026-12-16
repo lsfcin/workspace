@@ -35,7 +35,7 @@
 | Reversible compression & cross-session pruning (`headroom-context-compression.yaml`, `tokeneconomizer.yaml`) | `[C]` | Verify primary papers/repos and test on top of LOD + `/orchestrate` baseline in `[wos-diet]`. | `ROADMAP-workers.md` `[wos-diet]` |
 | System-1 local routers/selectors (`layagrep`, `kev`, `kem-glitchcatclub-jev-vs-laya`) | `[C]` | Measure VRAM/RAM + RLCD calibration vs `CONTEXT.md` + `rg` + LOD after `[context-inject-ablation]`. | `ROADMAP.md` (`[context-inject-ablation]`) |
 | Learned routing & uncertainty cascades (`a-unified-approach-to-routing-and-cascading.yaml`, `ucci-calibrated-uncertainty-for-cascade-routing.yaml`, RouteLLM) | `[P]` `[A]` | Only after `workers.tsv` / `delegations.tsv` holds hundreds of labeled outcomes per `work` (RouteLLM is near chance <1,500 labels). | `ROADMAP-workers.md` § v3 |
-| Playbook deltas & workflow memory (`agentic-context-engineering-ace.yaml`, Reflexion, Ralph "signs", AWM, DSPy) | `[A]` `[P]` `[C]` | Turn repeated logged failures into one-line role pre-prompt signs in `roles.txt`, gated on regression cases. | `ROADMAP-workers.md` § v2–v3 |
+| Playbook deltas & workflow memory (`agentic-context-engineering-ace.yaml`, Reflexion, Ralph "signs", AWM, DSPy) | `[A]` `[P]` `[C]` | Turn repeated logged failures into one-line role pre-prompt signs in `core/roles/`, gated on regression cases. | `ROADMAP-workers.md` § v2–v3 |
 | Claude Advisor (`REFS.md` `[advisor]`) & Omega loop (`REFS.md` `[omega-loop]`) | `[V]` `[C]` | Measure whether mid-task strong-model consults cut or increase total tokens vs `CASCADE`. | `ROADMAP-workers.md` § v3 |
 
 ## Caution / Rejected — do not adopt blindly

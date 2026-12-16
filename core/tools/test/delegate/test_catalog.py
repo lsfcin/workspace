@@ -1,4 +1,4 @@
-# T0 the worker catalog: core/models.txt, core/workers.txt, core/agents/SPECS.md, core/tools/wos/levels and core/flows/craft/routing.md say one thing about which model is reached how, and a quota miss leaves the chain only for a while.
+# T0 worker catalog: models.txt, workers.txt, delegate/SPECS.md, wos/levels, and craft/routing.md agree on model routing, and quota misses cool down.
 import datetime
 import importlib.machinery
 import importlib.util
@@ -17,6 +17,13 @@ DATE = re.compile(r'^(-|\d{4}-\d{2}(-\d{2})?)$')
 def _levels():
     loader = importlib.machinery.SourceFileLoader('wos_levels', str(ROOT / 'core/tools/wos/levels'))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader('wos_levels', loader))
+    loader.exec_module(module)
+    return module
+
+
+def _ask():
+    loader = importlib.machinery.SourceFileLoader('delegate_ask', str(ROOT / 'core/tools/delegate/ask'))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader('delegate_ask', loader))
     loader.exec_module(module)
     return module
 
@@ -79,10 +86,10 @@ def test_a_host_harness_worker_runs_the_id_levels_gives_that_level():
 
 def test_every_harness_has_its_call_in_agents_specs():
     labels = [l.split('|')[1].strip().lower() for l in
-              (ROOT / 'core/agents/SPECS.md').read_text(encoding='utf-8').splitlines() if l.startswith('| ')]
+              (ROOT / 'core/tools/delegate/SPECS.md').read_text(encoding='utf-8').splitlines() if l.startswith('| ')]
     missing = {w['harness'] for w in workers.table(workers.CATALOG)} - {
         h for h in workers.PLACES if any(label.startswith(h) for label in labels)}
-    assert not missing, f'core/agents/SPECS.md has no call row for {sorted(missing)}'
+    assert not missing, f'core/tools/delegate/SPECS.md has no call row for {sorted(missing)}'
 
 
 def test_craft_routing_points_at_models_txt_and_copies_no_benchmark():
@@ -156,3 +163,28 @@ def test_effective_stats_switch_to_the_recent_window_at_thirty_calls(tmp_path, m
     with log.open('a', encoding='utf-8', newline='\n') as fh:
         fh.write(recent)
     assert workers.effective_stats('w', now=now) == (30, 1, 7)
+
+
+def test_roles_load_from_core_roles_and_exclude_non_roles():
+    roles = _ask().ROLES
+    expected_delegate = {'advocate', 'opponent', 'mediator', 'summarizer', 'critic', 'gatherer', 'quoter', 'coder', 'designer'}
+    expected_domain = {'lead', 'montador', 'researcher', 'reviewer', 'verifier', 'writer'}
+    assert expected_delegate | expected_domain <= set(roles)
+    assert not ({'role-name', '_template', 'CONTEXT', 'SPECS'} & set(roles))
+    for name, body in roles.items():
+        assert body and body == body.strip() and not body.startswith('---'), name
+    assert 'You write the code the task asks for' in roles['coder']
+
+
+def test_load_roles_parses_frontmatter_and_falls_back_to_stem(tmp_path):
+    (tmp_path / '_template.md').write_text('---\nname: role-name\n---\n\nIgnored\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'CONTEXT.md').write_text('# Context\nIgnored\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'SPECS.md').write_text('# Specs\nIgnored\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'alpha.md').write_text('---\nname: custom-alpha\nlevel: low\n---\n\n  Alpha body.  \n', encoding='utf-8', newline='\n')
+    (tmp_path / 'beta.md').write_text('---\nlevel: medium\n---\n\nBeta body.\n', encoding='utf-8', newline='\n')
+    (tmp_path / 'gamma.md').write_text('\nGamma body.\n', encoding='utf-8', newline='\n')
+    assert _ask().delegation.load_roles(tmp_path) == {
+        'custom-alpha': 'Alpha body.',
+        'beta': 'Beta body.',
+        'gamma': 'Gamma body.',
+    }

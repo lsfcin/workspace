@@ -17,7 +17,7 @@
 | `test_b20261202_artifact_reaches_nested_repo.py` | `root` | T1 regression b20261202-artifact-nested-repo: an artifact whose write_paths sit in a nested repo is made, checked and brought back in that repo, and one contract never spans two repos. |
 | `test_b20261203_opencode_sandbox_escape.py` | — | T1 regression b20261203-opencode-sandbox-escape: opencode receives --dir and OPENCODE_PERMISSION denying external writes, and produce() rejects any write into the real repo outside the copy. |
 | `test_b20261203_parallel_runs_not_escape.py` | `repo` | T1 regression b20261203-parallel-runs-not-escape: a commit, or another delegate run's bring(), while a worker runs is not that worker's sandbox escape; a real write outside the copy still is, and the copy is kept. |
-| `test_catalog.py` | `unknown_models` | T0 the worker catalog: core/models.txt, core/workers.txt, core/agents/SPECS.md, core/tools/wos/levels and core/flows/craft/routing.md say one thing about which model is reached how, and a quota miss leaves the chain only for a while. |
+| `test_catalog.py` | `unknown_models` | T0 worker catalog: models.txt, workers.txt, delegate/SPECS.md, wos/levels, and craft/routing.md agree on model routing, and quota misses cool down. |
 | `test_critic.py` | — | T1 delegate critic: cross-vendor pre-bring() review, rejection retry, tamper detection, and fail-closed verdicts. |
 | `test_critic_edges.py` | — | T1 delegate critic edges: diff truncation visibility, fail-closed outages, explicit auto-skip, and contract validation. |
 | `test_delegate.py` | `fake_worker` | T1 delegate/ask: a spent quota or a broken call falls to the next model, the first verdict wins, none at all stops with every reason, and a debate never gives two roles to one vendor. Models faked. |

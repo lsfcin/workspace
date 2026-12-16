@@ -225,5 +225,5 @@ Flows/agents wait for v1 (Lucas, 25 Aug); observed 24 Aug failures preserved (or
 
 | Part | Description | Items |
 |------|-------------|-------|
-| [`ROADMAP-workers.md`](ROADMAP-workers.md) | ← add description | `core-roles-ontology` `delegate-v1` `orchestrate-by-default` `deterministic-control-plane` `quota-pacing-and-live-catalog` `wos-diet` `subscription-review` `wos-lut` `wos-state` `soaking-fires` `session-reap` |
+| [`ROADMAP-workers.md`](ROADMAP-workers.md) | ← add description | `delegate-v1` `orchestrate-by-default` `deterministic-control-plane` `quota-pacing-and-live-catalog` `wos-diet` `subscription-review` `wos-lut` `wos-state` `soaking-fires` `session-reap` |
 <!-- routing:end -->

@@ -21,11 +21,9 @@ sys.path.insert(0, str(ROOT / 'core' / 'tools'))
 import tool_law  # noqa: E402  — path is set above, which is the house pattern
 
 REGISTRY = ROOT / 'core' / 'levels.txt'
-SOURCE = ROOT / 'core' / 'agents'
+SOURCE = ROOT / 'core' / 'roles'
 
-# The Claude Code adapter: one neutral level -> the alias that harness resolves. THIS TABLE IS THE
-# ONLY PLACE A VENDOR'S NAME APPEARS in the level machinery; core/levels.txt stays readable by
-# whoever has to choose. A second harness is a second table, never a second policy.
+# The Claude Code adapter maps neutral levels from core/levels.txt to harness aliases.
 #
 # ALIASES, NOT PINNED IDS, and that is the point: the harness resolves `haiku` to whatever its
 # current low-level build is, so this table does not go stale the week a model is retired — the
@@ -62,17 +60,13 @@ def frontmatter(path: Path) -> dict:
 
 
 def agents() -> dict:
-	"""{name: (level, source path)} from core/agents/*.md — the provider-agnostic declarations.
-
-	`_template.md` is excluded: it is a template, and a level it carries is an example rather than
-	an answer about a worker anyone spawns.
-	"""
+	"""{name: (level, source path)} for roles that declare a Claude stub."""
 	out = {}
 	for path in sorted(SOURCE.glob('*.md')):
-		if path.name.startswith('_') or path.name == 'CONTEXT.md':
+		if path.name in {'CONTEXT.md', 'SPECS.md', '_template.md'}:
 			continue
 		front = frontmatter(path)
-		if front.get('name') and front.get('level'):
+		if front.get('stub') == 'claude' and front.get('name') and front.get('level'):
 			out[front['name']] = (front['level'], path)
 	return out
 
@@ -82,7 +76,7 @@ def _mirror(harness: str, name: str) -> Path:
 
 
 def render(source: Path, alias: str) -> str:
-	"""One harness's definition: the frontmatter it needs, and a pointer to the role itself.
+	"""The harness frontmatter and a pointer to the definition in core/roles/.
 
 	A POINTER, NOT A COPY. Rendering each role whole duplicated 460 lines into `.claude/` — a second
 	definition of every worker, which is the drift this tool exists to prevent. The harness needs
@@ -128,13 +122,13 @@ def _drift() -> list:
 	live = {row['level'] for row in declared().values()}
 	for name, (level, source) in agents().items():
 		if level not in live:
-			found.append(f'core/agents/{name}.md declares level {level!r}, '
+			found.append(f'{_shown(source)} declares level {level!r}, '
 			             f'which core/levels.txt does not define')
 			continue
 		for harness, (table, _dir) in HARNESSES.items():
 			path = _mirror(harness, name)
 			if not path.is_file() or path.read_text(encoding='utf-8') != render(source, table[level]):
-				found.append(f'{harness}: {name} does not match core/agents/{name}.md at level '
+				found.append(f'{harness}: {name} does not match {_shown(source)} at level '
 				             f'{level}')
 	return found
 
@@ -178,8 +172,8 @@ def _listing() -> int:
 		rendered = ' · '.join(f'{harness}: {table.get(level, "?")}'
 		                      for harness, (table, _dir) in HARNESSES.items())
 		print(f'  {name:<12} {level:<7} {rendered}')
-	print('\nCodex loads definitions from core/agents only when the workspace flow requests them; '
-	      'it inherits the session model. Effort: ' + ', '.join(f'{k}={v}' for k, v in CODEX.items()))
+	print('\nCodex loads workspace roles on demand and inherits the session model. Effort: '
+	      + ', '.join(f'{k}={v}' for k, v in CODEX.items()))
 	print('\nThe main thread is not here: its level is chosen when a session is launched, and no '
 	      'config file reaches it. core/levels.txt says why that is still 97.5% of the bill.')
 	return 0

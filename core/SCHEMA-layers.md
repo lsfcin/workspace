@@ -1,10 +1,10 @@
 # The agent-library layers
-> Frontmatter and composition rules for skills, agents, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)).
+> Frontmatter and composition rules for skills, roles, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)).
 > answers: what fields each layer requires, which layer may point at which
 > enforced-by: core/tools/wos/skills/validate.py
 
 
-**Execution metadata lives on the executor (agent), never on the skill.** A skill is a trigger, a flow is a procedure, an agent is the thing that runs. The graph is a **sparse typed DAG**, one direction;
+**Execution metadata lives on the executor (role / runtime agent), never on the skill.** Under the 5-layer ontology (`skills` = HOW, `roles` = WHO in `core/roles/`, `agents` = runtime binding / `.claude/agents/` stubs, `tools`, `hooks`), a skill is a trigger, a flow is a procedure, a role is the identity + epistemic boundary, and a runtime agent is the thing that runs. The graph is a **sparse typed DAG**, one direction;
 skills do not point at skills. Provider and model names appear **only in generated runtime mirrors**, never in `core/` source. **No flow is privileged** — realism comes from validation running over *every*
 flow, [`flows/_template.md`](flows/_template.md) included, which is a template and not a reference implementation. [`wos/skills/validate.py`](tools/wos/skills/validate.py) enforces every field below plus the `uses:` DAG and is wired into `core/hooks/pre-commit`, so nothing here restates its messages.
 
@@ -12,9 +12,9 @@ flow, [`flows/_template.md`](flows/_template.md) included, which is a template a
 
 `name` (kebab-case, matching the filename) and `description` (actionable, drives the menu, ends with "Invoke with /name [args]."); optionally `flow`, what a THIN skill dispatches to. **No `model`, `level`, `tools` or `subagents`** — execution detail, pushed down. THIN and FAT are both valid. A skill's `refs/` folder sits **beside the skill file**, never under `.claude/` or `.opencode/`, which are mirrors `sync-skills` prunes. **Sub-skills group into a suite folder**: the parent stays flat, dependencies retain their relative tree in generated mirrors, and sub-skills drop the parent's prefix from their filenames.
 
-### Layer: agent — `core/agents/<name>.md`
+### Layer: role — `core/roles/<name>.md`
 
-`name`, `description` (what evidence or output this worker produces) and `level` — `low` | `medium` | `high` | `max`, the provider-agnostic effort ladder. **Workers** also declare `tools` and `output`, plus `defaultProgress` when long-running; an **orchestrator** carries the first three only, inheriting the full toolset and owning no single artifact. `level` is the source of truth; `tools/wos/levels` translates it for each runtime. Load a worker's canonical file only when the workspace context, skill or flow calls for it. A runtime adapter carries no independent workflow and adds no permanent agent catalog. **No `thinking:` and no `model:` in source.**
+`name`, `description` (what evidence or output this worker produces) and `level` — `low` | `medium` | `high` | `max`, the provider-agnostic effort ladder. **Workers** also declare `tools` and `output`, plus `defaultProgress` when long-running; an **orchestrator** carries the first three only, inheriting the full toolset and owning no single artifact. `level` is the source of truth; `tools/wos/levels` translates it for each runtime and renders `.claude/agents/<name>.md` stubs from roles with `stub: claude` (edit the role, never the stub). Load a worker's canonical role only when the workspace context, skill or flow calls for it. A runtime adapter carries no independent workflow and adds no permanent agent catalog. **No `thinking:` and no `model:` in source.**
 
 ### Layer: norm — `core/norms/<name>.md`
 

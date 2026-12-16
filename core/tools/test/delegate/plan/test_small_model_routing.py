@@ -13,8 +13,7 @@ FREE = route('deepseek', 'free', 'deepseek', job='describe', cost='free')
 
 
 def test_quoter_role_is_listed_with_a_quote_only_pre_prompt():
-    lines = (plan.Path(plan.__file__).with_name('roles.txt')).read_text(encoding='utf-8').splitlines()
-    pre = dict(line.split('\t', 1) for line in lines if line and not line.startswith('#'))['quoter']
+    pre = (plan.workers.ROOT / 'core/roles/quoter.md').read_text(encoding='utf-8')
     assert 'verbatim quotes' in pre and 'none found' in pre
 
 

@@ -10,8 +10,8 @@ description: >
 Maximize quality, minimize provider-limit burn (wall-clock secondary).
 
 ## Where things live
-- `core/tools/delegate/roles.txt` — 1-line worker roles (`coder`, `critic`, `gatherer`, `quoter`, `designer`, ...) for `delegate/ask`.
-- `core/agents/` — domain personas (`/research`, `/slides`) + `craft-{low,medium,high}` stubs in `.claude/agents/`.
+- `core/roles/` — unified role pre-prompts (`WHO` + epistemic boundary) for `delegate/ask` and generated `.claude/agents/` stubs (`wos/levels`).
+- `.claude/agents/` — generated harness stubs (`core/tools/wos/levels`); never edit by hand.
 - `core/tools/delegate/orchestration-ranking.md` — durable routing/benchmark ranking (Level 3, read only if needed).
 
 ## Use vs skip
@@ -36,7 +36,7 @@ Maximize quality, minimize provider-limit burn (wall-clock secondary).
 
 **Implement**
 - Orchestrator stays blind to raw bulk: digest `<=400` words; edits via `ask <contract>` (`return: artifact`).
-- Contract: `<=3–5` `write_paths`, surgical `read_paths`, one responsibility, `checks:` written upfront, `budget_tokens: 75000`.
+- Contract: 1 cohesive responsibility, `<=5` `write_paths` (enforced by `plan.py`/`delegation.py` unless `allow_multi_write: true`), surgical `read_paths`, `checks:` written upfront, `budget_tokens: 75000`. Use deterministic builder `ask run --task ... --role ... [--skills ...] [--verify ...] [--criteria ...] [--example ...] [--emit]`.
 - Concurrency: **1 active worker per quota pool** (BUSY = exit 75); max **2 paid pools** in parallel, only for disjoint `write_paths`, then run an integrated check. Async workers = harness background tasks, never shell `&`. Native AGY: `Model="flash_lite"`, max 1.
 - Prefer a different provider than the orchestrator on ties. **No auto-routing to extreme-cost models** (`gpt-6.2-astra`, `fable`/Opus-max) without explicit user OK.
 - Confidentiality: no secrets, LGPD data, or confidential proposals/reviews to external/free workers (`core/tools/secret_law.py`).
@@ -46,5 +46,5 @@ Maximize quality, minimize provider-limit burn (wall-clock secondary).
 - Require `Assumptions`, `Unverified`, `Left untouched`. Any non-empty → fresh cross-vendor `critic` (`--skip-vendor <author_vendor>`) on contract + diff + check output. If `critic` rejects: `git restore -- <paths>` before retry.
 - Retry `<=2`, only with new external signal (`## Last Failure`); escalate cheap → strong → orchestrator. Never rescue by reading its files inline.
 - Log failures: `core/run tools/delegate/ask --rate <row> -1 "[HALLUCINATED-PATH] ..."`.
-- `/roundup` runs `ask plan --diff --apply-calibration`; propose `roles.txt`/`/orchestrate`/`orchestration-ranking.md` edits only on `[DEMOTE]`/`[ROLE-GAP]`/recurring drift.
+- `/roundup` runs `ask plan --diff --apply-calibration`; propose `core/roles/`/`/orchestrate`/`orchestration-ranking.md` edits only on `[DEMOTE]`/`[ROLE-GAP]`/recurring drift.
 - Worker replies entering the orchestrator: `<=400` words / `<=1.5k` tok, pointer to full file.

@@ -6,11 +6,13 @@ import delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
 from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402
 tool_law.require('delegate')
-ROLES = {r['role']: r['pre'] for r in workers.table(HERE / 'roles.txt')}
+ROLES = delegation.load_roles(workers.ROOT / 'core' / 'roles')
 def works() -> set:
     return set(runpy.run_path(str(HERE.parent / 'wos' / 'levels'))['declared']())
 def framed(prompt: str, role: str) -> str:
     return prompt if role == '-' else f'{ROLES[role]}\n\n{prompt}'
+def skill_prefix(c: dict, root: pathlib.Path) -> str:
+    return ''.join(f'{delegation.resolve_skill(name, root)}\n\n' for name in c['skills'])
 def ask(prompt: str, rows=None, caller=workers.call, role: str = '-', skip_vendors=()):
     payload = framed(prompt, role)
     require_payload(payload, explicitly_local(rows))
@@ -47,41 +49,36 @@ def delegated(text: str, rows=None, out: str = '', caller=workers.call, root=wor
     require_payload(text, local)
     c = delegation.parse(text)
     delegation.validate(c, works(), set(ROLES))
-    require_read_paths(c['read_paths'], root, local)
+    require_read_paths(c['read_paths'] + c['examples'], root, local)
+    skills = skill_prefix(c, root)
     inline, by_path = delegation.bundle(c['read_paths'], root)
     if by_path:
         rows = [r for r in (rows if rows is not None else workers.chain()) if r.get('tools') == 'tools']
         if not rows:
-            raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no '
-                             'file-reading worker left in the chain; inline less, or name one with --only')
+            raise SystemExit(f'status: blocked — {", ".join(by_path)} over the inline budget and no file-reading worker left in the chain; inline less, or name one with --only')
     judged = functools.partial(caller, judge=lambda t: delegation.read(t)['check'])
-    r, _, misses = ask(delegation.prompt(c, inline, by_path), rows, judged, c['role'])
+    r, _, misses = ask(skills + delegation.prompt(c, inline, by_path), rows, judged, c['role'])
     skipped(misses)
     seen = delegation.read(r.text)
     stamp = datetime.datetime.now()
     full = pathlib.Path(out) if out else root / 'outputs' / 'delegate' / f'{stamp:%Y%m%d-%H%M%S}-{r.worker}.md'
     full.parent.mkdir(parents=True, exist_ok=True)
     full.write_text(r.text + '\n', encoding='utf-8', newline='\n')
-    head = (f'<!-- delegate: {r.worker} {r.model} · {stamp:%Y-%m-%d %H:%M} · check {seen["check"]}'
-            f' · review {"needed" if seen["review"] else "no"} -->\n')
+    head = f'<!-- delegate: {r.worker} {r.model} · {stamp:%Y-%m-%d %H:%M} · check {seen["check"]} · review {"needed" if seen["review"] else "no"} -->\n'
     return f'{r.worker} {r.model}', head + delegation.cut(r.text, full=str(full)) + '\n', full
 def listing() -> int:
     stats, recent, offers = workers.tally(), workers.tally(workers.RECENT_HOURS), {}
     busy = workers.busy_pools()
-    print('worker\tharness\tvendor\tlevel\tchain\tid\tquota\tlive\tcalls\tok\tmedian_s\tcost\tcall_verified\tstrength\tweakness'
-          '\tpool\tin_use\tcalls_24h\tok_24h\tmedian_24h')
+    print('worker\tharness\tvendor\tlevel\tchain\tid\tquota\tlive\tcalls\tok\tmedian_s\tcost\tcall_verified\tstrength\tweakness\tpool\tin_use\tcalls_24h\tok_24h\tmedian_24h')
     for r in workers.catalog():
         n, ok, med = stats.get(r['worker'], (0, 0.0, 0))
         n24, ok24, med24 = recent.get(r['worker'], (0, 0.0, 0))
         pool = r['pool']
-        quota = f'depleted {r["depleted"]}' if r['depleted'] != '-' else (
-            f'cooling since {since}' if (since := workers.cooling(r['worker'])) else '-')
-        print('\t'.join([r['worker'], r['harness'], r.get('vendor', '?'), r['level'], r['chain'],
-                         r['id'], quota, workers.live(r, offers), str(n),
-                         f'{ok:.0%}' if n else '-', f'{med:g}' if n else '-', r['cost'],
-                         r['call_verified'], r.get('strength', '?'), r.get('weakness', '?'),
-                         pool, 'yes' if pool in busy else '-', str(n24) if n24 else '-',
-                         f'{ok24:.0%}' if n24 else '-', f'{med24:g}' if ok24 else '-']))
+        quota = f'depleted {r["depleted"]}' if r['depleted'] != '-' else (f'cooling since {since}' if (since := workers.cooling(r['worker'])) else '-')
+        print('\t'.join([r['worker'], r['harness'], r.get('vendor', '?'), r['level'], r['chain'], r['id'], quota,
+                         workers.live(r, offers), str(n), f'{ok:.0%}' if n else '-', f'{med:g}' if n else '-', r['cost'],
+                         r['call_verified'], r.get('strength', '?'), r.get('weakness', '?'), pool,
+                         'yes' if pool in busy else '-', str(n24) if n24 else '-', f'{ok24:.0%}' if n24 else '-', f'{med24:g}' if ok24 else '-']))
     return 0
 def check() -> int:
     offers, catalog = {}, workers.catalog()
@@ -123,20 +120,18 @@ def run_step(step, root):
     verdicts = [produce.critic._critic_reply(r.text)[0] for r in results if r.worker != route or role == 'critic']
     verdict = next((v for v in ('fail', 'pass') if v in verdicts), '-')
     return dict(status='fail' if role == 'critic' and verdict == 'fail' else outcome,
-                actual_tok=sum(r.tokens or 0 for r in results) or '-',
-                retries=max(0, len(primary) - 1), critic_verdict=verdict)
+                actual_tok=sum(r.tokens or 0 for r in results) or '-', retries=max(0, len(primary) - 1), critic_verdict=verdict)
 def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ('plan', 'run') and (len(argv) > 1 or not pathlib.Path(argv[0]).is_file()):
-        return plan.cli(argv, run_step)
+        return plan.cli(argv, run_step, ROLES, works)
     catalog = {r['worker']: r for r in workers.catalog()}
     p = argparse.ArgumentParser(description='Delegate a prompt or contract, or invoke plan or run.')
     p.add_argument('prompt', nargs='?', help='contract, prompt file or - for stdin')
     p.add_argument('--out', help='write the answer here')
     p.add_argument('--only', choices=catalog)
     p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-')
-    for flag in ('--debate', '--list', '--check', '--quota'):
-        p.add_argument(flag, action='store_true')
+    for flag in ('--debate', '--list', '--check', '--quota'): p.add_argument(flag, action='store_true')
     feedback = p.add_mutually_exclusive_group()
     feedback.add_argument('--rate', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON], with a line number or last')
     feedback.add_argument('--waive', nargs='+', metavar='ARG', help='ROW [REASON], waive a delegation row')
@@ -144,22 +139,16 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
     a = p.parse_args(argv)
     if a.rate or a.waive:
         try:
-            if a.rate:
-                if len(a.rate) not in (2, 3):
-                    raise ValueError('--rate needs ROW VERDICT [REASON]')
-                score.rate(produce.RUNS, *a.rate)
-            else:
-                score.rate(produce.RUNS, a.waive[0], 0, ' '.join(a.waive[1:]) or 'waived')
+            if a.rate and len(a.rate) not in (2, 3): raise ValueError('--rate needs ROW VERDICT [REASON]')
+            score.rate(produce.RUNS, *(a.rate if a.rate else (a.waive[0], 0, ' '.join(a.waive[1:]) or 'waived')))
         except (OSError, ValueError) as bad:
             p.error(str(bad))
         return 0
     if a.score:
-        if board := score.scoreboard(produce.RUNS):
-            print(board)
+        if board := score.scoreboard(produce.RUNS): print(board)
         return 0
     if a.quota or a.list or a.check: return quota.main([]) if a.quota else listing() if a.list else check()
-    if not a.prompt:
-        p.error('a contract or a prompt file, or - for stdin')
+    if not a.prompt: p.error('a contract or a prompt file, or - for stdin')
     rows, call = [catalog[a.only]] if a.only else None, caller or workers.call
     pool = rows[0]['pool'] if rows else ''
     if rows and pool in workers.busy_pools():
@@ -203,26 +192,29 @@ def contract_reply(prompt, rows, out, caller, root, sensitive):
         local = explicitly_local(rows)
         require_payload(prompt, local)
         c = delegation.parse(prompt)
+        for path in c['examples']: plan.workspace_path(root, path)
         if c.get('return') != 'artifact':
             who, text, full = delegated(prompt, rows, out, caller=caller, root=root)
             sys.stdout.write(text)
             print(f'delegate: {who} answered → {full}', file=sys.stderr)
             return 0
-        paths = c['read_paths'] + c['write_paths']
+        paths = c['read_paths'] + c['write_paths'] + c['examples']
         require_read_paths(paths, root, local)
+        skills = skill_prefix(c, root)
         def guarded(worker, payload, role='-', *args, **kwargs):
             offline = local and worker == 'local'
+            if skills and kwargs.get('write'):
+                role_end = len(framed('', role))
+                payload = payload[:role_end] + skills + payload[role_end:]
             require_payload(payload, offline)
             if cwd := kwargs.get('cwd'):
                 copy = pathlib.Path(cwd)
                 if paths:
                     _, prefix = sandbox.owner(root, c['write_paths'])
-                    copy_paths = [path[len(prefix):] if path.startswith(prefix) else str(root / path)
-                                  for path in paths]
+                    copy_paths = [path[len(prefix):] if path.startswith(prefix) else str(root / path) for path in paths]
                     require_read_paths(copy_paths, copy, offline)
                 require_read_paths(sandbox.changed(copy), copy, offline)
             return caller(worker, payload, role, *args, **kwargs)
-
         options = {'root': root} if root != workers.ROOT else {}
         if local:
             options['critic_candidates'] = []
@@ -233,15 +225,11 @@ def contract_reply(prompt, rows, out, caller, root, sensitive):
         try:
             trail = next((line[7:] for line in report.splitlines() if line.startswith('route: ')), '')
             score.auto_rate(produce.RUNS, row='last', trail=trail or None)
-        except OSError:
-            pass
-    except ValueError as bad:
-        raise SystemExit(str(bad))
+        except OSError: pass
+    except ValueError as bad: raise SystemExit(str(bad))
     kept = report.splitlines()[2:3]
     if status == 'fail' and kept and kept[0].startswith('kept: '):
         sandbox.keep(pathlib.Path(kept[0][6:].removesuffix(' (the last failed copy; delete it when read)')))
     sys.stdout.write(report)
     return int(status != 'ok')
-
-if __name__ == '__main__':
-    sys.exit(main())
+if __name__ == '__main__': sys.exit(main())

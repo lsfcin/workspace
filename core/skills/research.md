@@ -48,9 +48,9 @@ Back-compat aliases: `deep`/`deepresearch`→`sota`, `autoresearch`/`auto`→`ex
    `core/run tools/paper/papers --ss` reports `venue` + `peer_reviewed` per hit; `--reviewed` drops
    preprints, `--min-cit N` drops noise. Tag every delivered reference with its level and
    record it in the relevant `refs/REFS.md`. Level table + full rule: [`core/refs/CONTEXT.md`](../refs/CONTEXT.md).
-5. For steps that require specialist agents, spawn workers using:
-   - `core/agents/researcher.md` — evidence gathering
-   - `core/agents/reviewer.md` — peer review
-   - `core/agents/verifier.md` — citation verification
-   - `core/agents/writer.md` — synthesis and drafting
+5. For steps that require specialist roles, spawn workers using:
+   - `core/roles/researcher.md` — evidence gathering
+   - `core/roles/reviewer.md` — peer review
+   - `core/roles/verifier.md` — citation verification
+   - `core/roles/writer.md` — synthesis and drafting
 6. Deliver the output in the format the flow specifies.

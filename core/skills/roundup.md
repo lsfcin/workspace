@@ -56,7 +56,7 @@ core/run tools/wos/roundup
 
 - Refused merge = a decision, not a failure: report it, never work around it.
 - Incoherent work (half-applied refactor) → `core/run tools/wos/roundup --draft`. "Milestone unfinished" is not a reason: green, coherent, partial work belongs on `develop`.
-- `[DEMOTE]`, `[ROLE-GAP]`, recurring drift → propose a 1-line update to `roles.txt`, `/orchestrate`, or `orchestration-ranking.md`. Intentional waivers: `ask plan --waive` / `ask --waive`.
+- `[DEMOTE]`, `[ROLE-GAP]`, recurring drift → propose a 1-line update to `core/roles/`, `/orchestrate`, or `orchestration-ranking.md`. Intentional waivers: `ask plan --waive` / `ask --waive`.
 
 ## Phase 5 — Hand off
 

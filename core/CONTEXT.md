@@ -1,22 +1,22 @@
 # Core
 > Provider-agnostic agent library.
 
-Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS.md) for library boundaries.
+Start research tasks with [the lead agent](roles/lead.md). See [SPECS.md](SPECS.md) for library boundaries.
 
-`agents/` = domain personas loaded as system prompts (`/research`, `/slides`). `tools/delegate/roles.txt` = one-line worker roles for `delegate/ask`.
+`roles/` = single source of truth for *WHO* pre-prompts (domain personas and `delegate/ask` worker roles); `tools/wos/levels` renders `.claude/agents/` stubs from `stub: claude` roles.
 
 <!-- routing:start -->
 ## Routing
 
 | Subdirectory | Description |
 |--------------|-------------|
-| `agents/` | Agent definitions; load as system prompt to spawn a specialist worker. |
 | `experiments/` | What we measured about this workspace, when, and what changed because of it. One file per question. |
 | `flows/` | Workflow protocols that name the agents and steps to execute. |
 | `hooks/` | Enforcement for commits and agent tool calls. |
 | `norms/` | Rules obeyed rather than enforced. One file each; `AGENTS.md`'s rule block is generated from them. |
 | `prompts/` | Prepared session prompts — copy-paste into parallel agent sessions. Each file notes target level/effort and deliverable. |
 | `refs/` | Captured references for the agent library — level-1 links in `core/refs/REFS.md`. |
+| `roles/` | Single source of truth for *WHO* pre-prompts (identity + epistemic boundary). |
 | `skills/` | Provider-agnostic workflows you can request by name in chat. |
 | `tools/` | Command-line tools grouped by capability. |
 
@@ -24,7 +24,7 @@ Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS
 |------|-------------|
 | `ROADMAP-workers.md` | Workers Roadmap |
 | `ROADMAP.md` | Core Library Roadmap |
-| `SCHEMA-layers.md` | Frontmatter and composition rules for skills, agents, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)). |
+| `SCHEMA-layers.md` | Frontmatter and composition rules for skills, roles, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)). |
 | `SCHEMA.md` | Law for `.md` types, placement, cutting, and canonical terms; parsed by [`schema_law.py`](hooks/schema_law.py) (drift is a bug). |
 | `SPECS.md` | Architecture decisions and conventions for the Core agent library. |
 | `benchmarks.txt` | Model quality and cost per task for ask plan (TSV; - = unknown). |

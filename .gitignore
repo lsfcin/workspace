@@ -132,7 +132,6 @@ core/*
 !core/workers.txt
 !core/models.txt
 !core/periodicos.txt
-!core/agents/
 !core/roles/
 !core/experiments/
 !core/flows/
