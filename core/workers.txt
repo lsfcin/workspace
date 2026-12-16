@@ -20,19 +20,21 @@
 #   automatic ladders and require explicit Lucas OK + high-stakes justification.
 # help_verified / call_verified: the CLI version whose --help, and whose real answer, were last seen.
 # pool: shared quota and concurrency group (one active worker per pool).
-# worker	model	harness	pool	id	level	job	chain	cost	depleted	trap	help_verified	call_verified	date
-codex	gpt-6.2-astra	codex	codex	gpt-6.2-astra	high	critic-high	-	subscription	-	EXTREME COST — requires explicit Lucas OK; off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
-sol	gpt-6.2-sol	codex	codex	gpt-6.2-sol	medium	coder	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd; `codex exec` run by hand hangs on stdin until </dev/null; its sandbox has no loopback, so a browser check runs outside	0.167	0.167	2026-12-02
-terra	gpt-6.1-terra	codex	codex	gpt-6.1-terra	medium	vision	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
-luna	gpt-6-luna	codex	codex	gpt-6-luna	low	describe	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23
-neon	gemini-4-neon	agy	agy-gemini-pro	gemini-4-neon-high	high	critic-high	1	subscription	-	agy quota can lock out for days (argon, 73 h, 2026-11-04)	1.5.22	1.5.22	2026-12-02
-hydrogen	gemini-4-hydrogen	agy	agy-gemini-flash	gemini-4-hydrogen-medium	medium	critic-fast	3	subscription	-	same vendor as neon, not a second voice; with --mode accept-edits it edits and runs checks, but a repo's branch lock refuses its commit	1.5.22	1.5.22	2026-12-02
-sonnet-agy	claude-sonnet-5.5	agy	agy-3p	claude-sonnet-5-5-medium	medium	coder	-	subscription	-	agy's third-party bucket, which can lock for days; its agent loop is unproven	1.5.15	1.5.15	2026-11-23
-deepseek	deepseek-v4.1-flash	opencode	free	opencode/deepseek-v4.1-flash-free	medium	critic-fast	2	free	-	-	1.18.25	1.18.25	2026-11-23
-nemotron	nemotron-3-ultra	opencode	free	nvidia/nvidia/nemotron-3-ultra-550b-a55b	high	critic-high	-	free	-	-	1.18.25	1.18.25	2026-11-23
-glm	glm-5.3-flash	opencode	free	nvidia/z-ai/glm-5.3-flash	medium	coder	-	free	-	203 s on a one-line canary; free-key rate limit	1.18.25	1.18.25	2026-11-23
-nemotron-vl	nemotron-3.5-super-vl	opencode	free	nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b	medium	vision	-	free	-	canaried on text only	1.18.25	1.18.25	2026-11-23
-local	qwen3.5-9b	ollama	free	qwen3.5:9b	low	describe	-	free	-	offline, zero quota; text only	0.24	-	2026-11-20
-claude-high	claude-opus-5.5	claude	claude-code	opus	high	critic-high	-	subscription	-	EXTREME COST — requires explicit Lucas OK; spends the quota the others exist to save	-	-	2026-11-20
-claude-medium	claude-sonnet-5.5	claude	claude-code	sonnet	medium	coder	-	subscription	-	a subagent carries the session's context: not comparable to a bare call	-	-	2026-11-23
-claude-low	claude-haiku-5.5	claude	claude-code	haiku	low	describe	-	subscription	-	a subagent carries the session's context: not comparable to a bare call	-	-	2026-11-23
+# env lists route capabilities (shell, loopback, heavy-ram), comma-separated or - for none.
+# heavy-ram requires dynamic headroom to be requested in worker_guard.py, which caps memory at 2G by default.
+# worker	model	harness	pool	id	level	job	chain	cost	depleted	trap	help_verified	call_verified	date	env
+codex	gpt-6.2-astra	codex	codex	gpt-6.2-astra	high	critic-high	-	subscription	-	EXTREME COST — requires explicit Lucas OK; off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23	shell
+sol	gpt-6.2-sol	codex	codex	gpt-6.2-sol	medium	coder	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd; `codex exec` run by hand hangs on stdin until </dev/null; its sandbox has no loopback, so a browser check runs outside	0.167	0.167	2026-12-02	shell
+terra	gpt-6.1-terra	codex	codex	gpt-6.1-terra	medium	vision	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23	shell
+luna	gpt-6-luna	codex	codex	gpt-6-luna	low	describe	-	subscription	-	off PATH inside the ChatGPT app; refuses an untrusted cwd	0.167	0.167	2026-11-23	shell
+neon	gemini-4-neon	agy	agy-gemini-pro	gemini-4-neon-high	high	critic-high	1	subscription	-	agy quota can lock out for days (argon, 73 h, 2026-11-04)	1.5.22	1.5.22	2026-12-02	shell,loopback
+hydrogen	gemini-4-hydrogen	agy	agy-gemini-flash	gemini-4-hydrogen-medium	medium	critic-fast	3	subscription	-	same vendor as neon, not a second voice; with --mode accept-edits it edits and runs checks, but a repo's branch lock refuses its commit	1.5.22	1.5.22	2026-12-02	shell,loopback
+sonnet-agy	claude-sonnet-5.5	agy	agy-3p	claude-sonnet-5-5-medium	medium	coder	-	subscription	-	agy's third-party bucket, which can lock for days; its agent loop is unproven	1.5.15	1.5.15	2026-11-23	shell,loopback
+deepseek	deepseek-v4.1-flash	opencode	free	opencode/deepseek-v4.1-flash-free	medium	critic-fast	2	free	-	-	1.18.25	1.18.25	2026-11-23	shell,loopback
+nemotron	nemotron-3-ultra	opencode	free	nvidia/nvidia/nemotron-3-ultra-550b-a55b	high	critic-high	-	free	-	-	1.18.25	1.18.25	2026-11-23	shell,loopback
+glm	glm-5.3-flash	opencode	free	nvidia/z-ai/glm-5.3-flash	medium	coder	-	free	-	203 s on a one-line canary; free-key rate limit	1.18.25	1.18.25	2026-11-23	shell,loopback
+nemotron-vl	nemotron-3.5-super-vl	opencode	free	nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b	medium	vision	-	free	-	canaried on text only	1.18.25	1.18.25	2026-11-23	shell,loopback
+local	qwen3.5-9b	ollama	free	qwen3.5:9b	low	describe	-	free	-	offline, zero quota; text only	0.24	-	2026-11-20	-
+claude-high	claude-opus-5.5	claude	claude-code	opus	high	critic-high	-	subscription	-	EXTREME COST — requires explicit Lucas OK; spends the quota the others exist to save	-	-	2026-11-20	shell,loopback
+claude-medium	claude-sonnet-5.5	claude	claude-code	sonnet	medium	coder	-	subscription	-	a subagent carries the session's context: not comparable to a bare call	-	-	2026-11-23	shell,loopback
+claude-low	claude-haiku-5.5	claude	claude-code	haiku	low	describe	-	subscription	-	a subagent carries the session's context: not comparable to a bare call	-	-	2026-11-23	shell,loopback

@@ -26,4 +26,5 @@
 | `test_pools_active.py` | `state`, `put_record` | Active-worker pool locks (PID, start_time), reaping, and cap=1/pool tests. |
 | `test_produce.py` | — | T1 delegate produce: Artifact contracts restrict writes and publish checked changes after retries or escalation. |
 | `test_score.py` | `log` | T1 delegate score: score failed routes and orchestrator verdicts from a temporary delegation log. |
+| `test_worker_oom_ram.py` | — | ← add first-line comment |
 <!-- routing:end -->

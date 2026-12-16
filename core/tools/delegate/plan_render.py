@@ -31,27 +31,60 @@ def format_eta(expect_s: float | int, cap_s: float | int) -> str:
     return f'{round(e / 60)}m/{round(c / 60)}m'[:8]
 
 
-def format_plan(plan: dict) -> str:
-    """Render a plan as a compact 6-column markdown table."""
-    lines = [
-        'Plan ' + plan['plan_id'],
-        '| ID / Task | Role | Contract | Route (Pool) | ~Tok | ETA / Cap |',
-        '|---|---|---|---|---:|---:|',
-    ]
+def format_plan(plan: dict, *, details: bool = False) -> str:
+    """Render the legacy table or the CLI's task list, index, and routing notes."""
+    def one_line(value) -> str:
+        return ' '.join(str(value).split())
 
-    def cell(value) -> str:
-        text = ' '.join(str(value).split())
-        return (text if len(text) <= 90 else text[:89] + '…').replace('|', '&#124;')
+    def cell(value, *, truncate: bool = True) -> str:
+        value = one_line(value)
+        if truncate and len(value) > 90:
+            value = value[:89] + '…'
+        return value.replace('|', '&#124;')
 
-    for s in plan['steps']:
+    steps = plan['steps']
+    lines = ['Plan ' + plan['plan_id']]
+    if details:
+        lines.extend(['', '### Tasks', ''])
+        for s in steps:
+            task = s.get('task') or s.get('contract') or '-'
+            lines.append(f'- {s["id"]}: {one_line(task)}')
+        lines.append('')
+    lines.extend(['| ID / Task | Role | Contract | Route (Pool) | ~Tok | ETA / Cap |',
+                  '|---|---|---|---|---:|---:|'])
+    for s in steps:
+        task = s.get('task') or '-'
+        index = s['id'] if details else f'{s["id"]} / {task}'
         route = f'{s["route"]} ({s["pool"]})' if s['route'] != '-' else 'blocked'
+        if not details and s.get('pin') == s['route'] and s.get('reason'):
+            route += f' — {s["reason"]}'
+        contract = s.get('contract') or '-'
         fields = [
-            f'{s["id"]} / {s.get("task", "-")}',
             s['role'],
-            s.get('contract', '-'),
+            'inline' if '\n' in contract else contract,
             route,
             format_tok(s.get('expect_tok', 0)),
             format_eta(s.get('expect_s', 0), s.get('cap_s', 0)),
         ]
-        lines.append('| ' + ' | '.join(map(cell, fields)) + ' |')
+        lines.append('| ' + ' | '.join([cell(index, truncate=details), *map(cell, fields)]) + ' |')
+    notes = _routing_notes(steps) if details else []
+    if notes:
+        lines.extend(['', '### Routing notes', '', *notes])
     return '\n'.join(lines + [f'\nWarning: {w}' for w in plan.get('warnings', ())])
+
+
+def _routing_notes(steps: list[dict]) -> list[str]:
+    notes = []
+    for s in steps:
+        if s.get('kind', 'worker') != 'worker':
+            continue
+        route = s['route']
+        reason = ' '.join(s.get('reason', '-').split())
+        note = f'- {s["id"]}: {route} — {reason}'
+        alternatives = [r['worker'] for r in s.get('candidates', ()) if r['worker'] != route]
+        if alternatives:
+            note += ' · alts: ' + ', '.join(alternatives)
+        elif route == '-' and (rejected := s.get('rejected')):
+            note += ' · rejected: ' + ', '.join(f'{worker} ({why})' for worker, why in list(rejected.items())[:3])
+        notes.append(note)
+    return notes

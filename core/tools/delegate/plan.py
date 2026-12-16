@@ -1,13 +1,12 @@
 # plan.py — plan, execute and calibrate delegation from local tables.
 from __future__ import annotations
-import argparse, hashlib, json, math, os, re, runpy, shlex, subprocess, sys, time
+import argparse, hashlib, json, os, re, runpy, shlex, subprocess, sys, time
 from collections import Counter; from contextlib import nullcontext, suppress
 from graphlib import TopologicalSorter; from pathlib import Path
-import delegation, plan_render, pool, score, workers
+import delegation, plan_render, plan_route, pool, score, workers
 from delegation import MAX_WRITE_PATHS
+from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, trusted  # noqa: F401
 SENSITIVE = re.compile(r'(?i)(?:^|[\W_])(?:cnpq|lgpd|cpf|cnpj|pii|segredos?|\.env|confiden\w*|sens[ií]ve\w*|sensitive)(?:$|[\W_])')
-WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')
-EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 def graph(spec, root):
     steps, deps, anc, writes = {}, {}, {}, {}
     for orig in spec['steps']:
@@ -48,40 +47,11 @@ def material(step, root):
     return text, c, bool(step.get('sensitive') or c.get('sensitive')
         or any(SENSITIVE.search(str(p)) for p in [*names, *paths, prompt if is_file else ''])
         or workers.secret_law.scan_text(text, Path('prompt')))
-def trusted(row): return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
-def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None, prefer_medium=False, pools=None, now=None, penalties=None):
-    role, allow, pools, pen = step['role'], step.get('allow_extreme') is True, pools or {}, penalties or {}
-    anc = role == 'quoter' or step.get('anchored') is True
-    score = {'coder': 'code', 'critic': 'review'}.get(role)
-    px = {n: p for n, r in benchmarks.items() if (p := pool.number(r.get('cost_usd'))) is not None}
-    pl = lambda r: pools.get(r.get('pool'), {})
-    bn = lambda r: pool.number(benchmarks.get(r['worker'], {}).get(score), -1)
-    elig = [r for r in candidates if r.get('depleted', '-') == '-'
-        and not pool.is_cooling(q := pl(r), now) and not pool.is_5h_blocked(q, now)
-        and (not q or pool.weekly_slack(q, now) > 0)
-        and (not score or (r['worker'] not in ('terra', 'nemotron-vl', 'luna') and r.get('job') not in ('vision', 'batch')))
-        and (r.get('level') != 'low' or (not score and (anc or role in ('gatherer', 'summarizer'))))
-        and (not step['sensitive'] or trusted(r))
-        and (not step['write_paths'] or r.get('tools', 'tools') == 'tools')
-        and (role != 'critic' or not author_vendors or (r.get('vendor') and r['vendor'] not in author_vendors))
-        and (role != 'critic' or not WEAK_CRITIC.search(r.get('weakness', '')))
-        and (allow or not any(EXTREME.search(r.get(k, '')) for k in ('worker', 'model', 'id', 'trap')))
-        and (allow or px.get(r['worker'], 0 if pool.is_free(r) else math.inf) <= px.get(parent_worker, math.inf))]
-    elig = [r for r in elig if r['worker'] != parent_worker] or elig
-    if prefer_medium and any(r.get('level') == 'medium' and r['worker'] in px for r in elig):
-        elig = [r for r in elig if r.get('level') != 'high' or r['worker'] in px]
-    jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',), 'quoter': ('describe',)}.get(role, (role,))
-    return max(elig, key=lambda r: (
-        r['worker'] not in unreliable and not pen.get(r['worker']), -pen.get(r['worker'], 0),
-        prefer_medium and r.get('level') == 'medium', r.get('job', jobs[0]) in jobs, anc * (2 * (r.get('level') == 'low') + pool.is_free(r)),
-        bn(r) >= 0 if score else True, pool.number(pl(r).get('used_pct'), 0.0) < 75.0,
-        bn(r), pool.weekly_slack(pl(r), now), -px.get(r['worker'], math.inf) if prefer_medium else 0,
-        pool.is_free(r) == (score is None)), default={})
 def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None, benchmarks_path=None, now=None, today=None):
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, anc = graph(spec, root)
     catalog = workers.catalog() if candidates is None else list(candidates)
-    med = {r['work'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True) if r['level'] == 'medium'}
+    levels = {r['work']: r['level'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True)}
     path = Path(benchmarks_path) if benchmarks_path is not None else root / 'core/benchmarks.txt'
     metrics = (workers.table(path) or pool.read_table(path, skip_comments=True)) if path.is_file() else []
     eff = {r['worker']: r.get('level') for r in catalog}
@@ -90,16 +60,28 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     calls = pool.worker_calls(state)
     src = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
     unrel = Counter(c['route'] for c in calls if c['status'] != 'ok') - Counter(c['route'] for c in calls if c['status'] == 'ok')
-    avail = pool.rank_candidates(catalog, pools := pool.load_pools(state / 'pools.tsv'), pool.active_pools(state / 'active_workers'), now)
+    pools = pool.load_pools(state / 'pools.tsv')
+    busy = pool.active_pools(state / 'active_workers')
+    available = pool.rank_candidates(catalog, pools, busy, now)
+    available_names = {r['worker'] for r in available}
+    ordered = available + [r for r in catalog if r['worker'] not in available_names]
     pen = score.penalties(state / 'delegations.tsv')
     for sid, step in steps.items():
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
             _, c, step['sensitive'] = material(step, root)
+            work = next((value for value in (step.get('work'), c.get('work'), spec.get('work'))
+                         if value is not None), None)
+            if work is not None and (not isinstance(work, str) or work not in levels):
+                raise ValueError(f"{sid}: work {work!r} is not in core/levels.txt (valid: {', '.join(sorted(levels))})")
+            if c and not step.get('task'):
+                step['task'] = c['sections'].get('Context') or c.get('goal') or '-'
             authors = {steps[d].get('vendor') for d in anc[sid]} | {step.get('author_vendor')}
-            route = choose(step, authors - {None, '', '-'}, avail, bm, unrel, parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
-                prefer_medium=(step.get('work') or c.get('work') or spec.get('work')) in med, pools=pools, now=now, penalties=pen)
-            seconds, tokens = (60, 20000) if step['role'] == 'critic' else (180, 45000)
+            route, reason, top, rejected = choose_ranked(step, authors - {None, '', '-'}, ordered, bm, unrel,
+                parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
+                prefer_medium=levels.get(work) == 'medium', pools=pools, now=now, penalties=pen, busy=busy)
+            step.update(reason=reason, candidates=top, rejected=rejected)
+            seconds, tokens = _base_estimate(step, c)
         est = pool.estimate((step['role'], route.get('worker', step['kind'])), src, seconds, tokens)
         expect_s = est['p50_s']
         cap_s = max(int(round(est['p80_s'])), int(round(expect_s * 1.5)), expect_s + 60)
@@ -243,7 +225,7 @@ def cli(argv, runner, roles, works):
         elif a.diff: print(diff_plan(a.target, a.apply_calibration, state_dir=state))
         elif a.target and not a.apply_calibration:
             raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
-            print(format_plan(build_plan(json.loads(raw), state_dir=state)))
+            print(format_plan(build_plan(json.loads(raw), state_dir=state), details=True))
         else: p.error('provide a spec file or use --diff [plan_id]')
     except (OSError, ValueError, KeyError) as error: p.error(str(error))
     return 0

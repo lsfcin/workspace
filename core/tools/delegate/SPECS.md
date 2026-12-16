@@ -17,3 +17,25 @@
 - **Background tasks only:** run async workers via the harness's native background-task / subagent mechanism, **never** via raw shell `&` (a silent worker death leaves the orchestrator stalled).
 - **EXTREME COST routes (`gpt-6.2-astra`, `fable` / Opus-max):** marked `EXTREME COST` in `core/workers.txt`; excluded from automatic `produce.py:ladder()` routing and allowed only via explicit `--only` with Lucas's OK.
 - **Orchestration & evidence ranking:** see [`core/skills/orchestrate.md`](../../skills/orchestrate.md) and [`orchestration-ranking.md`](orchestration-ranking.md).
+
+## Minimal contract example
+
+Validate any contract before dispatching (`0` tokens): `core/run tools/delegate/ask --validate <contract.md>` (or generate one with `core/run tools/delegate/ask run --task "<goal>" --role coder --write <path> --check "<cmd>" --emit`).
+
+```markdown
+---
+goal: Short, testable goal
+work: draft
+role: coder
+return: artifact
+budget_tokens: 75000
+read_paths:
+  - path/to/file.py
+write_paths:
+  - path/to/file.py
+checks:
+  - pytest -q path/to/test_file.py
+---
+## Context
+Describe the change, constraints, and acceptance oracle concisely.
+```

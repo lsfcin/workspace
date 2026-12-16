@@ -112,6 +112,18 @@ Three rules: **name the question the file answers, not its topic** — a topic m
 
 Unbounded reads of long `.md` files serve a deterministic LOD outline (`core/hooks/read/md_lod.py`) before full text. Write so the outline answers *open or skip*: keep `##`/`###` sections under ~80 lines (avoid flat walls), put the verdict or scope in the first non-blank sentence under each heading (the line `md_lod.py` hoists), and use `> routing: summary` on homogeneous catalog `CONTEXT.md` directories. Checked advisory by `entropy_size.lod_outline_signals`.
 
+## Capability ontology
+
+WOS records thinking capacity, benchmark quality, and hard capabilities as independent layers.
+
+- **Thinking capacity** uses `low`, `medium`, and `high`. [Core levels](levels.txt) define the levels.
+- **Quality by domain** uses `general`, `code`, `terminal`, `tools`, `analysis`, `docs`, `research`, `reasoning`, and `review`. [Core benchmarks](benchmarks.txt) record quality on these axes.
+- **Hard capabilities** determine route eligibility. Each field holds comma-separated tokens or `-` for none.
+  - Model `caps` permits `vision`, `image-gen`, `code`, `multi-file`, and `long-context`. [Model catalog](models.txt)
+  - Worker `env` permits `shell`, `loopback`, and `heavy-ram`. [Worker catalog](workers.txt)
+
+The benchmark axis `code` measures quality. The model capability `code` declares eligibility for work that requires it.
+
 ## Vocabulary
 
 **workspace-os** is also written `wos` · `WOS` · `w-os` · `W-OS`; **craft flow** means the `/craft` skill and `core/flows/craft/`; **Front** is a top-level workstream in `ROADMAP.md`. **Neither a Front number nor a bug number is a citable identifier** — closed items are deleted, so the number is a dead pointer the day the work lands. Numbering is legal only inside `ROADMAP.md` / `ROADMAP-<name>.md` and in commit messages; **a bug id is never reused** (ruled 2026-08-31), new ids are durable names `b<YYYYMMDD>-<name>`, and a bug cited outside its list is named by id.

@@ -171,7 +171,15 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
         code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write, **metadata)
     else:
         code, text = 127, f'{harness} not found (${PLACES[harness][0]}, PATH, app place)'
-    result = Result(worker, model, classify(code, text), text.strip(), round(time.monotonic() - start, 1), *usage)
+    status, text = classify(code, text), text.strip()
+    exit_code = 128 - code if code < 0 else code
+    failure = {137: 'SIGKILL/OOM possible', 143: 'SIGTERM/interrupted'}.get(exit_code)
+    if status != 'ok' and failure:
+        note = (f'{failure}. worker_guard RAM cap is {worker_guard.MEM_MAX_MB} MB by default '
+                f'({worker_guard.MEM_HARD_MAX_MB} MB max). Set WOS_WORKER_MEM_MB or move heavy '
+                'browser/Blender checks to the orchestrator.')
+        text = f'{text}\n{note}'.lstrip()
+    result = Result(worker, model, status, text, round(time.monotonic() - start, 1), *usage)
     if result.status != 'busy':
         record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
     return result

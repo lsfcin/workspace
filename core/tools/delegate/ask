@@ -2,7 +2,7 @@
 import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-import delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
+import contract_check, delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
 from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402
 tool_law.require('delegate')
@@ -108,7 +108,7 @@ def run_step(step, root):
     try:
         check_step_payload(step, text, contract, source_file, row, root, sensitive, plan.trusted)
         with sandbox.worker_env():
-            code = main(['--only', route, '--role', role, '-'], text, call, root, sensitive)
+            code = main(['--only', route, '--role', role, *([] if contract else ['--raw']), '-'], text, call, root, sensitive)
     except SystemExit as error:
         code = error.code
         if isinstance(code, str):
@@ -131,7 +131,7 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
     p.add_argument('--out', help='write the answer here')
     p.add_argument('--only', choices=catalog)
     p.add_argument('--role', choices=['-', *sorted(ROLES)], default='-')
-    for flag in ('--debate', '--list', '--check', '--quota'): p.add_argument(flag, action='store_true')
+    for flag in ('--debate', '--list', '--check', '--quota', '--validate', '--raw'): p.add_argument(flag, action='store_true')
     feedback = p.add_mutually_exclusive_group()
     feedback.add_argument('--rate', nargs='+', metavar='ARG', help='ROW (+1|-1|0) [REASON], with a line number or last')
     feedback.add_argument('--waive', nargs='+', metavar='ARG', help='ROW [REASON], waive a delegation row')
@@ -167,8 +167,14 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
             else:
                 file = require_file_path(pathlib.Path(a.prompt), explicitly_local(rows))
                 prompt = file.read_text(encoding='utf-8')
+        if a.validate:
+            code, msg = contract_check.validate_cli(prompt, works(), set(ROLES), root, local=explicitly_local(rows))
+            print(msg, file=sys.stderr if code else sys.stdout); return code
         if delegation.is_contract(prompt):
             return contract_reply(prompt, rows, a.out, admitted, root, sensitive)
+        if not a.raw and (why := contract_check.looks_like_contract(prompt, a.role)):
+            print(f'delegate: refused headerless contract ({why}). Add --- YAML frontmatter --- (core/tools/delegate/SPECS.md), build via ask run --task "<goal>" --role coder --emit, or pass --raw.', file=sys.stderr)
+            return 1
         if a.debate:
             who, answer = debate(prompt, rows, admitted)
         else:

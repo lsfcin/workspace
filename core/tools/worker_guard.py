@@ -29,7 +29,8 @@ GRACE_S = 5   # a worker past its deadline gets this long after SIGTERM to flush
 MAX_LIVE = 4          # workers alive at once on this machine, every session counted
 MEM_FLOOR_MB = 2048   # MemAvailable below this, plus RESERVE_MB per live worker, refuses the spawn
 RESERVE_MB = 512
-MEM_MAX_MB = 2048     # the cgroup's ceiling for one worker and all it spawns; past it the kernel kills it
+MEM_MAX_MB = 2048     # default cgroup ceiling for one worker and its descendants
+MEM_HARD_MAX_MB = 6144
 BUSY = 75             # EX_TEMPFAIL: no worker was started, try later
 BUSY_PREFIX = 'worker_guard: busy: '
 
@@ -59,6 +60,22 @@ def memory(field: str = 'MemAvailable') -> int | None:
     except OSError:
         pass
     return None
+
+
+def mem_limit_mb(requested_mb: int | None = None, *, mem_available_fn=memory, live_count: int = 1) -> int:
+    """Raise the default scope ceiling only when the host has enough available RAM."""
+    if requested_mb is None:
+        try:
+            requested_mb = int(os.environ.get('WOS_WORKER_MEM_MB', '0'))
+        except ValueError:
+            return MEM_MAX_MB
+    if requested_mb <= MEM_MAX_MB:
+        return MEM_MAX_MB
+    avail = mem_available_fn('MemAvailable')
+    if avail is None:
+        return MEM_MAX_MB
+    headroom = (avail - MEM_FLOOR_MB) // max(1, live_count)
+    return max(MEM_MAX_MB, min(int(requested_mb), MEM_HARD_MAX_MB, headroom))
 
 
 AGENTS = ('claude', 'codex', 'opencode', 'gemini', 'agy')   # a CLI's process name, as /proc spells it
@@ -169,7 +186,8 @@ def _stop_guard(proc, pipe) -> None:
 
 
 def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
-          worker: str = '', pool: str = '', harness: str = '', vendor: str = '') -> tuple[int, str, str]:
+          worker: str = '', pool: str = '', harness: str = '', vendor: str = '',
+          mem_mb: int | None = None) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) of `cmd` run under the guard, or (BUSY, '', why) when admission
     refuses. The one door every worker goes through."""
     with ExitStack() as release:
@@ -178,7 +196,11 @@ def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
             if slot is None:
                 return _refuse(refusal)
             release.callback(slot.unlink, missing_ok=True)
-            scope = contain(timeout + 2 * GRACE_S, MEM_MAX_MB)
+            # Admission reaped stale slots and already created this slot for an unpooled call.
+            # Exclude it here and count the incoming worker once, regardless of its pool.
+            live_slots = sum(path != slot for path in SLOTS.glob('*'))
+            live_count = len(registry._reap(ACTIVE)) + live_slots + 1
+            scope = contain(timeout + 2 * GRACE_S, mem_limit_mb(mem_mb, live_count=live_count))
             read, write = os.pipe()
             try:
                 pipe = release.enter_context(os.fdopen(write, 'wb', buffering=0))
@@ -207,4 +229,5 @@ def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
 
 if __name__ == '__main__':
     fd = int(sys.argv[1])
-    sys.exit(guard(fd, int(sys.argv[2]), sys.argv[4:], scoped=sys.argv[3] == '--scope') if os.read(fd, 1) else 137)
+    code = guard(fd, int(sys.argv[2]), sys.argv[4:], scoped=sys.argv[3] == '--scope') if os.read(fd, 1) else 137
+    sys.exit(128 - code if code in (-signal.SIGKILL, -signal.SIGTERM) else code)
