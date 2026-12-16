@@ -75,10 +75,12 @@ pre	write	40	facade/facade-gate.py	blocks	facade-discipline
 pre	write	45	brain/memory-gate.py	blocks	memory-gate
 pre	write	50	checks/issues-gate.py	blocks	issues-gate
 pre	write	60	read/spec-read-gate.py	blocks	spec-read-gate
-pre	other	10	checks/plan-gate.py	blocks	plan-gate
 post	shell	10	checks/web-retry.py	informs	web-retry
 post	shell	20	git/dirt.py	informs	branch-lock
 post	shell	30	read/context-tracker.py	informs	subtree-read-tracking
+post	shell	40	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 post	write	10	checks/retired-gate.py	informs	retired-tokens
+post	write	20	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 post	read	10	facade/facade-tracker.py	informs	facade-discipline
 post	read	20	read/context-tracker.py	informs	subtree-read-tracking
+post	read	30	checks/orchestrate-reminder.py	informs	orchestrate-reminder

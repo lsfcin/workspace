@@ -5,6 +5,7 @@ from collections import Counter; from contextlib import nullcontext, suppress
 from graphlib import TopologicalSorter; from pathlib import Path
 import delegation, plan_render, pool, score, workers
 SENSITIVE = re.compile(r'(?i)(?:^|[\W_])(?:cnpq|lgpd|cpf|cnpj|pii|segredos?|\.env|confiden\w*|sens[ií]ve\w*|sensitive)(?:$|[\W_])')
+WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')  # a models.txt weakness that rules a model out of review
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 def graph(spec, root):
     """Return steps in topological order and the ancestors of each step."""
@@ -57,6 +58,7 @@ def choose(step, author_vendors, candidates, benchmarks, unreliable, *, parent_w
                 and (not step['sensitive'] or trusted(r))
                 and (not step['write_paths'] or r.get('tools', 'tools') == 'tools')
                 and (role != 'critic' or not author_vendors or (r.get('vendor') and r['vendor'] not in author_vendors))
+                and (role != 'critic' or not WEAK_CRITIC.search(r.get('weakness', '')))
                 and (allow or not any(EXTREME.search(r.get(k, '')) for k in ('worker', 'model', 'id', 'trap')))
                 and (allow or prices.get(r['worker'], 0 if pool.is_free(r) else math.inf) <= prices.get(parent_worker, math.inf))]
     eligible = [r for r in eligible if r['worker'] != parent_worker] or eligible
@@ -105,6 +107,14 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     plan['plan_id'] = f'{now:%Y%m%d-%H%M%S}-' + hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
     pool.save_text(state / 'plans' / (plan['plan_id'] + '.json'), json.dumps(plan, indent=2, ensure_ascii=False) + '\n')
     return plan
+def task_spec(task, role='coder', writes=(), checks=()):
+    """A one-step plan spec for `ask run --task`. --write paths make an artifact contract, which needs --check."""
+    if not task.strip(): raise ValueError('--task needs a description')
+    goal, step = task.strip().splitlines()[0][:120], {'id': 'T1', 'role': role, 'write_paths': list(writes)}
+    if not writes: return {'goal': goal, 'steps': [{**step, 'task': task}]}
+    if not checks: raise ValueError('--write makes an artifact: add --check "<command>" so the result is held to something')
+    head = json.dumps({'goal': goal, 'work': 'draft', 'role': role, 'return': 'artifact', 'write_paths': list(writes), 'checks': list(checks)}, ensure_ascii=False)
+    return {'goal': goal, 'steps': [{**step, 'contract': f'---\n{head}\n---\n## Context\n{task}\n'}]}
 def _load(state, plan_id):
     folder = state / 'plans'
     if plan_id is not None and not re.fullmatch(r'[A-Za-z0-9_-]+', plan_id):
@@ -179,12 +189,20 @@ format_plan = plan_render.format_plan
 def cli(argv, runner):
     command, *args = argv
     parser = argparse.ArgumentParser(prog=f'ask {command}')
-    parser.add_argument('target', nargs='?' if command == 'plan' else None)
+    parser.add_argument('target', nargs='?' if command in ('plan', 'run') else None)
+    if command == 'run':
+        parser.add_argument('--task'), parser.add_argument('--role', default='coder', choices=['coder', 'gatherer', 'critic'])
+        parser.add_argument('--write', action='append', default=[]), parser.add_argument('--check', action='append', default=[])
     for flag, kw in (('--diff', dict(action='store_true')), ('--apply-calibration', dict(action='store_true')), ('--waive', dict(nargs='?', const='*'))) if command == 'plan' else (
             ('step_id', dict(nargs='?')), ('--dry-run', dict(action='store_true')), ('--waive', dict(action='store_true'))):
         parser.add_argument(flag, **kw)
     a, state = parser.parse_args(args), Path(os.environ.get('WOS_DELEGATE_STATE', pool.STATE))
     try:
+        if command == 'run' and a.task:
+            if a.target: parser.error('--task builds its own plan; drop the plan_id')
+            a.target = build_plan(task_spec(a.task, a.role, a.write, a.check), state_dir=state)['plan_id']
+            print(f'plan: {a.target}')
+        elif command == 'run' and not a.target: parser.error('provide a plan_id or --task')
         if command == 'run':
             if a.waive: print('waived: ' + ', '.join(waive_plan(a.target, a.step_id, state_dir=state))); return 0
             run = run_plan(a.target, a.step_id, dry_run=a.dry_run, state_dir=state, runner=runner)

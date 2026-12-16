@@ -26,6 +26,11 @@
 # between parallel sessions and silently loses rows — the failure this instrument exists to avoid.
 # One line per event under PIPE_BUF is an atomic append on POSIX; the reader adds them up.
 #
+# BOUNDED. Past CAP_BYTES the store is rewritten as `day name event count` rows (one per distinct
+# triple), so `tally` reads the same totals from a few KB — it grew to 68 MB / 2.2M rows before this.
+# If even that exceeds the cap, only the newest CAP_ROWS counted rows survive. The swap is atomic; an append
+# racing it can lose a row, which is the fail-open price this file already pays.
+#
 # FAIL-OPEN, ALWAYS. A measurement that can break a gate is worse than no measurement: every write
 # here is wrapped, and a failure costs a lost row rather than a blocked tool call.
 import os
@@ -41,6 +46,8 @@ CORE = HERE.parent
 # IT LIVES BESIDE profile.local.txt, gitignored, for that file's reason: this is per-machine state,
 # and a versioned copy would be a diff to review on every commit and a merge conflict on every pull.
 STORE = 'scoreboard.tsv'
+CAP_BYTES = 2_000_000
+CAP_ROWS = 20000
 
 
 def path() -> Path:
@@ -77,8 +84,35 @@ def record(name: str, event: str) -> None:
 		row = f'{datetime.date.today().isoformat()}\t{name}\t{event}\n'
 		with open(path(), 'a', encoding='utf-8', newline='\n') as fh:
 			fh.write(row)
+		if path().stat().st_size > CAP_BYTES:
+			compact()
 	except Exception:  # noqa: BLE001
 		return
+
+
+def _rows(target: Path):
+	"""(day, name, event, n) per line; a 3-column line is one event, a 4-column one is a compacted count."""
+	with open(target, encoding='utf-8', errors='replace') as fh:
+		for line in fh:
+			parts = line.rstrip('\n').split('\t')
+			if len(parts) == 3:
+				yield parts[0], parts[1], parts[2], 1
+			elif len(parts) == 4 and parts[3].isdigit():
+				yield parts[0], parts[1], parts[2], int(parts[3])
+
+
+def compact(store: Path = None) -> None:
+	"""Rewrite the store as one counted row per (day, feature, event), newest CAP_ROWS at most. Atomic."""
+	target = store or path()
+	sums: dict = {}
+	for day, name, event, n in _rows(target):
+		sums[(day, name, event)] = sums.get((day, name, event), 0) + n
+	keep = sorted(sums.items())[-CAP_ROWS:]
+	tmp = target.with_name(target.name + f'.{os.getpid()}.tmp')
+	with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
+		for (day, name, event), n in keep:
+			fh.write(f'{day}\t{name}\t{event}\t{n}\n')
+	os.replace(tmp, target)
 
 
 def tally(store: Path = None) -> dict:
@@ -87,15 +121,11 @@ def tally(store: Path = None) -> dict:
 	target = store or path()
 	if not target.exists():
 		return counts
-	for line in target.read_text(encoding='utf-8', errors='replace').splitlines():
-		parts = line.split('\t')
-		if len(parts) != 3:
-			continue
-		day, name, event = parts
+	for day, name, event, n in _rows(target):
 		seen = counts.setdefault(name, {'fired': 0, 'blocked': 0, 'found': 0, 'since': day})
 		seen['since'] = min(seen['since'], day)
 		if event in seen:
-			seen[event] += 1
+			seen[event] += n
 	return counts
 
 

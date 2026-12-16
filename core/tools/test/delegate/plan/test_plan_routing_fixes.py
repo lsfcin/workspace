@@ -91,3 +91,35 @@ def test_benchmark_staleness_uses_latest_date_or_mtime(tmp_path, age, date_sourc
         assert p['warnings'] == []
         assert 'Warning:' not in plan.format_plan(p)
     assert p['steps'][0]['route'] == 'sol'
+
+
+def test_critic_never_routes_to_a_model_whose_weakness_rules_it_out_of_review(tmp_path):
+    weak = 'too weak for the outside panel: wrong on midpoint shadow maps'
+    nemotron = {**route('nemotron', 'free', 'nvidia', job='critic-high'), 'level': 'high', 'weakness': weak}
+    strong = route('hydrogen', 'agy-gemini-flash', 'google', job='critic-fast', weakness='-')
+    crit = step('C', role='critic')
+    assert make_plan(tmp_path, [nemotron, strong], crit)['steps'][0]['route'] == 'hydrogen'
+    assert make_plan(tmp_path, [nemotron], crit)['steps'][0]['route'] == '-'
+    # the weakness only bars review: the same row still takes a coder step
+    assert make_plan(tmp_path, [nemotron], step('A'))['steps'][0]['route'] == 'nemotron'
+
+
+def test_task_spec_builds_a_one_step_plan_the_planner_accepts(tmp_path):
+    spec = plan.task_spec('summarise the gate\nwith detail', 'gatherer')
+    assert spec['goal'] == 'summarise the gate' and spec['steps'] == [
+        {'id': 'T1', 'role': 'gatherer', 'write_paths': [], 'task': 'summarise the gate\nwith detail'}]
+    built = make_plan(tmp_path, [route('glm', 'free', 'zhipu')], *spec['steps'])
+    assert built['steps'][0]['route'] == 'glm' and (tmp_path / 'plans' / f'{built["plan_id"]}.json').is_file()
+
+
+def test_task_spec_with_write_makes_an_artifact_contract(tmp_path):
+    with pytest.raises(ValueError, match='--check'):
+        plan.task_spec('edit it', 'coder', ['core/x.py'])
+    with pytest.raises(ValueError, match='--task'):
+        plan.task_spec('  ')
+    spec = plan.task_spec('edit it', 'coder', ['core/x.py'], ['pytest -q'])
+    contract = spec['steps'][0]['contract']
+    parsed = plan.delegation.parse(contract)
+    assert (parsed['return'], parsed['write_paths'], parsed['checks'], parsed['role']) == ('artifact', ['core/x.py'], ['pytest -q'], 'coder')
+    built = make_plan(tmp_path, [route('sol', 'codex', 'openai')], *spec['steps'])
+    assert built['steps'][0]['route'] == 'sol'

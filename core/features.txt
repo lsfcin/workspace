@@ -1,106 +1,24 @@
 # Toggleable feature registry: group, enforcement, scope, switchability; answers live in `core/profile.txt` (`feature_law.py`).
 #
-# WHY THIS FILE EXISTS: the ablation bench ran once and produced no signal for exactly one reason —
-# there was no clean way to turn a single feature off. No feature in this workspace has ever been
-# measured. This file is the instrument, not a config system: it NAMES which hook/skill/tool is
-# wired and never restates the rule that hook enforces. A checker that restates the law is the
-# drift the checkers exist to catch.
-#
-# THE TWO VOCABULARIES IT RECONCILES, and it does not invent a third:
-#   SETUP.md          declares a name per install step ("what do I run")     -> the `install` column
-#   core/tools/deps.txt declares a name per dependency ("what breaks")       -> the `name` column
-# Thirteen each, four shared verbatim. Both are the wrong shape for a toggle on their own: neither
-# covers the enforcement layer, which has no install step and no dependency and is three quarters
-# of what Lucas asked to be able to switch off. So this key set is a strict superset of their union.
-#
-# Tab-separated. Columns:
-#   name         the feature's identity. Every `feature` in core/tools/deps.txt appears here.
-#                A NAME AND THE FILE IT GOVERNS CARRY THE SAME NAME (Lucas, 2026-08-17), enforced
-#                for the skills group by test_features.py: `roundup` is core/skills/roundup.md.
-#                Descriptive suffixes read well in a registry and cost a lookup at every other
-#                site, which is how `craft-flow` came to name a file called loops.md whose flow
-#                was called craft — one feature, three spellings, none of them wrong alone.
-#   group        hooks | tools | skills | agents | flows | norms — the tree's own layers, so a
-#                feature is findable by opening a directory. A feature may be a COMBINATION,
-#                written with `+`: `latex` is a pre-commit gate plus the tool family that gate
-#                calls. The five groups this replaced (2026-08-17) named `capabilities`,
-#                `context-tree` and `brain`, none of which is a directory — every wired row in
-#                the latter two pointed into core/hooks/, so the claim written HERE that the
-#                groups matched the tree died to one `ls core/`. `norms` is the only layer with
-#                no code: rules obeyed rather than enforced, the INDUCED half of the line whose
-#                ENFORCED half is file_law.py / schema_law.py / feature_law.py.
-#   runs         automatic | on-demand — WHO STARTS IT. An automatic feature fires unbidden and so
-#                has a moment; an on-demand one waits to be called and has none. Added 2026-08-18
-#                because this file carried one column where it had two facts: `enforcement: none`
-#                meant BOTH "fires by itself and applies no pressure" and "you call it", and that
-#                ambiguity made a reader of this very registry report the capability half of the
-#                workspace as dead weight. DO NOT DERIVE IT FROM `enforcement` — eleven rows cross,
-#                and they are the reason the column exists: six are automatic and enforce nothing
-#                (rtk-compaction, subtree-read-tracking, precompact-wipe, brain-attention,
-#                opencode-plugin, and caveman, which activates itself from a SessionStart hook);
-#                four are on-demand and still push (crowding-limit, context-head-budget,
-#                declared-deps, diagram). The subcategory of an on-demand
-#                feature is its `group` and no third column is needed: a skill is typed as /name,
-#                a tool is called by path. Named `automatic`/`on-demand` rather than
-#                `passive`/`active` because this registry's other job is saying which features are
-#                switched ON, and "an active feature" would be ambiguous at every other site.
-#   install      the SETUP.md step that installs it, or - . Every `> feature:` name in SETUP.md
-#                appears in this column. THIS IS THE JOIN: three files, one vocabulary.
-#   enforcement  blocks | warns | generates | advises | none — how hard it pushes, once something
-#                has started it. Orthogonal to `runs` above, which says what starts it.
-#   scope        general | lucas . IS THE CAPABILITY GENERIC? Not "is the content Lucas's" — read
-#                the `buys` sentences and nearly all of them are written for anyone, because a
-#                Google account, a Telegram bot and a set of goal files are CONFIG, not capability.
-#                The column claimed until 2026-09-15 to be "what the public sync is allowed to
-#                copy", and answering that question with this one would have stripped a student's
-#                clone of caveman, the skill wrappers, the OAuth and the link shortener. Privacy is
-#                a fact about CONTENT — brain/, branches/, academy/, models/, segredos.env, and the
-#                floor of what git tracks at all — and that is where the sync reads it.
-#                NO ROW IS `lucas` TODAY, and the two that were are why: `foundry` and `iso-visual`
-#                were marked private and CROSSED ANYWAY for weeks, because this column is read by
-#                nobody in the sync — it only removes a file from the orphan list, which is the
-#                opposite of refusing it (found 2026-09-17, Lucas: "não devem ir pro público").
-#                They left the registry rather than gaining a refusal here, because a registry that
-#                crosses whole cannot name a file the clone does not have: the target's own suite
-#                refuses that commit, correctly. The cost is that all three lost their switch, and
-#                ISSUES.md carries the fix — filter this file as it crosses, and give them back.
-#   wired        path of the file that calls feature_law.is_enabled(), or `n/a <reason>`, or - .
-#                COMMA-SEPARATED when the feature spans layers, and the plural is load-bearing
-#                rather than tidy: `latex` is a pre-commit gate AND the tool family that gate
-#                calls, so a switch that stopped only the tool would leave the gate reading the
-#                tool's refusal as a violation and BLOCK the commit it was meant to relax.
-#                A `-` IS A FINDING, counted by `core/tools/wos/features --findings`: a feature
-#                that cannot be switched off is entangled with the workspace rather than sitting on
-#                it, and the target for that count is ZERO.
-#                `n/a` means NO IN-PROCESS SWITCH, never "exempt" — the feature is still ablatable,
-#                by building a clone variant without it (core/SPECS.md § AD-14). A row is n/a only
-#                because a switch CANNOT exist, never because wiring one is work: the two carrying
-#                it are a GitHub credential and a NetworkManager profile, machine state a SETUP.md
-#                step installs and no code here authors. Wiring one would mean claiming a switch
-#                that cannot revoke what it names. They keep their row because the SETUP join
-#                above requires one, so deleting the row would break the join, not pay the debt.
-#                Do not hide the count by claiming a row is wired when it is not. The honesty test
-#                in test_features.py is a BEHAVIOURAL CHECK: it runs the feature both ways and
-#                fails unless the observable changes. A grep for the name would pass on a guard in
-#                an unreachable branch, and would force one call site per row — which is why the
-#                whole skills group shares one wiring point in the mirror.
-#   ships        the rest of the tree the switch cannot run without — comma-separated, `*` allowed,
-#                `-` meaning "exactly what `wired` already says". Added 2026-09-16, because `wired`
-#                names the SWITCH and not the FEATURE: `caveman` is one config.js and thirty-six
-#                other files, and the public sync read that as thirty-six files nothing could say a
-#                purpose for. Write only what is NOT already derivable — a `.pyi`, a CONTEXT.md, an
-#                imported sibling and a data file named by a literal are all followed automatically
-#                (core/tools/wos/publish/crossing.py), and restating one here is the drift these
-#                checks exist to catch. A file left in no row's `ships` is the audit list the
-#                cutting campaign reads, so leaving it out is an ANSWER, not an omission.
-#   needs        features this one cannot work without, comma-separated, or - . Added 2026-09-26:
-#                pdf-twin-reads refused every PDF on a clone whose `pdf` was off (no twin could be made)
-#                and blocked forever with subtree-read-tracking off (no read could unlock it). A feature
-#                whose need is off is off itself — feature_law.is_enabled follows this column.
-#   buys         one sentence: what it is for and what it buys you. Required, because nobody
-#                accepts an enforcement layer they cannot see the value of, and writing this
-#                sentence per feature is itself an audit of whether the feature earns its place.
-#
+# An instrument, not a config system: it NAMES what is wired and never restates the rule a hook enforces
+# (a checker that restates the law is the drift checkers exist to catch). Tab-separated columns:
+#   name         identity; a name and the file it governs carry the SAME name (`roundup` = skills/roundup.md).
+#                Every `feature` in core/tools/deps.txt appears here.
+#   group        hooks | tools | skills | agents | flows | norms (the tree's layers); `+` joins a combination.
+#                `norms` = rules obeyed, not enforced.
+#   runs         automatic | on-demand — WHO STARTS IT. Not derivable from `enforcement` (11 rows cross).
+#   install      the SETUP.md step that installs it, or - . Every `> feature:` in SETUP.md appears here (the join).
+#   enforcement  blocks | warns | generates | advises | none — how hard it pushes once started.
+#   scope        general | lucas — is the CAPABILITY generic? Not the public-sync filter (that reads content
+#                privacy); no row is `lucas` today.
+#   wired        file calling feature_law.is_enabled(), comma-separated across layers, `n/a <reason>` (no
+#                in-process switch possible; still ablatable via a clone variant, SPECS.md § AD-14), or - .
+#                A `-` is a finding (`tools/wos/features --findings`); target is ZERO. test_features.py runs
+#                each feature both ways and fails unless the observable changes.
+#   ships        rest of the tree the switch needs (`*` allowed; `-` = what `wired` says). Write only what
+#                crossing.py cannot derive; a file in no row's `ships` is the cutting campaign's audit list.
+#   needs        features this one cannot work without, or - ; is_enabled follows it (off need = off feature).
+#   buys         one sentence: what it is for. Required — writing it audits whether the feature earns its place.
 name	group	runs	install	enforcement	scope	wired	ships	needs	buys
 context-chain	hooks	automatic	-	blocks	general	core/hooks/read/context-gate.py,core/hooks/read/bash-context-gate.py	core/hooks/read/context_inject.py	subtree-read-tracking	An agent cannot touch a file in a subtree it has not oriented in, including through cat and grep, so it arrives knowing the neighbourhood instead of guessing from a filename
 interface-first-reads	hooks	automatic	-	blocks	general	core/hooks/read/pre-read.py	core/hooks/read/code_lod.py,core/hooks/read/lod_extractors.py,core/hooks/read/lod_tabular.py	subtree-read-tracking	Unbounded reads of code and tabular files (.py, .js, .ts, .tsx, .jsx, .dart, .tex, .csv, .tsv) are transparently rewritten on-demand to a deterministic rich interface (header, imports, types, constants, signatures, line ranges, doc/comments) in wos-lod/, avoiding retries and disk stubs
@@ -121,7 +39,7 @@ citation-gate	hooks	automatic	-	blocks	general	core/hooks/checks/citation-gate.p
 memory-gate	hooks	automatic	-	blocks	general	core/hooks/brain/memory-gate.py	-	-	An agent files a fact with its owner, never in a store: a harness memory store is refused, brain/INBOX.md accepts only deletions from an agent, and either refusal and handed the norm, SPECS, list or CONTEXT.md that owns the fact
 issues-gate	hooks	automatic	-	blocks	general	core/hooks/checks/issues-gate.py	-	-	An issue cannot be flipped to FIXED without a matching regression test, so "it works now" stops being a claim and becomes a file
 spec-read-gate	hooks	automatic	-	blocks	general	core/hooks/read/spec-read-gate.py	-	-	Editing a module with a locked contract requires having read that contract this session
-plan-gate	hooks	automatic	-	blocks	general	core/hooks/checks/plan-gate.py	-	-	Subagents and delegate/ask require an active ask plan or user waiver before running, so delegation routes through pool-paced plans across harnesses
+plan-gate	hooks	automatic	-	blocks	general	core/hooks/checks/plan-gate.py	-	-	delegate/ask requires an active plan or waiver (native subagents pass), so delegation routes through pool-paced plans across harnesses
 heredoc-gate	hooks	automatic	-	warns	general	core/hooks/checks/heredoc-gate.py	-	-	Warns when a file is written through a bash heredoc, which is the one path that bypasses every edit-time gate
 lut-redirect	hooks	automatic	-	advises	general	core/hooks/checks/lut-redirect.py	-	-	Points broad searches and large reads to workspace lookup tables, the state snapshot, or a line range
 web-retry	hooks	automatic	-	advises	general	core/hooks/checks/web-retry.py	-	-	A curl or wget that failed hands the agent the next things to try (browser User-Agent, AIA intermediate, mirror), so a first failure stops reading as an unreachable site
@@ -149,7 +67,7 @@ pr-reminder	hooks	automatic	-	advises	general	core/hooks/session/reminders.py	-	
 close-report	hooks	automatic	-	advises	general	core/hooks/session/close-report.py	core/tools/wos/session/trace	-	After roundup, the end-of-turn hook shows Lucas what the session cost by model, what it spawned, where its clock went and which handoffs it left, on a channel the model never reads; it asks the agent once when an edited repository got no handoff block
 bot	tools	on-demand	bot	none	general	code/aiwbot/frontend/bot.py,code/aiwbot/frontend/inbox.py	code/aiwbot/*	-	A chat is the away-from-PC front door to this workspace: a thought lands in brain/INBOX.md instead of in a chat app, and a coding agent is driven from the same thread. One process, so one switch — `wired` names both the start and the capture, because a switch that stopped only one would leave the other reachable in a bot that is meant to be off
 context-meter	hooks	automatic	-	advises	general	core/hooks/session/context-meter.py	-	-	Says once per threshold what the next turn costs, so a session crosses into an expensive band knowingly rather than by drift
-orchestrate-reminder	hooks	automatic	-	advises	general	core/hooks/session/context-meter.py	core/tools/wos/take	-	Reminds on turn 1 and at repo take when multi-step work should load /orchestrate before reading code
+orchestrate-reminder	hooks	automatic	-	advises	general	core/hooks/session/context-meter.py,core/hooks/checks/orchestrate-reminder.py	core/tools/wos/take	-	Reminds on turn 1 and at repo take when multi-step work should load /orchestrate before reading code, and nudges via PostToolUse when inline calls pile up
 statusline	hooks	automatic	-	none	general	core/hooks/session/statusline.py	-	-	The continuous half of the meter beside it: context and its per-turn trend are on screen the whole time, drawn outside the conversation so watching the window fill costs no tokens at all
 downloads	hooks	automatic	-	advises	general	core/hooks/session/downloads.py	-	-	When a prompt says it downloaded something, the files that landed in the last half hour are already named, so the session reads the file instead of hunting three folders for it
 precompact-wipe	hooks	automatic	-	none	general	core/hooks/session/precompact-wipe.py	-	-	Clears the CONTEXT.md seen-markers before a compaction, so the chain is re-read by a session that no longer remembers reading it

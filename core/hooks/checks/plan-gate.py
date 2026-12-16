@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# PreToolUse (shell, other) — block subagents and delegate/ask without an active ask plan or waiver.
+# PreToolUse (shell) — block paid delegate/ask calls without a recent active ask plan or waiver; native subagents pass.
 import csv
+import datetime as dt
 import json
 import os
 import shlex
@@ -12,7 +13,9 @@ import feature_law  # noqa: E402
 from hook_input import capability, command_only, parse_stdin  # noqa: E402
 from platform_law import WORKSPACE_ROOT, session_state  # noqa: E402
 
-SUBAGENT_TOOLS = {'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow'}
+# Native subagents (agent, task, invoke_subagent, spawn_agent, run_workflow, swarm) are NOT gated: they cost no
+# external quota, and refusing them pushed sessions back to inline work. Only `delegate/ask` spends a pool.
+PLAN_MAX_AGE = dt.timedelta(hours=12)  # an older plan is history, not this session's plan
 EXEMPT_SUBCMDS = {'plan', 'run'}
 EXEMPT_FLAGS = {'--list', '--check', '--quota', '--score', '--rate', '--waive', '--help', '-h'}
 
@@ -54,17 +57,11 @@ def _gated_ask(command: str) -> bool:
 
 
 def _gated_target(tool: str, tool_input: dict) -> str:
-	"""Return a human label if this call is a subagent or delegate/ask, else ''."""
-	cap = capability(tool, tool_input)
-	if cap == 'shell':
-		cmd = str(tool_input.get('command') or tool_input.get('cmd') or '')
-		return 'delegate/ask' if _gated_ask(cmd) else ''
-	tool_l = tool.strip().lower()
-	if tool_l in SUBAGENT_TOOLS:
-		return f'subagent ({tool})'
-	if tool_l == 'swarm' and str(tool_input.get('action') or '').strip().lower() == 'add':
-		return 'subagent (swarm)'
-	return ''
+	"""Return 'delegate/ask' if this call is a gated external delegation, else ''."""
+	if capability(tool, tool_input) != 'shell':
+		return ''
+	cmd = str(tool_input.get('command') or tool_input.get('cmd') or '')
+	return 'delegate/ask' if _gated_ask(cmd) else ''
 
 
 def _load_runs(state: Path) -> list[dict]:
@@ -94,11 +91,26 @@ def _valid_plans(state: Path) -> list[dict]:
 	return plans
 
 
+def _is_current(plan: dict, session_id: str) -> bool:
+	"""A plan stamped with this session's id, or — unstamped — created within PLAN_MAX_AGE."""
+	if session_id and plan.get('session_id') == session_id:
+		return True
+	if plan.get('session_id'):
+		return False
+	try:
+		made = dt.datetime.fromisoformat(str(plan['created_at']))
+	except ValueError:
+		return False
+	if made.tzinfo is None:
+		made = made.replace(tzinfo=dt.timezone.utc)
+	return dt.datetime.now(dt.timezone.utc) - made <= PLAN_MAX_AGE
+
+
 def has_active_plan_or_waiver(session_id: str, state: Path) -> bool:
 	if session_id and (session_state(f'plan_waiver_{session_id}.txt').is_file()
 	                   or (state / f'plan_waiver_{session_id}.txt').is_file()):
 		return True
-	plans = _valid_plans(state)
+	plans = [p for p in _valid_plans(state) if _is_current(p, session_id)]
 	if not plans:
 		return False
 	runs = _load_runs(state)
@@ -137,8 +149,8 @@ def main() -> int:
 	if has_active_plan_or_waiver(session_id, _state_dir()):
 		return 0
 	sys.stderr.write(
-		f'⛔ PLAN GATE — {target} blocked without an active ask plan or user waiver.\n'
-		'Create a plan first: `core/run tools/delegate/ask plan <spec.json>` '
+		f'⛔ PLAN GATE — {target} blocked without an active ask plan from the last 12 h or a user waiver.\n'
+		'Create a plan first: `core/run tools/delegate/ask run --task "<goal>"` or `ask plan <spec.json>` '
 		'(or ask Lucas for `--waive`).\n'
 	)
 	return 2

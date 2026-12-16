@@ -3,6 +3,8 @@
 
 Start research tasks with [the lead agent](agents/lead.md). See [SPECS.md](SPECS.md) for library boundaries.
 
+`agents/` = domain personas loaded as system prompts (`/research`, `/slides`). `tools/delegate/roles.txt` = one-line worker roles for `delegate/ask`.
+
 <!-- routing:start -->
 ## Routing
 

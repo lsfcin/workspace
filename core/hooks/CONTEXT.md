@@ -47,6 +47,6 @@ Tests live in `core/tools/test/workspace/gates/` and `core/tools/test/law/`. See
 | `post-merge` | — | Refresh the workspace lookup tables after a merge. |
 | `pre-commit` | — | Workspace pre-commit hook. Applied globally: git config --global core.hooksPath <this directory> |
 | `schema_law.py` | `load_law`, `load_scopes`, `load_retired`, `load_retired_exceptions` | Parser for `core/SCHEMA.md`, shared by every Level 0 check so no rule is copied twice. |
-| `scoreboard.py` | `path`, `enabled`, `record`, `tally`, `started` | Runtime event tally (`fired` / `blocked` / `found`) per feature, read by `tools/wos/features --scoreboard`. |
+| `scoreboard.py` | `path`, `enabled`, `record`, `compact`, `tally` | Runtime event tally (`fired` / `blocked` / `found`) per feature, read by `tools/wos/features --scoreboard`. |
 | `vendored.txt` | — | Third-party files we did not author, exempt from every authoring rule for the reason core/hooks/SPECS.md § Generated artifacts gives. |
 <!-- routing:end -->

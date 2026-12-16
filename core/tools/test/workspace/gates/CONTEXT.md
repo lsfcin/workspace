@@ -28,5 +28,5 @@ Rationale and the one source-reading exception: `SPECS.md`. Naming trap for git 
 | `test_bash_compact_rewrite.py` | `rtk_path` | T0 the multi-line rtk shim: it must reach lines 2+, and must never reshape shell it cannot read. |
 | `test_lut_redirect.py` | `hook`, `write_lines` | PreToolUse LUT redirects are advisory and record only actual redirects. |
 | `test_memory_gate.py` | `run` | T0 the memory gate: the workspace keeps no memory store, and a refused write is routed, not escalated. |
-| `test_plan_gate.py` | `env` | PreToolUse plan-gate: blocks subagents and delegate/ask across harnesses without an active plan or waiver. |
+| `test_plan_gate.py` | `env` | PreToolUse plan-gate: blocks delegate/ask without a recent active plan or waiver; native subagents pass. |
 <!-- routing:end -->
