@@ -1,4 +1,5 @@
 # delegation.py — delegation contract text: parse, validate, build prompts, and read/flag/cut replies. Pure: no call, no disk write.
+
 # YAML frontmatter avoids colon breakage; stable prefix (role, skills, format, task) aids caching; no self-rated confidence (lists trigger review).
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `SPECS.md` | — | How a worker runs on another harness, and the traps each call has. |
 | `ask` | — | Delegate to another vendor by prompt, contract or saved plan. |
 | `critic.py` | `needs_critic`, `critic_rows`, `critic_verdict`, `critic_prompt`, `critique` | cross-vendor pre-bring() review on the isolated sandbox copy: choose reviewers, parse strict verdicts, and verify the critic never mutates the copy or real tree. |
-| `delegation.py` | `is_contract`, `load_roles`, `resolve_skill`, `render_contract`, `sections` | delegation contract text: parse, validate, build prompts, and read/flag/cut replies. Pure: no call, no disk write. YAML frontmatter avoids colon breakage; stable prefix (role, skills, format, task) aids caching; no self-rated confidence… |
+| `delegation.py` | `is_contract`, `load_roles`, `resolve_skill`, `render_contract`, `sections` | delegation contract text: parse, validate, build prompts, and read/flag/cut replies. Pure: no call, no disk write. |
 | `orchestration-ranking.md` | — | Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<100k target / 130k hard). |
 | `plan.py` | `graph`, `workspace_path`, `material`, `trusted`, `choose` | plan, execute and calibrate delegation from local tables. |
 | `plan_render.py` | `format_tok`, `format_eta`, `format_plan` | compact markdown rendering for delegation plans. |
