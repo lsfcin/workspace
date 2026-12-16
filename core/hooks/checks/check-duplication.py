@@ -12,6 +12,7 @@ from platform_law import rel as _rel  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import feature_law  # noqa: E402
+from file_law import is_vendored  # noqa: E402
 
 MIN_TOKENS = '75'
 MIN_LINES = '10'
@@ -62,7 +63,8 @@ def main() -> int:
 	offenders = []
 	for dup in report.get('duplicates', []):
 		first, second = rel(dup['firstFile']['name']), rel(dup['secondFile']['name'])
-		if first in staged or second in staged:
+		# A clone counts against the staged files we author; vendored.txt exempts upstream ones.
+		if any(f in staged and not is_vendored(repo_root / f, repo_root) for f in (first, second)):
 			offenders.append((first, dup['firstFile']['start'], second,
 			                  dup['secondFile']['start'], dup.get('lines', '?')))
 	if not offenders:

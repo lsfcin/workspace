@@ -38,7 +38,3 @@ studies/golden/budget.json	Draw-call budget per verifier shot (name to draws), w
 studies/tools/shot_matrix.json	Shot categories for verify_matrix.py: per shot the test URL and lights, its live reference or golden, tolerances (mean, moved, leak) and the bench A/B arms.
 studies/tools/fit_editor/fits/char-sentinel.json	Hand fit of the robot by Lucas, the data the fit algorithm is deduced from.
 studies/tools/fit_editor/fits/log/char-sentinel.jsonl	Edit log of the robot hand fit, one operation per line with the document before and after.
-studies/vendor/ConvexGeometry.js	three.js r180 addon, verbatim: geometry of the convex hull of a point list.
-studies/vendor/ConvexHull.js	three.js r180 addon, verbatim: the quickhull used by ConvexGeometry.
-studies/vendor/OrbitControls.js	three.js r180 addon, verbatim: orbit, pan and zoom of a camera.
-studies/vendor/TransformControls.js	three.js r180 addon, verbatim: move, rotate and scale gizmo.
