@@ -8,5 +8,5 @@
 
 | File | Description |
 |------|-------------|
-| `ubuntu` | Usage: core/run tools/disk/ubuntu diagnose \| clean \| downloads [--apply] — diagnose disk usage, sweep safe caches/agent leftovers, or prune non-doc Downloads. |
+| `ubuntu` | diagnose disk usage, sweep safe caches/agent leftovers, or prune non-doc Downloads. |
 <!-- routing:end -->
