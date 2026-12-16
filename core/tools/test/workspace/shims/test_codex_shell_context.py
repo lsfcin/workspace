@@ -112,12 +112,48 @@ def test_codex_bare_stdout_head_context_does_not_unlock_and_errors_do_not_inject
     assert err.returncode == 0 and not err.stdout
 
 
-def test_codex_user_prompt_submit_stamps_turn(tmp_path):
+def test_codex_user_prompt_submit_stamps_turn_and_reminds_to_show_plan(tmp_path, monkeypatch):
     from platform_law import session_state
+    monkeypatch.setenv('WOS_SESSION_STATE', str(tmp_path))
+    monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
     sid = f'codex-turn-{uuid.uuid4().hex[:12]}'
     table = WORKSPACE_ROOT / 'core/hooks/gates.txt'
     res = run_hook({'hook_event_name': 'UserPromptSubmit', 'prompt': 'hi', 'session_id': sid}, tmp_path, table)
     assert res.returncode == 0, res.stderr
+    context = json.loads(res.stdout)['hookSpecificOutput']['additionalContext']
+    assert 'publique o mapa de /orchestrate no chat' in context
     stamp = session_state(f'turn_{sid}')
     assert stamp.is_file() and stamp.read_text(encoding='utf-8').strip().isdigit()
     stamp.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize('structured', [False, True])
+def test_codex_displays_wos_plan(tmp_path, structured):
+    plan = ('Plan 20261215-235441-67b5787d97\n'
+            '| ID / Task | Role | Contract | Route (Pool) | ~Tok | ETA / Cap |\n'
+            '|---|---|---|---|---:|---:|\n'
+            '| review / Review | critic | - | hydrogen (agy-gemini-flash) | 20k | 1m/2m |')
+    response = {'exit_code': 0, 'output': plan} if structured else f'Process exited with code 0\nOutput:\n{plan}\n'
+    result = run_hook({'hook_event_name': 'PostToolUse', 'tool_name': 'exec_command',
+                       'tool_input': {'cmd': 'core/run tools/delegate/ask plan spec.json'},
+                       'tool_response': response}, tmp_path, WORKSPACE_ROOT / 'core/hooks/gates.txt')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['systemMessage'] == plan
+
+
+@pytest.mark.parametrize('command, expected', [
+    ('core/run tools/delegate/ask run 20261215-235441-67b5787d97 review', True),
+    ('systemctl --user show-environment', False),
+])
+def test_codex_explains_wos_scope_failure(tmp_path, command, expected):
+    response = {'exit_code': 1, 'output': 'Failed to connect to user scope bus via local transport: No data available'}
+    result = run_hook({'hook_event_name': 'PostToolUse', 'tool_name': 'exec_command',
+                       'tool_input': {'cmd': command}, 'tool_response': response},
+                      tmp_path, WORKSPACE_ROOT / 'core/hooks/gates.txt')
+    assert result.returncode == 0, result.stderr
+    if expected:
+        notice = json.loads(result.stdout)
+        assert 'systemd' in notice['systemMessage']
+        assert 'require_escalated' in notice['hookSpecificOutput']['additionalContext']
+    else:
+        assert not result.stdout

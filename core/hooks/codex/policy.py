@@ -12,6 +12,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / 'read')]
 import dispatch
 import hook_input
 from chain import EXEMPT_NAMES
+from delegate_feedback import feedback, response_status
 from patch import changes
 
 SHELL_SYNTAX = re.compile(
@@ -102,19 +103,10 @@ def rewrite_shell_reads(command: str, cwd: str, rewrites: dict[str, str]) -> str
     return ' && '.join(out_segments) if changed else None
 
 
-def _response_status(response) -> bool | None:
-    if isinstance(response, dict):
-        return not (response.get('isError') or response.get('error')) and response.get('exit_code', response.get('exitCode')) == 0
-    if not isinstance(response, str):
-        return False
-    m = re.search(r'^Process exited with code (\d+)(?:\s|$)', response, re.MULTILINE)
-    return m.group(1) == '0' if m else None
-
-
 def succeeded(raw: dict) -> bool:
     """Accept an exit status, or prove a stdout-only native cat returned the whole file."""
     response = raw.get('tool_response')
-    if (explicit := _response_status(response)) is not None:
+    if (explicit := response_status(response)) is not None:
         return explicit
     data = raw.get('tool_input') or {}
     command = str(data.get('command') or data.get('cmd') or '')
@@ -166,18 +158,23 @@ def main() -> int:
     if scripts := lifecycle.get(event):
         for rel in scripts:
             failed |= invoke(raw, rel, messages) != 0
+        if event == 'UserPromptSubmit' and any(msg.startswith('[orchestrate]') for msg in messages):
+            messages.append('No Codex, publique o mapa de /orchestrate no chat antes da investigação. '
+                            'Mostre a rota planejada e informe tentativas ou mudanças de rota no chat.')
         dispatch.emit(messages, event)
         return int(failed)
     if event not in ('PreToolUse', 'PostToolUse') or not isinstance(data, dict):
         return 0
     post = event == 'PostToolUse'
     raw['cwd'] = cwd = str((Path(raw.get('cwd') or os.getcwd()) / (data.get('workdir') or '.')).resolve())
-    response = raw.get('tool_response')
-    if post and isinstance(response, dict) and (
-            response.get('isError') or response.get('error') or response.get('exit_code') not in (None, 0)):
-        return 0
     command = str(data.get('command') or data.get('cmd') or '')
-    if post and command and tool != 'apply_patch' and _response_status(response) is False:
+    response = raw.get('tool_response')
+    delegation = feedback(shell_commands(command), response) if post and 'tools/delegate/ask' in command else {}
+    if post and ((isinstance(response, dict) and (response.get('isError') or response.get('error')
+                 or response.get('exit_code') not in (None, 0)))
+                 or (command and tool != 'apply_patch' and response_status(response) is False)):
+        if delegation:
+            print(json.dumps(delegation))
         return 0
     is_patch = tool == 'apply_patch' or command.lstrip().startswith('*** Begin Patch')
     if is_patch:
@@ -237,6 +234,7 @@ def main() -> int:
     result = {'hookSpecificOutput': hso} if messages or updated_input else {}
     if notices:
         result['systemMessage'] = '\n'.join(dict.fromkeys(notices))
+    result.update(delegation)
     if result:
         print(json.dumps(result))
     return int(failed)
