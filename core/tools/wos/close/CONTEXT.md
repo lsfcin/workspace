@@ -9,7 +9,7 @@ Imported by `../roundup` (explicit args, no shared shell state; `regenerate` rec
 | File | API | Description |
 |------|-----|-------------|
 | `agora.py` | `roadmaps`, `defined`, `has_agora`, `agora`, `issue_ids` | Read a repository's current ROADMAP priorities and check its handoff pointers. |
-| `cleanup.py` | `plan_diff`, `cleanup` | Session-close deterministic helpers: zero-token plan diff calibration and orphan/temp cleanup. |
+| `cleanup.py` | `plan_diff`, `drafts_sweep`, `cleanup` | Session-close deterministic helpers: zero-token plan diff calibration and orphan/temp cleanup. |
 | `determinism-roi` | — | zero-token deterministic ROI, rework, soaking, and 7d worker-mix report. |
 | `determinism_report.py` | `summarize_fires`, `summarize_rework`, `summarize_worker_mix`, `build_report`, `format_report` | Zero-token deterministic ROI, rework proxy, soaking, and 7d worker-mix report. |
 | `handoff.py` | `name_of`, `identity`, `records`, `started`, `transcript` | Repository handoffs: names and edit counts come from local records, never a model. |

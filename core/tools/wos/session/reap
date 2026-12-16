@@ -9,16 +9,18 @@ import signal
 import stat
 import sys
 import time
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 from contextlib import ExitStack, suppress
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from active_workers import ACTIVE, _alive  # noqa: E402
+from active_workers import ACTIVE, _alive, admission_lock  # noqa: E402
 from worker_guard import AGENTS  # noqa: E402
 
 PROC = Path('/proc')
-Process = namedtuple('Process', 'pid ppid pgid tty start age_h rss_mb agent cmd kind', defaults=('active',))
+EXITED = {'Z', 'X', 'x'}
+Process = namedtuple('Process', 'pid ppid pgid tty start age_h rss_mb agent cmd kind role',
+                     defaults=('active', ''))
 
 def _state():
     return Path(os.environ.get('WOS_SESSION_STATE') or ACTIVE.parent)
@@ -71,21 +73,35 @@ def _protected():
         pid = int(_stat(pid)[1][1])
     return spare
 
-def _process(pid, uptime=0, ticks=1, page=0):
+def _process(pid, uptime=0, ticks=1, page=0, snapshot=None):
     folder = PROC / str(pid)
-    name, fields = _stat(pid)
-    if fields[0] in ('Z', 'X', 'x') or folder.stat().st_uid != os.getuid():
+    name, fields = snapshot if snapshot is not None else _stat(pid)
+    if fields[0] in EXITED or folder.stat().st_uid != os.getuid():
         return None
     with (folder / 'cmdline').open('rb') as stream:
         argv = stream.read(4096).decode(errors='replace').strip('\0').split('\0')
     program = Path(argv[0]).name
+    role = ''
+    if name == program == 'systemd' and '--user' in argv[1:]:
+        role = 'user-manager'
+    elif program == 'codex' and argv[1:2] == ['app-server-daemon']:
+        role = 'codex-daemon'
     script = Path(argv[1]).stem if len(argv) > 1 and program in ('node', 'nodejs', 'bun', 'python', 'python3', 'sh', 'bash') else ''
     agent = name in AGENTS or program in AGENTS or script in AGENTS
     tty = int(fields[4]) % 2 ** 32
     start = int(fields[19])
     cmd = ''.join(c if c.isprintable() else ' ' for c in (' '.join(argv).strip() or name)[:180])
     return Process(pid, int(fields[1]), int(fields[2]), f'{os.major(tty)}:{os.minor(tty)}' if tty else '-',
-                   start, max(0, uptime - start / ticks) / 3600, max(0, int(fields[21])) * page / 2 ** 20, agent, cmd)
+                   start, max(0, uptime - start / ticks) / 3600, max(0, int(fields[21])) * page / 2 ** 20,
+                   agent, cmd, role=role)
+
+def _live_worker(pid, start):
+    if not _alive(pid):
+        return False
+    with suppress(OSError, ValueError, IndexError):
+        fields = _stat(pid)[1]
+        return fields[0] not in EXITED and (start is None or int(fields[19]) == start)
+    return True  # Keep an unverifiable live PID protected.
 
 def scan_processes(state_dir=None, hours=24):
     """Return this user's eligible agents and registered workers, sorted by PID."""
@@ -95,11 +111,14 @@ def scan_processes(state_dir=None, hours=24):
         spare, group = _protected(), os.getpgrp()
     except (OSError, ValueError, IndexError):
         return []
-    workers, groups, found, boot = set(), {}, [], time.time() - uptime
+    workers, groups, boot = set(), {}, time.time() - uptime
     for _, info, record in _records(_state() if state_dir is None else state_dir):
         pid, pgid = record['pid'], record.get('pgid')
         start = record.get('start_time')
-        if start is None or type(start) is int:
+        if start is not None and type(start) is not int:
+            continue
+        live = _live_worker(pid, start)
+        if live:
             workers.add((pid, start))
         if type(pgid) is int and pgid > 1 and info.st_mtime >= boot:
             # An existing group leader must predate the record that named the group.
@@ -108,24 +127,46 @@ def scan_processes(state_dir=None, hours=24):
                 with suppress(FileNotFoundError, ProcessLookupError):
                     leader = _stat(pgid)[1]
                 if not leader or (int(leader[2]) == pgid and int(leader[19]) / ticks <= info.st_mtime - boot + 1):
-                    groups[pgid] = groups.get(pgid, True) and not _alive(pid)
+                    groups[pgid] = groups.get(pgid, True) and not live
+    parents, children, rows = {1}, defaultdict(set), []
     for path in PROC.glob('[0-9]*/stat'):
         with suppress(OSError, ValueError, IndexError):
-            row = _process(int(path.parent.name), uptime, ticks, page)
-            if row is None or row.pid in spare or row.pgid == group:
-                continue
-            worker = (row.pid, row.start) in workers or (row.pid, None) in workers
-            if row.agent or worker or row.pgid in groups:
-                orphan = (row.ppid == 1 and row.tty == '-') or groups.get(row.pgid)
-                kind = 'orphan' if orphan else 'stale-tty' if row.tty != '-' and row.age_h >= hours else 'active'
-                found.append(row._replace(kind=kind))
+            pid = int(path.parent.name)
+            snapshot = _stat(pid)
+            fields = snapshot[1]
+            children[int(fields[1])].add(fields[0])
+            if row := _process(pid, uptime, ticks, page, snapshot):
+                if row.role == 'user-manager':
+                    parents.add(pid)
+                elif pid not in spare and row.pgid != group:
+                    rows.append(row)
+    found = []
+    for row in rows:
+        worker = (row.pid, row.start) in workers or (row.pid, None) in workers
+        if row.agent or worker or row.pgid in groups:
+            adopted = row.ppid in parents and row.tty == '-'
+            orphan = not worker and groups.get(row.pgid) is not False and (adopted or groups.get(row.pgid))
+            if row.role == 'codex-daemon':
+                states = children[row.pid]
+                orphan = orphan and row.tty == '-' and not workers and 'Z' in states and states <= EXITED
+            kind = 'orphan' if orphan else 'stale-tty' if row.tty != '-' and row.age_h >= hours else 'active'
+            found.append(row._replace(kind=kind))
     return sorted(found)
-def _signal(row, fd, sig):
+
+def _signal(row, fd, sig, state_dir=None):
     with suppress(OSError, ValueError, IndexError):
         current = _process(row.pid)
         if (current == row._replace(age_h=0, rss_mb=0, kind='active')
                 and row.pid not in _protected() and row.pgid != os.getpgrp()):
-            signal.pidfd_send_signal(fd, sig)
+            if state_dir is not None and row.role == 'codex-daemon':
+                # Worker admission and automatic daemon signaling share the registry lock.
+                with admission_lock(Path(state_dir) / 'worker_slots'):
+                    if not any(p.pid == row.pid and p.start == row.start and p.kind == 'orphan'
+                               for p in scan_processes(state_dir)):
+                        return False
+                    signal.pidfd_send_signal(fd, sig)
+            else:
+                signal.pidfd_send_signal(fd, sig)
             return True
     return False
 
@@ -134,7 +175,7 @@ def _exited(fd):
     poll.register(fd, select.POLLIN)
     return bool(poll.poll(0))
 
-def _terminate(rows):
+def _terminate(rows, state_dir=None):
     if not hasattr(os, 'pidfd_open') or not hasattr(signal, 'pidfd_send_signal'):
         if rows:
             print('process signaling requires Linux pidfds', file=sys.stderr)
@@ -145,13 +186,13 @@ def _terminate(rows):
             with suppress(OSError):
                 fd = os.pidfd_open(row.pid)
                 stack.callback(os.close, fd)
-                if _signal(row, fd, signal.SIGTERM):
+                if _signal(row, fd, signal.SIGTERM, state_dir):
                     pending.append((row, fd))
         if pending:
             time.sleep(0.25)
         survivors = [(row, fd) for row, fd in pending if not _exited(fd)]
         for row, fd in survivors:
-            _signal(row, fd, signal.SIGKILL)
+            _signal(row, fd, signal.SIGKILL, state_dir)
         if survivors:
             time.sleep(0.05)
         return [row for row, fd in pending if _exited(fd)]
@@ -159,7 +200,7 @@ def _terminate(rows):
 def reap_orphans(state_dir, dry_run=False):
     """Return (process count, estimated RSS MB, lock count, logical lock bytes)."""
     rows = [p for p in scan_processes(state_dir) if p.kind == 'orphan' and p.tty == '-']
-    done = rows if dry_run else _terminate(rows)
+    done = rows if dry_run else _terminate(rows, state_dir)
     count, size = prune_dead_locks(state_dir, dry_run)
     return len(done), sum(p.rss_mb for p in done), count, size
 
