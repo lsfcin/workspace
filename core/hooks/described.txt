@@ -36,3 +36,5 @@ classes/ai4good/2026-2-banca-demonstracao.json	O formulário da banca da demonst
 studies/jsconfig.json	Editor settings for the studies pages: tells tsc these are ES2020 browser modules.
 studies/golden/budget.json	Draw-call budget per verifier shot (name to draws), written by verify_studies.py --update; a shot that draws more fails.
 studies/tools/shot_matrix.json	Shot categories for verify_matrix.py: per shot the test URL and lights, its live reference or golden, tolerances (mean, moved, leak) and the bench A/B arms.
+studies/tools/fit_editor/fits/char-sentinel.json	Hand fit of the robot by Lucas, the data the fit algorithm is deduced from.
+studies/tools/fit_editor/fits/log/char-sentinel.jsonl	Edit log of the robot hand fit, one operation per line with the document before and after.
