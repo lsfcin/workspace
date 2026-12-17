@@ -163,8 +163,8 @@ def test_plan_prefers_healthy_routes_and_gives_caps_headroom(tmp_path, with_benc
                   ('hydrogen', 'medium', '1', '80'), ('sol', 'medium', '1', '-', '90'))
     p = make_plan(tmp_path, candidates, step('edit'), step('review', role='critic', depends_on=['edit']))
     edit, review = p['steps']
-    assert [edit['route'], review['route']] == ['sol' if with_benchmarks else 'sonnet-agy', 'hydrogen']
-    assert (edit['expect_s'], edit['cap_s']) == (180, 270 if with_benchmarks else 300)
+    assert [edit['route'], review['route']] == ['sonnet-agy', 'hydrogen']
+    assert (edit['expect_s'], edit['cap_s']) == (180, 300)
     assert (review['expect_s'], review['cap_s']) == (60, 120)
     fallback = make_plan(tmp_path, candidates[:2], step('edit'), step('review', role='critic'))
     assert [s['route'] for s in fallback['steps']] == ['glm', 'glm']

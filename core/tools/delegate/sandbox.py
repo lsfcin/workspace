@@ -43,8 +43,11 @@ def _git_wrapper_dir(copy: pathlib.Path | None = None) -> pathlib.Path | None:
             return base / 'core' / 'hooks' / 'git'
     return None
 
-def environment():
-    return {**{k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}, 'WOS_SANDBOX': '1'}
+def environment(copy: pathlib.Path | None = None):
+    env = {**{k: v for k, v in os.environ.items() if k not in _GIT_LOCAL}, 'WOS_SANDBOX': '1'}
+    if copy is not None and (git_dir := _git_wrapper_dir(copy)):
+        env['PATH'] = f"{git_dir}{os.pathsep}{env['PATH']}" if env.get('PATH') else str(git_dir)
+    return env
 
 @contextmanager
 def worker_env(copy: pathlib.Path | None = None):
@@ -197,7 +200,7 @@ def check(copy: pathlib.Path, checks: list) -> list[tuple]:
     results = []
     for cmd in checks:
         try:
-            p = subprocess.run(cmd, shell=True, cwd=copy, env=environment(), capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=CHECK_TIMEOUT)
+            p = subprocess.run(cmd, shell=True, cwd=copy, env=environment(copy), capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=CHECK_TIMEOUT)
             results.append((cmd, p.returncode, (p.stdout + p.stderr)[-TAIL:]))
         except subprocess.TimeoutExpired:
             results.append((cmd, 124, f'timed out after {CHECK_TIMEOUT} s'))

@@ -16,9 +16,9 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `delegation.py` | `is_contract`, `load_roles`, `resolve_skill`, `render_contract`, `sections` | delegation contract text: parse, validate, build prompts, and read/flag/cut replies. Pure: no call, no disk write. |
 | `orchestration-ranking.md` | — | Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<100k target / 130k hard). |
 | `plan.py` | `graph`, `build_plan`, `task_spec`, `run_plan`, `diff_plan` | plan, execute and calibrate delegation from local tables. |
-| `plan_ops.py` | `workspace_path`, `require_checks`, `material`, `save_plan`, `load_plan` | Validate worker contracts and manage saved plan state. |
+| `plan_ops.py` | `workspace_path`, `require_checks`, `material`, `save_plan`, `current_session_id` | Validate worker contracts and manage saved plan state. |
 | `plan_render.py` | `format_tok`, `format_eta`, `format_plan`, `format_plan_diff`, `format_quota_thermometer` | compact markdown rendering for delegation plans. |
-| `plan_route.py` | `trusted`, `choose_ranked`, `choose`, `base_estimate` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
+| `plan_route.py` | `routing_inputs`, `trusted`, `choose_ranked`, `choose`, `base_estimate` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
 | `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files. |
 | `quota.py` | `parse_reset`, `parse_snapshot`, `sample_agy`, `sample_codex`, `sample_claude_statusline` | Live 5h and weekly quota sampler into pools.tsv. |

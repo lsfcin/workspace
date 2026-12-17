@@ -6,6 +6,9 @@
 
 | File | API | Description |
 |------|-----|-------------|
+| `hardening/test_quota_routing.py` | `rows`, `pools`, `pick` | Quota-aware ranking, worker alias for pin, and auto-exclusion of 0%-ok workers in plan_route. |
+| `hardening/test_render_ux.py` | — | Tests for the compact plan-diff table and aligned quota bars. |
+| `hardening/test_session_isolation.py` | — | Plans from concurrent sessions stay apart. |
 | `test_contract_builder.py` | — | Tests deterministic contract builder (role, skills, verify/criteria/example, --emit). |
 | `test_contract_validation.py` | — | Regression tests for contract validation, headerless guard, --validate, and /orchestrate size. |
 | `test_plan_diff.py` | `logged`, `change_route` | Deterministic orchestration and quota pacing, with all state under tmp_path. |

@@ -133,11 +133,11 @@ def test_agy_cli_announces_each_threshold_once(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda name: name == 'context-meter')
     monkeypatch.setattr(context_meter.notify, 'tell', lambda _text: None)
 
-    for size in (74999, 75000, 94999, 95000, 129999, 130000):
+    for size in (59999, 60000, 79999, 80000, 99999, 100000):
         path.write_text(_planner_turn(size, size - 2772) + '\n', encoding='utf-8', newline='\n')
         context_meter.main()
         first = capsys.readouterr().out
-        if size in (75000, 95000, 130000):
+        if size in (60000, 80000, 100000):
             assert first.startswith(f'CONTEXT WINDOW: {size // 1000}k used')
             assert '/roundup' in first
         else:

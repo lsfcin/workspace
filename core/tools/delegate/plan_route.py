@@ -3,14 +3,31 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
+from pathlib import Path
 
 import delegation
 import pool
+import workers
+
+
+def routing_inputs(state: Path, root: Path, candidates=None, benchmarks_path=None):
+    catalog = workers.catalog() if candidates is None else list(candidates)
+    levels = {r['work']: r['level'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True)}
+    path = Path(benchmarks_path) if benchmarks_path is not None else root / 'core/benchmarks.txt'
+    metrics = (workers.table(path) or pool.read_table(path, skip_comments=True)) if path.is_file() else []
+    eff = {r['worker']: r.get('level') for r in catalog}
+    bm = {r['worker']: r for r in metrics if r.get('effort', eff.get(r['worker'])) == eff.get(r['worker']) or r['worker'] not in eff}
+    bm.setdefault('sonnet-agy', bm.get('claude-medium', {}))
+    calls = pool.worker_calls(state)
+    unrel = Counter(c['route'] for c in calls if c['status'] != 'ok') - Counter(c['route'] for c in calls if c['status'] == 'ok')
+    return catalog, levels, path, bm, calls, unrel
 
 WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 ROLE_AXES = {'coder': 'code', 'critic': 'review', 'gatherer': 'research'}
 HEAVY_CAPS = {'vision', 'multi-file', 'long-context'}
+HOT_PCT = 80.0
 
 
 def trusted(row):
@@ -41,12 +58,23 @@ def _constraint_rejection(step, route):
 
 
 def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, parent_worker=None,
-                  prefer_medium=False, pools=None, now=None, penalties=None, busy=()) -> tuple[dict, str, list[dict], dict[str, str]]:
+                  prefer_medium=False, pools=None, now=None, penalties=None, busy=(), stats=None) -> tuple[dict, str, list[dict], dict[str, str]]:
     role, allow, pools, pen = step['role'], step.get('allow_extreme') is True, pools or {}, penalties or {}
     anchored = role == 'quoter' or step.get('anchored') is True
     specialist = role in ('coder', 'critic')
     axis = step.get('axis') or ROLE_AXES.get(role)
     px = {n: p for n, r in benchmarks.items() if (p := pool.number(r.get('cost_usd'))) is not None}
+
+    stats = stats or {}
+    pin = step.get('pin') or step.get('worker')
+
+    def hot(row):
+        quota = pools.get(row.get('pool'), {})
+        return max(pool.number(quota.get(k), 0) for k in ('used_pct', 'used_5h_pct')) >= HOT_PCT
+
+    def broken(worker):
+        calls, ok = stats.get(worker, (0, 0))
+        return calls >= 3 and ok == 0
 
     def reliable(worker):
         return worker not in unreliable and not pen.get(worker)
@@ -56,6 +84,8 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
         quota = pools.get(row.get('pool'), {})
         if why := _constraint_rejection(step, row):
             return why
+        if broken(worker):
+            return 'broken: 0 ok calls'
         if row.get('depleted', '-') != '-':
             return 'depleted'
         if row.get('pool') in busy:
@@ -81,7 +111,6 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
         return ''
 
     catalog = {r['worker']: r for r in candidates}
-    pin = step.get('pin')
     if pin:
         if pin not in catalog:
             raise ValueError(f'{step["id"]}: unknown pinned worker {pin!r}')
@@ -110,7 +139,7 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
         benchmark = pool.number(benchmarks.get(worker, {}).get(axis), -1)
         used, slack = pool.number(quota.get('used_pct')), pool.weekly_slack(quota, now)
         job_fit, price = row.get('job', jobs[0]) in jobs, px.get(worker, math.inf)
-        key = (reliable(worker), -pen.get(worker, 0), medium, job_fit, anchored * (2 * (level == 'low') + free),
+        key = (reliable(worker), -pen.get(worker, 0), medium, job_fit, anchored * (2 * (level == 'low') + free), not hot(row),
                benchmark >= 0, (used or 0) < 75, benchmark, slack, -price if prefer_medium else 0, free == (not specialist))
         why = [f'{level or "unknown"} level']
         if worker in unreliable:

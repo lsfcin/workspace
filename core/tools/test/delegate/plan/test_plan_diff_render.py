@@ -22,11 +22,11 @@ def test_diff_dedup_skips_unplanned_and_calibrates(tmp_path):
     assert 'planned=3 executed=2' in diff and 'skipped=1 (C)' in diff and 'unplanned=1' in diff
     assert 'retries=1 failures=1 critic_rejections=1' in diff and len(diff.splitlines()) <= 12
     assert diff.split('\n\n')[1].splitlines() == [
-        '| ID | Role | Planned | Actual | Status | Time |',
-        '|---|---|---|---|---|---:|',
-        '| A | coder | author (paid) | author (paid) | ok | 90s |',
-        '| B | coder | author (paid) | author (paid) | ok | 110s |',
-        '| C | coder | author (paid) | - | skipped | - |',
+        '| ID | Role | Worker | Status | Time |',
+        '|---|---|---|---|---:|',
+        '| A | coder | author (paid) | ok | 90.0s |',
+        '| B | coder | author (paid) | ok | 110.0s |',
+        '| C | coder | author (paid) | - | - |',
     ]
     rows = pool.read_table(tmp_path / 'plan_calibration.tsv')
     assert rows[0]['n'] == '2'
@@ -51,12 +51,13 @@ def test_quota_thermometer_formats_metered_pools():
         'claude-code': {'used_pct': '0', 'source': 'claude|statusline'},
         'agy-3p': {'used_5h_pct': '105', 'used_pct': ''},
     }
+    none = ' ' * 5 + '-' + ' ' * 11
     assert plan_render.format_quota_thermometer(quotas).splitlines() == [
-        '| Pool | 5h | Weekly | Source |',
-        '|---|---:|---:|---|',
-        '| agy-3p | 105% ██████████ | - | - |',
-        '| claude-code | - | 0% ░░░░░░░░░░ | claude&#124;statusline |',
-        '| codex | 82.5% ████████░░ | 20% ██░░░░░░░░ | codex-session |',
+        '| 5h | Weekly | Pool | Source |',
+        '|---|---|---|---|',
+        f'| 105.0% ██████████ | {none} | agy-3p | - |',
+        f'| {none} |   0.0% ░░░░░░░░░░ | claude-code | claude&#124;statusline |',
+        '|  82.5% ████████░░ |  20.0% ██░░░░░░░░ | codex | codex-session |',
     ]
 
 
@@ -89,4 +90,4 @@ def test_diff_handles_missing_plan_short_rows_and_waive(tmp_path):
     assert waived == ['B']
     diff = plan.diff_plan(p['plan_id'], state_dir=tmp_path)
     assert 'planned=2 executed=2' in diff and 'skipped=0' in diff and 'failures=0' in diff
-    assert '| B | coder | author (paid) | - | waived | - |' in diff
+    assert '| B | coder | author (paid) | waived | - |' in diff

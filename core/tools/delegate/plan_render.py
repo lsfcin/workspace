@@ -103,19 +103,23 @@ def format_plan_diff(plan: dict, runs: list[dict]) -> str:
         return f'{route} ({pool_name})' if pool_name not in (None, '', '-') else route
 
     latest = {run['step_id']: run for run in runs}
-    lines = ['| ID | Role | Planned | Actual | Status | Time |', '|---|---|---|---|---|---:|']
+    lines = ['| ID | Role | Worker | Status | Time |', '|---|---|---|---|---:|']
     for step in plan['steps']:
         run = latest.get(step['id'], {})
         status = (run.get('status') or '-') if run else 'skipped'
         planned_route = step.get('planned_route', step.get('route', '-'))
         planned_pool = step.get('planned_pool', step.get('pool'))
         planned = 'blocked' if planned_route == '-' else route_label(planned_route, planned_pool)
-        actual, duration = '-', '-'
-        if run and status != 'waived':
+        worker, duration = planned, '-'
+        if not run:
+            status = '-'
+        elif status != 'waived':
             actual = route_label(run.get('route') or '-', run.get('pool') or step.get('pool'))
+            if actual != planned:
+                worker = f'{planned_route} → {run.get("route") or "-"}'
             if (seconds := number(run.get('actual_s'))) is not None:
-                duration = _dur(seconds)
-        fields = (step['id'], step.get('role', '-'), planned, actual, status, duration)
+                duration = f'{seconds:.1f}s'
+        fields = (step['id'], step.get('role', '-'), worker, status, duration)
         lines.append('| ' + ' | '.join(map(_cell, fields)) + ' |')
     return '\n'.join(lines)
 
@@ -124,15 +128,15 @@ def format_quota_thermometer(pools: dict[str, dict]) -> str:
     """Render quota snapshots for metered pools with at least one known window."""
     def bar(used):
         if used is None:
-            return '-'
+            return '-'.rjust(6) + ' ' * 11
         filled = int(min(used, 100) // 10)
-        return f'{used:g}% {"█" * filled}{"░" * (10 - filled)}'
+        return f'{used:5.1f}% {"█" * filled}{"░" * (10 - filled)}'
 
     rows = []
     for name in sorted(name for name in pools if name and name not in ('-', 'free')):
         row = pools[name]
         short, weekly = number(row.get('used_5h_pct')), number(row.get('used_pct'))
         if short is not None or weekly is not None:
-            fields = (name, bar(short), bar(weekly), row.get('source') or '-')
-            rows.append('| ' + ' | '.join(map(_cell, fields)) + ' |')
-    return '\n'.join(['| Pool | 5h | Weekly | Source |', '|---|---:|---:|---|', *rows]) if rows else ''
+            fields = (bar(short), bar(weekly), _cell(name), _cell(row.get('source') or '-'))
+            rows.append('| ' + ' | '.join(fields) + ' |')
+    return '\n'.join(['| 5h | Weekly | Pool | Source |', '|---|---|---|---|', *rows]) if rows else ''

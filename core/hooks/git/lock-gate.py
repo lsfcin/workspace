@@ -10,6 +10,7 @@
 # 2026-11-09). A refusal is never an error.
 import importlib.util
 import json
+import os
 import re
 import shlex
 import shutil
@@ -28,7 +29,15 @@ WRAPPER = Path(__file__).resolve().parent / 'git'
 def wrapped() -> bool:
     """Does `git` on this harness's PATH reach the wrapper? Without it, no git call is judged."""
     found = shutil.which('git')
-    return bool(found) and Path(found).resolve() == WRAPPER
+    if not found:
+        return False
+    real = Path(found).resolve()
+    if real == WRAPPER:
+        return True
+    # A delegate sandbox copy carries its own wrapper; WOS_SANDBOX=1 plus an executable wrapper
+    # at core/hooks/git/git on PATH is wrapped. The real workspace never sets WOS_SANDBOX.
+    return (os.environ.get('WOS_SANDBOX') == '1' and real.parts[-4:] == ('core', 'hooks', 'git', 'git')
+            and os.access(real, os.X_OK))
 
 
 def writes(command: str, cwd: str) -> list:

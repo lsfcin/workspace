@@ -54,8 +54,8 @@ def test_cli_smoke(tmp_path):
     plan_id = table.splitlines()[0].split()[1]
     assert 'dry-run: A' in ask('run', plan_id, '--dry-run')
     diff = ask('plan', '--diff', plan_id, '--apply-calibration')
-    assert '[SKIPPED] skipped=1 (A)' in diff
-    assert '| A | coder | deterministic | - | skipped | - |' in diff
+    assert 'skipped=1 (A)' in diff and 'planned=1 executed=0' in diff
+    assert '| A | coder | deterministic | - | - |' in diff
     assert not (tmp_path / 'state' / 'plan_runs.tsv').exists()
 
 
@@ -158,7 +158,7 @@ def test_run_auto_selects_rerouted_step_and_logs_previous_failure(tmp_path, monk
     assert [(r['step_id'], r['route'], r['status']) for r in rows] == [('A', 'author', 'fail'), ('A', 'fallback', 'ok')]
     diff = plan.diff_plan(pid, apply_calibration=True, state_dir=tmp_path)
     assert 'skipped=1 (B)' in diff and 'failures=1' in diff
-    assert '| A | coder | author (paid) | fallback (backup) | ok |' in diff
+    assert '| A | coder | author → fallback | ok |' in diff
     calibration = {r['route']: r for r in pool.read_table(tmp_path / 'plan_calibration.tsv')}
     assert calibration['author']['fail_rate'] == '1.0'
 
@@ -198,7 +198,7 @@ def test_record_fallback_updates_diff_and_protects_completed_route(tmp_path, mon
     pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
     assert plan.cli(['plan', '--record', pid, 'A', '--status', 'ok', '--route', 'manual', '--reason', 'native worker finished'], None, None, None) == 0
     diff = capsys.readouterr().out
-    assert 'skipped=0' in diff and '| A | coder | author (paid) | manual (external) | ok | - |' in diff
+    assert 'skipped=0' in diff and '| A | coder | author → manual | ok | - |' in diff
     updated = plan_ops.load_plan(tmp_path, pid)
     a = updated['steps'][0]
     assert (a['route'], a['pool'], a['reason']) == ('manual', 'external', 'native worker finished')

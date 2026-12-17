@@ -171,8 +171,9 @@ def test_stop_hook_appends_plan_diff_to_armed_report(tmp_path, monkeypatch):
     payload = json.loads(done.stdout)
     assert payload['decision'] == 'block'
     assert 'pending-test-handoff' in payload['reason']
-    assert payload['systemMessage'].splitlines()[:3] == [
-        '[Orchestration Audit]', '[OK] planned=1 executed=0', '[SKIPPED] skipped=1 (S1)',
+    assert payload['systemMessage'].splitlines()[:2] == [
+        '[Orchestration Audit]',
+        'planned=1 executed=0 · skipped=1 (S1) · unplanned=0 · ETA drift p50/p80 - · retries=0 failures=0 critic_rejections=0',
     ]
     assert json.loads(marker.read_text(encoding='utf-8'))['asked'] is True
     assert not (tmp_path / 'plan_calibration.tsv').exists()

@@ -6,7 +6,7 @@ from graphlib import TopologicalSorter; from pathlib import Path
 import delegation, plan_ops, plan_render, pool, score, workers
 from delegation import MAX_WRITE_PATHS
 from plan_ops import material, waive_plan, workspace_path
-from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, trusted  # noqa: F401
+from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, routing_inputs, trusted  # noqa: F401
 def graph(spec, root):
     steps, deps, anc, writes = {}, {}, {}, {}
     for orig in spec['steps']:
@@ -35,16 +35,10 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     """Build a saved plan. Internal routing callers may supply synthetic write steps."""
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, anc = graph(spec, root)
-    catalog = workers.catalog() if candidates is None else list(candidates)
-    levels = {r['work']: r['level'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True)}
-    path = Path(benchmarks_path) if benchmarks_path is not None else root / 'core/benchmarks.txt'
-    metrics = (workers.table(path) or pool.read_table(path, skip_comments=True)) if path.is_file() else []
-    eff = {r['worker']: r.get('level') for r in catalog}
-    bm = {r['worker']: r for r in metrics if r.get('effort', eff.get(r['worker'])) == eff.get(r['worker']) or r['worker'] not in eff}
-    bm.setdefault('sonnet-agy', bm.get('claude-medium', {}))
-    calls = pool.worker_calls(state)
+    catalog, levels, path, bm, calls, unrel = routing_inputs(state, root, candidates, benchmarks_path)
     src = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
-    unrel = Counter(c['route'] for c in calls if c['status'] != 'ok') - Counter(c['route'] for c in calls if c['status'] == 'ok')
+    stats = {r: (sum(c['route'] == r for c in calls), sum(c['route'] == r and c['status'] == 'ok' for c in calls))
+             for r in {c['route'] for c in calls}}
     pools = pool.load_pools(state / 'pools.tsv')
     busy = pool.active_pools(state / 'active_workers')
     available = pool.rank_candidates(catalog, pools, busy, now)
@@ -64,7 +58,7 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
             authors = plan_ops.author_vendors(step, (steps[d] for d in anc[sid]))
             route, reason, top, rejected = choose_ranked(step, authors, ordered, bm, unrel,
                 parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
-                prefer_medium=levels.get(work) == 'medium', pools=pools, now=now, penalties=pen, busy=busy)
+                prefer_medium=levels.get(work) == 'medium', pools=pools, now=now, penalties=pen, busy=busy, stats=stats)
             step.update(reason=reason, candidates=top, rejected=rejected)
             seconds, tokens = _base_estimate(step, c)
         est = pool.estimate((step['role'], route.get('worker', step['kind'])), src, seconds, tokens)
@@ -73,7 +67,10 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
         step.update(route=route.get('worker', '-' if step['kind'] == 'worker' else step['kind']), model=route.get('id', route.get('model', '-')),
             pool=route.get('pool', '-'), vendor=route.get('vendor', '-'), expect_s=expect_s, cap_s=cap_s,
             expect_tok=est['p50_tok'] if tokens else 0, cap_tok=est['p80_tok'] if tokens else 0)
+    sid = spec.get('session_id') or plan_ops.current_session_id()
     plan = dict(spec, created_at=now.isoformat(), steps=list(steps.values()), warnings=pool.benchmark_warnings(path, today or now))
+    if sid:
+        plan['session_id'] = sid
     plan['plan_id'] = f'{now:%Y%m%d-%H%M%S}-' + hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
     plan_ops.save_plan(state, plan)
     return plan
@@ -133,9 +130,9 @@ def run_plan(plan_id, step_id=None, *, dry_run=False, state_dir=pool.STATE, root
             'plan_id': plan_id, 'step_id': step['id'], 'actual_s': round(time.monotonic() - start, 3), 'ts': pool.utc().isoformat()}
         pool.append_run(state, row)
         return row
-def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, now=None):
+def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, now=None, session_id=None):
     state = Path(state_dir)
-    if (plan := plan_ops.load_plan(state, plan_id)) is None: return 'plan-diff: no plans found'
+    if (plan := plan_ops.load_plan(state, plan_id, session_id)) is None: return 'plan-diff: no plans found'
     rows, steps = plan_ops.runs(state, plan['plan_id']), {s['id']: s for s in plan['steps']}
     rows.extend(legacy := pool.worker_diff(state, plan, rows, steps))
     matched = [r for r in rows if r.get('step_id') in steps and plan_ops.current_attempt(steps[r['step_id']], r)]
@@ -145,10 +142,11 @@ def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, no
     ret, fail = sum(int(pool.number(r.get('retries'), 0)) for r in rows), sum(r.get('status') not in ('ok', 'waived') for r in rows)
     rej = sum((r.get('critic_verdict') or '').lower() in ('fail', 'reject', 'rejected') for r in rows)
     if apply_calibration and rows: pool.calibrate(state, rows, legacy, now)
-    return '\n'.join([f'[OK] planned={len(steps)} executed={len(steps) - len(skip)}', f'[SKIPPED] skipped={len(skip)}' + (f' ({", ".join(sorted(skip))})' if skip else ''),
-        f'[UNPLANNED] unplanned={unp}', '[CALIBRATE] ETA drift p50/p80 ' + (' / '.join(f'{x:.2f}×' for x in drift) if drift[0] is not None else '-'),
-        f'[DEMOTE] retries={ret} failures={fail} critic_rejections={rej}', '',
-        plan_render.format_plan_diff(plan, matched)])
+    summary = ' · '.join([f'planned={len(steps)} executed={len(steps) - len(skip)}',
+        f'skipped={len(skip)}' + (f' ({", ".join(sorted(skip))})' if skip else ''), f'unplanned={unp}',
+        'ETA drift p50/p80 ' + (' / '.join(f'{x:.2f}×' for x in drift) if drift[0] is not None else '-'),
+        f'retries={ret} failures={fail} critic_rejections={rej}'])
+    return '\n'.join([summary, '', plan_render.format_plan_diff(plan, matched)])
 format_plan = plan_render.format_plan
 def cli(argv, runner, roles, works):
     cmd, *args = argv

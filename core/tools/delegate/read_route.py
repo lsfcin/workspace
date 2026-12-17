@@ -39,15 +39,7 @@ def select_route(step: dict, *, work: str = 'survey', state_dir: Path = pool.STA
                  root: Path = workers.ROOT, candidates=None, benchmarks_path=None, now=None):
     """Route a read-only step using live pools, benchmarks, and delegation penalties."""
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
-    catalog = workers.catalog() if candidates is None else list(candidates)
-    levels = {r['work']: r['level'] for r in pool.read_table(workers.ROOT / 'core/levels.txt', skip_comments=True)}
-    path = Path(benchmarks_path) if benchmarks_path is not None else root / 'core/benchmarks.txt'
-    metrics = (workers.table(path) or pool.read_table(path, skip_comments=True)) if path.is_file() else []
-    eff = {r['worker']: r.get('level') for r in catalog}
-    bm = {r['worker']: r for r in metrics if r.get('effort', eff.get(r['worker'])) == eff.get(r['worker']) or r['worker'] not in eff}
-    bm.setdefault('sonnet-agy', bm.get('claude-medium', {}))
-    calls = pool.worker_calls(state)
-    unrel = Counter(c['route'] for c in calls if c['status'] != 'ok') - Counter(c['route'] for c in calls if c['status'] == 'ok')
+    catalog, levels, _path, bm, calls, unrel = plan_route.routing_inputs(state, root, candidates, benchmarks_path)
     pools = pool.load_pools(state / 'pools.tsv')
     busy = pool.active_pools(state / 'active_workers')
     available = pool.rank_candidates(catalog, pools, busy, now)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
@@ -81,15 +82,26 @@ def save_plan(state, plan):
     pool.save_text(path, json.dumps(plan, indent=2, ensure_ascii=False) + '\n')
 
 
-def load_plan(state, plan_id):
+def current_session_id():
+    for key in ('WOS_SESSION_ID', 'CLAUDE_SESSION_ID', 'CODEX_THREAD_ID'):
+        if os.environ.get(key):
+            return os.environ[key]
+    return None
+
+
+def load_plan(state, plan_id, session_id=None):
     folder = state / 'plans'
     if plan_id is not None and not re.fullmatch(r'[A-Za-z0-9_-]+', plan_id):
         raise ValueError(f'invalid plan ID: {plan_id}')
+    if plan_id is None and session_id is None:
+        session_id = current_session_id()
     paths = [folder / (plan_id + '.json')] if plan_id else sorted(folder.glob('*.json'), reverse=True)
     for path in paths:
         with suppress(OSError, ValueError):
             data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
             if isinstance(data, dict) and data.get('plan_id') and data.get('created_at'):
+                if plan_id is None and session_id and data.get('session_id') != session_id:
+                    continue
                 return data
 
 

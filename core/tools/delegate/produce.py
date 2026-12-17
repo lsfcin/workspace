@@ -87,7 +87,7 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                         last = (f'sandbox escape: {", ".join(escaped)} changed in the real tree outside the copy'
                                 ' (if the orchestrator wrote them, it broke the rule: never write the repo while a worker runs)')[-1200:]
                         tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
-                        failed_edit = failed_edit or bool(box.changed(copy))  # the copy is kept: an escape never costs the work
+                        failed_edit = True  # the copy is kept: an escape never costs the work
                         break
                     if r.status != 'ok':
                         tried.append(f'{row["worker"]}: {r.status}')
