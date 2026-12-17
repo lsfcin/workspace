@@ -13,6 +13,12 @@ import tempfile
 import time
 from collections import Counter
 from contextlib import suppress
+from csv import Error as CSVError
+
+TOOLS = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(TOOLS / 'delegate'), str(TOOLS)]
+from plan_render import format_quota_thermometer  # noqa: E402
+from pool import load_pools  # noqa: E402
 
 DAY = 86_400
 EVIDENCE = re.compile(r'cited|research|audit|bench|evidence|verification', re.I)
@@ -33,16 +39,21 @@ def plan_diff(root: pathlib.Path, session: str = '') -> None:
         return
     if done.returncode != 0:
         return
-    lines = [line for line in done.stdout.strip().splitlines() if line.strip()][:12]
+    summary, separator, table = done.stdout.strip().partition('\n\n| ')
+    lines = [line for line in summary.splitlines() if line.strip()][:12]
     if not lines:
         return
     print('[Plan diff]')
     for line in lines:
         print(line)
+    line_count = len(lines)
+    if separator:
+        print('\n| ' + table)
+        line_count += len(table.splitlines())
     try:
         import soaking
 
-        soaking.record_fire('plan-diff', session or '-', kind='fire', detail=f'{len(lines)}L', repo=root)
+        soaking.record_fire('plan-diff', session or '-', kind='fire', detail=f'{line_count}L', repo=root)
     except (ImportError, OSError, ValueError):
         pass
 
@@ -227,3 +238,6 @@ def cleanup(root: pathlib.Path, session: str = '') -> None:
     parts.extend(drafts_sweep(root))
     if parts:
         print(f'[Cleanup] {"; ".join(parts)}')
+    with suppress(OSError, UnicodeError, KeyError, CSVError):
+        if thermometer := format_quota_thermometer(load_pools(root / 'core/state/pools.tsv')):
+            print('[Quota]\n\n' + thermometer)

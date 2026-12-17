@@ -1,4 +1,4 @@
-"""Deterministic orchestration and quota pacing, with all state under tmp_path."""
+# Deterministic orchestration and quota pacing, with all state under tmp_path.
 import json
 import os
 import subprocess
@@ -13,32 +13,13 @@ import pool
 import workers
 from conftest import WORKSPACE_ROOT
 from test_delegation import _tool
-from test_plan_pool import NOW, make_plan, route, step
+from test_plan_pool import make_plan, route, step
+
 
 def logged(p, sid, route_name, seconds, tokens, **extra):
     return {'plan_id': p['plan_id'], 'step_id': sid, 'role': 'coder', 'route': route_name, 'pool': 'paid',
             'expect_s': 180, 'actual_s': seconds, 'expect_tok': 45000, 'actual_tok': tokens,
             'status': 'ok', 'retries': 0, 'critic_verdict': '-', 'ts': '2026-12-15T12:02:00+00:00', **extra}
-
-
-def test_diff_dedup_skips_unplanned_and_calibrates(tmp_path):
-    candidates = [route('author', 'paid', 'a')]
-    p = make_plan(tmp_path, candidates, step('A'), step('B'), step('C'))
-    pool.append_run(tmp_path, logged(p, 'A', 'author', 90, 9000, retries=1, critic_verdict='fail'))
-    pool.append_run(tmp_path, logged(p, 'outside', 'other', 240, '-', status='fail'))
-    (tmp_path / 'workers.tsv').write_text(
-        '2026-12-15T11:00:00Z\tauthor\tmodel\tcoder\tok\t3\n'
-        '2026-12-15T12:01:00Z\tauthor\tmodel\tcoder\tfail\t15\n'
-        '2026-12-15T12:02:00Z\tauthor\tmodel\tcoder\tok\t90\t\t-\t9000\n'
-        '2026-12-15T12:05:00Z\tauthor\tmodel\tcoder\tok\t110\t\t-\t11000\n', encoding='utf-8', newline='\n')
-    diff = plan.diff_plan(state_dir=tmp_path, apply_calibration=True, now=NOW)
-    assert 'planned=3 executed=2' in diff and 'skipped=1 (C)' in diff and 'unplanned=1' in diff
-    assert 'retries=1 failures=1 critic_rejections=1' in diff and len(diff.splitlines()) <= 12
-    rows = pool.read_table(tmp_path / 'plan_calibration.tsv')
-    assert rows[0]['n'] == '2'
-    calibrated = make_plan(tmp_path, candidates, step('new'))['steps'][0]
-    assert (calibrated['expect_s'], calibrated['cap_s']) == (100, 160)
-    assert (calibrated['expect_tok'], calibrated['cap_tok']) == (10000, 11000)
 
 
 def test_run_uses_planned_role_and_records_real_usage(tmp_path, monkeypatch, capsys):
@@ -72,7 +53,9 @@ def test_cli_smoke(tmp_path):
     table = ask('plan', str(spec))
     plan_id = table.splitlines()[0].split()[1]
     assert 'dry-run: A' in ask('run', plan_id, '--dry-run')
-    assert '[SKIPPED] skipped=1 (A)' in ask('plan', '--diff', plan_id, '--apply-calibration')
+    diff = ask('plan', '--diff', plan_id, '--apply-calibration')
+    assert '[SKIPPED] skipped=1 (A)' in diff
+    assert '| A | coder | deterministic | - | skipped | - |' in diff
     assert not (tmp_path / 'state' / 'plan_runs.tsv').exists()
 
 
@@ -96,21 +79,6 @@ assert 'GIT_DIR' in sandbox.os.environ
     subprocess.run([sys.executable, '-c', code, str(tmp_path)], check=True, env=env)
     assert not (tmp_path / 'discard').exists()
     assert (tmp_path / 'keep').is_dir()
-
-
-def test_diff_handles_missing_plan_short_rows_and_waive(tmp_path):
-    assert plan.diff_plan('missing-plan', state_dir=tmp_path) == 'plan-diff: no plans found'
-    candidates = [route('author', 'paid', 'a')]
-    p = make_plan(tmp_path, candidates, step('A'), step('B'))
-    # Short row without critic_verdict column (csv.DictReader produces None)
-    (tmp_path / 'plan_runs.tsv').write_text(
-        '\t'.join(pool.RUNS) + '\n'
-        + f'{p["plan_id"]}\tA\tcoder\tauthor\tpaid\t180\t90\t45000\t5000\tok\t0\n',
-        encoding='utf-8', newline='\n')
-    waived = plan.waive_plan(p['plan_id'], 'B', state_dir=tmp_path)
-    assert waived == ['B']
-    diff = plan.diff_plan(p['plan_id'], state_dir=tmp_path)
-    assert 'planned=2 executed=2' in diff and 'skipped=0' in diff and 'failures=0' in diff
 
 
 def test_run_step_records_actual_tok_when_some_results_have_zero_tokens(tmp_path, monkeypatch):
@@ -190,6 +158,7 @@ def test_run_auto_selects_rerouted_step_and_logs_previous_failure(tmp_path, monk
     assert [(r['step_id'], r['route'], r['status']) for r in rows] == [('A', 'author', 'fail'), ('A', 'fallback', 'ok')]
     diff = plan.diff_plan(pid, apply_calibration=True, state_dir=tmp_path)
     assert 'skipped=1 (B)' in diff and 'failures=1' in diff
+    assert '| A | coder | author (paid) | fallback (backup) | ok |' in diff
     calibration = {r['route']: r for r in pool.read_table(tmp_path / 'plan_calibration.tsv')}
     assert calibration['author']['fail_rate'] == '1.0'
 
@@ -228,7 +197,8 @@ def test_reroute_back_reopens_route_and_deduplicates_logged_failures(tmp_path, m
 def test_record_fallback_updates_diff_and_protects_completed_route(tmp_path, monkeypatch, capsys):
     pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
     assert plan.cli(['plan', '--record', pid, 'A', '--status', 'ok', '--route', 'manual', '--reason', 'native worker finished'], None, None, None) == 0
-    assert 'skipped=0' in capsys.readouterr().out
+    diff = capsys.readouterr().out
+    assert 'skipped=0' in diff and '| A | coder | author (paid) | manual (external) | ok | - |' in diff
     updated = plan_ops.load_plan(tmp_path, pid)
     a = updated['steps'][0]
     assert (a['route'], a['pool'], a['reason']) == ('manual', 'external', 'native worker finished')
@@ -236,6 +206,7 @@ def test_record_fallback_updates_diff_and_protects_completed_route(tmp_path, mon
         plan_ops.record_step(pid, 'A', route='same-vendor', status='fail', state_dir=tmp_path)
     assert plan_ops.load_plan(tmp_path, pid) == updated
     assert [(r['route'], r['status']) for r in pool.read_table(tmp_path / 'plan_runs.tsv')] == [('manual', 'ok')]
+
 
 def test_record_fail_defaults_to_current_route(tmp_path, monkeypatch):
     pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']

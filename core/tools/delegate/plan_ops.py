@@ -171,6 +171,8 @@ def _route_details(plan, step, route):
     return dict(
         route=route, pool=row.get('pool') or 'external',
         model=row.get('id', row.get('model', '-')), vendor=vendor or '-',
+        planned_route=step.get('planned_route', step['route']),
+        planned_pool=step.get('planned_pool', step['pool']),
     )
 
 

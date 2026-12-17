@@ -10,6 +10,7 @@ from active_workers import locked, process_start_time
 
 STATE = Path(__file__).resolve().parents[2] / 'state'
 POOLS = 'pool window used_pct reset_at used_5h_pct reset_5h_at sampled_at cooldown_until source'.split()
+QUOTA_LOG = 'sampled_at pool used_pct reset_at used_5h_pct reset_5h_at source'.split()
 FIVE_H_LIMIT = 85.0
 RUNS = 'plan_id step_id role route pool expect_s actual_s expect_tok actual_tok status retries critic_verdict ts'.split()
 CALIBRATION = 'role route n p50_s p80_s p50_tok p80_tok fail_rate updated_at'.split()
@@ -47,14 +48,20 @@ def save_text(path, text):
 def _tsv(fields, rows, header=True):
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fields, delimiter='\t', lineterminator='\n', restval='-', extrasaction='ignore')
-    if header:
-        writer.writeheader()
+    if header: writer.writeheader()
     writer.writerows(rows)
     return buf.getvalue()
 def append_run(state, row):
     path = state / 'plan_runs.tsv'
     with locked(path.with_suffix('.lock')), path.open('a', encoding='utf-8', newline='') as stream:
         stream.write(_tsv(RUNS, [row], header=stream.tell() == 0))
+def append_quota_log(rows, path=STATE / 'quota_log.tsv'):
+    """Append sampled pool snapshots to quota_log.tsv, writing the header once."""
+    if not rows: return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with locked(path.with_suffix('.lock')), path.open('a', encoding='utf-8', newline='') as stream:
+        stream.write(_tsv(QUOTA_LOG, rows, header=stream.tell() == 0))
 def load_pools(path=STATE / 'pools.tsv') -> dict[str, dict]:
     return {row['pool']: row for row in read_table(Path(path))}
 def save_pools(pools, path=STATE / 'pools.tsv'):
@@ -71,8 +78,7 @@ def is_cooling(row, now=None) -> bool:
     return until != '-' and utc(until) > utc(now)
 def is_5h_blocked(row, now=None, limit=FIVE_H_LIMIT) -> bool:
     used = number(row.get('used_5h_pct'))
-    if used is None or used < limit:
-        return False
+    if used is None or used < limit: return False
     reset = row.get('reset_5h_at') or '-'
     return reset == '-' or utc(reset) > utc(now)
 
@@ -94,8 +100,7 @@ def active_pools(active_dir=STATE / 'active_workers') -> set[str]:
             continue
         busy.add(name)
     return busy
-def is_free(row):
-    return row.get('pool') == 'free' or row.get('cost') == 'free'
+def is_free(row): return row.get('pool') == 'free' or row.get('cost') == 'free'
 def rank_candidates(candidates, pools, busy, now=None):
     def priority(row):
         quota = pools.get(row.get('pool'), {})
@@ -138,8 +143,7 @@ def number(value, default=None):
 def percentiles(values):
     values = sorted(v for v in values if v is not None)
     return (statistics.median(values), values[math.ceil(.8 * len(values)) - 1]) if values else (None, None)
-def pair(row):
-    return row['role'], row['route']
+def pair(row): return row['role'], row['route']
 
 def estimate(key, sources, seconds, tokens):
     values = {}

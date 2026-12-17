@@ -2,7 +2,6 @@
 import datetime as dt
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -231,6 +230,7 @@ def test_codex_shim_enforces_plan_gate(env, tool_name, tool_input):
     assert done.returncode == 2 and 'PLAN GATE' in done.stderr
     _write_plan(env, 'p1', 's1')
     assert run().returncode == 0
+
 
 def test_orchestrate_reminder_speaks_once_at_12_and_24(env):
     said = []

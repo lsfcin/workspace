@@ -29,4 +29,5 @@ Rationale and the one source-reading exception: `SPECS.md`. Naming trap for git 
 | `test_lut_redirect.py` | `hook`, `write_lines` | PreToolUse LUT redirects are advisory and record only actual redirects. |
 | `test_memory_gate.py` | `run` | T0 the memory gate: the workspace keeps no memory store, and a refused write is routed, not escalated. |
 | `test_plan_gate.py` | `env` | PreToolUse plan-gate: blocks delegate/ask and native subagents without a recent active plan or waiver; ask read passes. |
+| `test_plan_gate_copilot.py` | — | Copilot PreToolUse shim plan-gate tests for subagent and command capability ordering. |
 <!-- routing:end -->

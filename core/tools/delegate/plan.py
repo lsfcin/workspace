@@ -138,8 +138,8 @@ def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, no
     if (plan := plan_ops.load_plan(state, plan_id)) is None: return 'plan-diff: no plans found'
     rows, steps = plan_ops.runs(state, plan['plan_id']), {s['id']: s for s in plan['steps']}
     rows.extend(legacy := pool.worker_diff(state, plan, rows, steps))
-    hit = [r['step_id'] for r in rows if r.get('step_id') in steps and plan_ops.current_attempt(steps[r['step_id']], r)]
-    skip, unp = steps.keys() - set(hit), len(rows) - len(hit)
+    matched = [r for r in rows if r.get('step_id') in steps and plan_ops.current_attempt(steps[r['step_id']], r)]
+    skip, unp = steps.keys() - {r['step_id'] for r in matched}, len(rows) - len(matched)
     drift = pool.percentiles(pool.number(r.get('actual_s')) / float(r['expect_s']) for r in rows
         if r.get('status') != 'waived' and pool.number(r.get('actual_s')) is not None and pool.number(r.get('expect_s'), 0) > 0)
     ret, fail = sum(int(pool.number(r.get('retries'), 0)) for r in rows), sum(r.get('status') not in ('ok', 'waived') for r in rows)
@@ -147,7 +147,8 @@ def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, no
     if apply_calibration and rows: pool.calibrate(state, rows, legacy, now)
     return '\n'.join([f'[OK] planned={len(steps)} executed={len(steps) - len(skip)}', f'[SKIPPED] skipped={len(skip)}' + (f' ({", ".join(sorted(skip))})' if skip else ''),
         f'[UNPLANNED] unplanned={unp}', '[CALIBRATE] ETA drift p50/p80 ' + (' / '.join(f'{x:.2f}×' for x in drift) if drift[0] is not None else '-'),
-        f'[DEMOTE] retries={ret} failures={fail} critic_rejections={rej}'])
+        f'[DEMOTE] retries={ret} failures={fail} critic_rejections={rej}', '',
+        plan_render.format_plan_diff(plan, matched)])
 format_plan = plan_render.format_plan
 def cli(argv, runner, roles, works):
     cmd, *args = argv

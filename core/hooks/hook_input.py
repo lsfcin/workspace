@@ -49,7 +49,7 @@ def parse_stdin() -> tuple[dict[str, Any], str, dict[str, Any], str, str]:
 
 
 _DEDICATED_SUBAGENT_DISPATCHERS = frozenset({
-	'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow',
+	'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow', 'runsubagent',
 })
 
 

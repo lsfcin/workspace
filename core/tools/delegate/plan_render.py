@@ -1,6 +1,8 @@
 # plan_render.py — compact markdown rendering for delegation plans.
 from __future__ import annotations
 
+from pool import number
+
 
 def format_tok(value: float | int) -> str:
     """Format a token estimate in at most 8 characters."""
@@ -31,24 +33,26 @@ def format_eta(expect_s: float | int, cap_s: float | int) -> str:
     return f'{round(e / 60)}m/{round(c / 60)}m'[:8]
 
 
+def _one_line(value) -> str:
+    return ' '.join(str(value).split())
+
+
+def _cell(value, *, truncate: bool = True) -> str:
+    value = _one_line(value)
+    if truncate and len(value) > 90:
+        value = value[:89] + '…'
+    return value.replace('|', '&#124;')
+
+
 def format_plan(plan: dict, *, details: bool = False) -> str:
     """Render the legacy table or the CLI's task list, index, and routing notes."""
-    def one_line(value) -> str:
-        return ' '.join(str(value).split())
-
-    def cell(value, *, truncate: bool = True) -> str:
-        value = one_line(value)
-        if truncate and len(value) > 90:
-            value = value[:89] + '…'
-        return value.replace('|', '&#124;')
-
     steps = plan['steps']
     lines = ['Plan ' + plan['plan_id']]
     if details:
         lines.extend(['', '### Tasks', ''])
         for s in steps:
             task = s.get('task') or s.get('contract') or '-'
-            lines.append(f'- {s["id"]}: {one_line(task)}')
+            lines.append(f'- {s["id"]}: {_one_line(task)}')
         lines.append('')
     lines.extend(['| ID / Task | Role | Contract | Route (Pool) | ~Tok | ETA / Cap |',
                   '|---|---|---|---|---:|---:|'])
@@ -66,7 +70,7 @@ def format_plan(plan: dict, *, details: bool = False) -> str:
             format_tok(s.get('expect_tok', 0)),
             format_eta(s.get('expect_s', 0), s.get('cap_s', 0)),
         ]
-        lines.append('| ' + ' | '.join([cell(index, truncate=details), *map(cell, fields)]) + ' |')
+        lines.append('| ' + ' | '.join([_cell(index, truncate=details), *map(_cell, fields)]) + ' |')
     notes = _routing_notes(steps) if details else []
     if notes:
         lines.extend(['', '### Routing notes', '', *notes])
@@ -91,3 +95,44 @@ def _routing_notes(steps: list[dict]) -> list[str]:
             note += ' · rejected: ' + ', '.join(f'{worker} ({why})' for worker, why in list(rejected.items())[:3])
         notes.setdefault(note, []).append(s['id'])
     return [f'- {", ".join(ids)}: {note}' for note, ids in notes.items()]
+
+
+def format_plan_diff(plan: dict, runs: list[dict]) -> str:
+    """Render each planned step with its latest matching run in log order."""
+    def route_label(route, pool_name):
+        return f'{route} ({pool_name})' if pool_name not in (None, '', '-') else route
+
+    latest = {run['step_id']: run for run in runs}
+    lines = ['| ID | Role | Planned | Actual | Status | Time |', '|---|---|---|---|---|---:|']
+    for step in plan['steps']:
+        run = latest.get(step['id'], {})
+        status = (run.get('status') or '-') if run else 'skipped'
+        planned_route = step.get('planned_route', step.get('route', '-'))
+        planned_pool = step.get('planned_pool', step.get('pool'))
+        planned = 'blocked' if planned_route == '-' else route_label(planned_route, planned_pool)
+        actual, duration = '-', '-'
+        if run and status != 'waived':
+            actual = route_label(run.get('route') or '-', run.get('pool') or step.get('pool'))
+            if (seconds := number(run.get('actual_s'))) is not None:
+                duration = _dur(seconds)
+        fields = (step['id'], step.get('role', '-'), planned, actual, status, duration)
+        lines.append('| ' + ' | '.join(map(_cell, fields)) + ' |')
+    return '\n'.join(lines)
+
+
+def format_quota_thermometer(pools: dict[str, dict]) -> str:
+    """Render quota snapshots for metered pools with at least one known window."""
+    def bar(used):
+        if used is None:
+            return '-'
+        filled = int(min(used, 100) // 10)
+        return f'{used:g}% {"█" * filled}{"░" * (10 - filled)}'
+
+    rows = []
+    for name in sorted(name for name in pools if name and name not in ('-', 'free')):
+        row = pools[name]
+        short, weekly = number(row.get('used_5h_pct')), number(row.get('used_pct'))
+        if short is not None or weekly is not None:
+            fields = (name, bar(short), bar(weekly), row.get('source') or '-')
+            rows.append('| ' + ' | '.join(map(_cell, fields)) + ' |')
+    return '\n'.join(['| Pool | 5h | Weekly | Source |', '|---|---:|---:|---|', *rows]) if rows else ''

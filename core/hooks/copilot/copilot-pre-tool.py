@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -22,7 +23,7 @@ from copilot_shared import (
     run_script,
     session_id,
 )
-import json
+from hook_input import capability
 
 
 def emit_allow(message: str = "", modified_args: dict[str, Any] | None = None) -> None:
@@ -74,15 +75,18 @@ def main() -> int:
     tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
     messages: list[str] = []
 
-    command = first_string(tool_input, COMMAND_KEYS)
-    rewritten_reads: list[str] = []
-    if command:
+    command = ""
+    rewritten_reads: list[str] | None = None
+    if capability(tool_name, tool_input) == "subagent":
+        payloads = [{**tool_input, "session_id": session_id()}]
+    elif command := first_string(tool_input, COMMAND_KEYS):
         payloads = [{"command": command, "session_id": session_id()}]
     else:
+        rewritten_reads = []
         payloads = [build_payload(p, tool_input) for p in collect_paths(workspace_root, tool_input)]
 
     for payload in payloads:
-        if gate(payload, tool_name, workspace_root, messages, None if command else rewritten_reads):
+        if gate(payload, tool_name, workspace_root, messages, rewritten_reads):
             return 2
 
     modified_args: dict[str, Any] | None = None
@@ -96,7 +100,7 @@ def main() -> int:
             if isinstance(rewritten, str) and rewritten and rewritten != command:
                 cmd_key = next((k for k in COMMAND_KEYS if isinstance(tool_input.get(k), str)), "command")
                 modified_args = {**tool_input, cmd_key: rewritten}
-    elif len(rewritten_reads) == 1 and len(payloads) == 1:
+    elif rewritten_reads and len(rewritten_reads) == 1 and len(payloads) == 1:
         path_key = next((k for k in PATH_KEYS if isinstance(tool_input.get(k), str)), "file_path")
         modified_args = {**tool_input, path_key: rewritten_reads[0]}
 
