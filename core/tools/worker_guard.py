@@ -30,9 +30,11 @@ MAX_LIVE = 4          # workers alive at once on this machine, every session cou
 MEM_FLOOR_MB = 2048   # MemAvailable below this, plus RESERVE_MB per live worker, refuses the spawn
 RESERVE_MB = 512
 MEM_MAX_MB = 2048     # default cgroup ceiling for one worker and its descendants
+MEM_CODEX_MB = 4096   # MemoryMax charges used memory, not V8's reserved address space. Allow room for browser RSS.
 MEM_HARD_MAX_MB = 6144
 BUSY = 75             # EX_TEMPFAIL: no worker was started, try later
 BUSY_PREFIX = 'worker_guard: busy: '
+OOM_KILL = 'worker_guard: kernel OOM kill in worker scope'
 
 
 @cache
@@ -62,11 +64,12 @@ def memory(field: str = 'MemAvailable') -> int | None:
     return None
 
 
-def mem_limit_mb(requested_mb: int | None = None, *, mem_available_fn=memory, live_count: int = 1) -> int:
+def mem_limit_mb(requested_mb: int | None = None, *, mem_available_fn=memory,
+                 live_count: int = 1, harness: str = '') -> int:
     """Raise the default scope ceiling only when the host has enough available RAM."""
     if requested_mb is None:
         try:
-            requested_mb = int(os.environ.get('WOS_WORKER_MEM_MB', '0'))
+            requested_mb = int(os.environ.get('WOS_WORKER_MEM_MB', MEM_CODEX_MB if harness == 'codex' else MEM_MAX_MB))
         except ValueError:
             return MEM_MAX_MB
     if requested_mb <= MEM_MAX_MB:
@@ -138,11 +141,18 @@ def guard(fd: int, timeout: int, cmd: list, scoped: bool = True) -> int:
     deadline = time.monotonic() + timeout
     while True:
         if child.poll() is not None:
+            # A helper can be the kernel's victim while the CLI returns an ordinary exit code.
+            if child.returncode and scoped and (procs := _scope_procs()):
+                with suppress(OSError):
+                    events = procs.with_name('memory.events').read_text(encoding='utf-8').splitlines()
+                    if any(line.startswith('oom_kill ') and line != 'oom_kill 0' for line in events):
+                        print(OOM_KILL, file=sys.stderr)
             kill_tree(child.pid, scoped)   # a helper holding stdout would keep the caller waiting
             return child.returncode
         left = deadline - time.monotonic()
         if left <= 0:
-            os.killpg(child.pid, signal.SIGTERM)
+            with suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGTERM)
             try:
                 child.wait(GRACE_S)
             except subprocess.TimeoutExpired:
@@ -200,7 +210,7 @@ def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
             # Exclude it here and count the incoming worker once, regardless of its pool.
             live_slots = sum(path != slot for path in SLOTS.glob('*'))
             live_count = len(registry._reap(ACTIVE)) + live_slots + 1
-            scope = contain(timeout + 2 * GRACE_S, mem_limit_mb(mem_mb, live_count=live_count))
+            scope = contain(timeout + 2 * GRACE_S, mem_limit_mb(mem_mb, live_count=live_count, harness=harness))
             read, write = os.pipe()
             try:
                 pipe = release.enter_context(os.fdopen(write, 'wb', buffering=0))
@@ -220,14 +230,15 @@ def spawn(cmd: list, cwd: str | None = None, timeout: int = 900, *,
         try:
             out, err = proc.communicate(timeout=timeout + 4 * GRACE_S)   # the guard's own deadline, missed
         except subprocess.TimeoutExpired as late:
-            output = late.output
-            if isinstance(output, bytes):
-                output = output.decode('utf-8', 'replace')
-            return 124, output or '', f'timed out after {timeout} s; the guard missed its deadline'
+            out, err = (s.decode('utf-8', 'replace') if isinstance(s, bytes) else s or ''
+                        for s in (late.output, late.stderr))
+            if code := proc.poll():  # an exited guard can still have descendants holding the pipes
+                return code, out, err
+            return 124, out, f'{err}\ntimed out after {timeout} s; the guard missed its deadline'.lstrip()
         return proc.returncode, out or '', err or ''
 
 
 if __name__ == '__main__':
     fd = int(sys.argv[1])
     code = guard(fd, int(sys.argv[2]), sys.argv[4:], scoped=sys.argv[3] == '--scope') if os.read(fd, 1) else 137
-    sys.exit(128 - code if code in (-signal.SIGKILL, -signal.SIGTERM) else code)
+    sys.exit(128 - code if code < 0 else code)

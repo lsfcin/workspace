@@ -1,23 +1,19 @@
 """Deterministic orchestration and quota pacing, with all state under tmp_path."""
-import datetime as dt
 import json
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 
 import pytest
 
 import plan
+import plan_ops
 import pool
 import workers
 from conftest import WORKSPACE_ROOT
 from test_delegation import _tool
-
-NOW = dt.datetime(2026, 12, 15, 12, tzinfo=dt.timezone.utc)
-
-
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_plan_pool import make_plan, route, step
+from test_plan_pool import NOW, make_plan, route, step
 
 def logged(p, sid, route_name, seconds, tokens, **extra):
     return {'plan_id': p['plan_id'], 'step_id': sid, 'role': 'coder', 'route': route_name, 'pool': 'paid',
@@ -130,3 +126,122 @@ def test_run_step_records_actual_tok_when_some_results_have_zero_tokens(tmp_path
     p = make_plan(tmp_path, candidates, step('A'))
     actual = plan.run_plan(p['plan_id'], state_dir=tmp_path, root=tmp_path, runner=tool.run_step)
     assert actual['actual_tok'] == 450
+
+
+def _reroute_plan(tmp_path, monkeypatch, *steps):
+    candidates = [route('author', 'paid', 'openai', id='original', external=False, caps='code,vision'),
+                  route('fallback', 'backup', 'google', id='alternate'),
+                  route('same-vendor', 'other', 'openai', id='another')]
+    monkeypatch.setattr(workers, 'catalog', lambda: candidates)
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    return make_plan(tmp_path, candidates, *steps)
+
+
+@pytest.fixture(params=['reroute', 'record'])
+def change_route(request, tmp_path):
+    if request.param == 'reroute':
+        return lambda pid, sid, name: plan_ops.reroute_step(pid, sid, name, state_dir=tmp_path)
+    return lambda pid, sid, name: plan_ops.record_step(pid, sid, route=name, state_dir=tmp_path)
+
+
+@pytest.mark.parametrize(('author', 'target', 'new_route'), [
+    ({'depends_on': ['test']}, 'review', 'same-vendor'),
+    ({'author_vendor': 'openai'}, 'review', 'same-vendor'),
+    ({'depends_on': ['test']}, 'edit', 'fallback'),
+])
+def test_manual_routes_preserve_critic_independence(tmp_path, monkeypatch, change_route, author, target, new_route):
+    p = _reroute_plan(tmp_path, monkeypatch, step('edit', pin='author'),
+                      step('test', kind='deterministic', depends_on=['edit']),
+                      step('review', role='critic', **author))
+    pid = p['plan_id']
+    with pytest.raises(ValueError, match='critic needs an independent vendor'):
+        change_route(pid, target, new_route)
+    assert plan_ops.load_plan(tmp_path, pid) == p
+    assert not (tmp_path / 'plan_runs.tsv').exists()
+
+
+@pytest.mark.parametrize('new_route', ['fallback', 'manual'])
+@pytest.mark.parametrize(('constraints', 'why'), [({'sensitive': True}, 'sensitive'),
+                                                  ({'requires': ['vision']}, 'missing:vision')])
+def test_manual_routes_enforce_worker_constraints(tmp_path, monkeypatch, change_route, new_route, constraints, why):
+    p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author', **constraints))
+    pid = p['plan_id']
+    with pytest.raises(ValueError, match=why):
+        change_route(pid, 'A', new_route)
+    assert plan_ops.load_plan(tmp_path, pid) == p
+    assert not (tmp_path / 'plan_runs.tsv').exists()
+
+
+def test_run_auto_selects_rerouted_step_and_logs_previous_failure(tmp_path, monkeypatch, capsys):
+    p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'),
+                      step('B', kind='human', role='critic', depends_on=['A']))
+    pid = p['plan_id']
+    assert plan.cli(['plan', '--reroute', pid, 'A', 'fallback', '--reason', 'worker timed out'], None, None, None) == 0
+    updated = plan_ops.load_plan(tmp_path, pid)
+    assert capsys.readouterr().out == plan.format_plan(updated, details=True) + '\n'
+    a = updated['steps'][0]
+    assert (a['route'], a['pool'], a['model'], a['vendor'], a['reason']) == (
+        'fallback', 'backup', 'alternate', 'google', 'worker timed out',
+    )
+    assert plan.run_plan(pid, state_dir=tmp_path, dry_run=True)['id'] == 'A'
+    actual = plan.run_plan(pid, state_dir=tmp_path, root=tmp_path, runner=lambda s, r: {'status': 'ok'})
+    assert actual['route'] == 'fallback'
+    rows = pool.read_table(tmp_path / 'plan_runs.tsv')
+    assert [(r['step_id'], r['route'], r['status']) for r in rows] == [('A', 'author', 'fail'), ('A', 'fallback', 'ok')]
+    diff = plan.diff_plan(pid, apply_calibration=True, state_dir=tmp_path)
+    assert 'skipped=1 (B)' in diff and 'failures=1' in diff
+    calibration = {r['route']: r for r in pool.read_table(tmp_path / 'plan_calibration.tsv')}
+    assert calibration['author']['fail_rate'] == '1.0'
+
+
+def test_run_reads_route_after_plan_lock_acquisition(tmp_path, monkeypatch):
+    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
+    locked = pool.locked
+
+    @contextmanager
+    def wait_for_reroute(path):
+        if path == tmp_path / 'plans' / (pid + '.lock'):
+            monkeypatch.setattr(pool, 'locked', locked)
+            plan_ops.reroute_step(pid, 'A', 'fallback', state_dir=tmp_path)
+        with locked(path):
+            yield
+
+    monkeypatch.setattr(pool, 'locked', wait_for_reroute)
+    result = plan.run_plan(pid, 'A', state_dir=tmp_path, root=tmp_path, runner=lambda s, r: {'status': 'ok'})
+    assert result['route'] == 'fallback'
+
+
+def test_reroute_back_reopens_route_and_deduplicates_logged_failures(tmp_path, monkeypatch):
+    p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))
+    pid = p['plan_id']
+    plan.run_plan(pid, state_dir=tmp_path, runner=lambda s, r: {'status': 'fail'})
+    with pytest.raises(ValueError, match='no runnable'):
+        plan.run_plan(pid, state_dir=tmp_path, dry_run=True)
+    plan_ops.reroute_step(pid, 'A', 'fallback', state_dir=tmp_path)
+    plan_ops.reroute_step(pid, 'A', 'author', state_dir=tmp_path)
+    assert 'skipped=1 (A)' in plan.diff_plan(pid, state_dir=tmp_path)
+    assert plan.run_plan(pid, state_dir=tmp_path, dry_run=True)['route'] == 'author'
+    rows = pool.read_table(tmp_path / 'plan_runs.tsv')
+    assert [(r['route'], r['status']) for r in rows] == [('author', 'fail'), ('fallback', 'fail')]
+
+
+def test_record_fallback_updates_diff_and_protects_completed_route(tmp_path, monkeypatch, capsys):
+    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
+    assert plan.cli(['plan', '--record', pid, 'A', '--status', 'ok', '--route', 'manual', '--reason', 'native worker finished'], None, None, None) == 0
+    assert 'skipped=0' in capsys.readouterr().out
+    updated = plan_ops.load_plan(tmp_path, pid)
+    a = updated['steps'][0]
+    assert (a['route'], a['pool'], a['reason']) == ('manual', 'external', 'native worker finished')
+    with pytest.raises(ValueError, match='step already completed'):
+        plan_ops.record_step(pid, 'A', route='same-vendor', status='fail', state_dir=tmp_path)
+    assert plan_ops.load_plan(tmp_path, pid) == updated
+    assert [(r['route'], r['status']) for r in pool.read_table(tmp_path / 'plan_runs.tsv')] == [('manual', 'ok')]
+
+def test_record_fail_defaults_to_current_route(tmp_path, monkeypatch):
+    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
+    plan_ops.record_step(pid, 'A', status='fail', reason='timed out off-plan', state_dir=tmp_path)
+    (row,) = pool.read_table(tmp_path / 'plan_runs.tsv')
+    assert (row['route'], row['pool'], row['status']) == ('author', 'paid', 'fail')
+    assert plan_ops.load_plan(tmp_path, pid)['steps'][0]['reason'] == 'timed out off-plan'
+    with pytest.raises(ValueError, match='no runnable'):
+        plan.run_plan(pid, dry_run=True, state_dir=tmp_path)

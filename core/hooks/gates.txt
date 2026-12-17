@@ -9,8 +9,8 @@
 #
 # CAPABILITY, NEVER A TOOL NAME. The value comes from hook_input.capability(), which asks the
 # payload what the call DOES: a command line is 'shell', a path plus new content is 'write', a
-# path alone is 'read'. A call that is none of those is 'other' and selects nothing — that is
-# the whole saving on a Grep or a TodoWrite.
+# path alone is 'read', and starting a native worker is 'subagent'. A Grep with only a pattern
+# or a TodoWrite is 'other' and selects nothing.
 #
 # ORDER IS LOAD-BEARING, ascending, and the chain stops at the first gate that blocks.
 # context-gate must clear before issues-gate, which reads the target file off disk.
@@ -59,6 +59,7 @@ pre	shell	16	git/dirt.py	informs	branch-lock
 pre	shell	20	checks/heredoc-gate.py	informs	heredoc-gate
 pre	shell	25	checks/lut-redirect.py	informs	lut-redirect
 pre	shell	30	read/pdf-gate.py	blocks	pdf-twin-reads
+pre	subagent	12	checks/plan-gate.py	blocks	plan-gate
 pre	read	5	read/handoff-gate.py	blocks	handoff-gate
 pre	read	10	read/context-gate.py	blocks	context-chain
 pre	read	20	read/pre-read.py	blocks	interface-first-reads

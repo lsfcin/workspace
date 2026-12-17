@@ -30,7 +30,7 @@ Maximize quality, minimize provider-limit burn (wall-clock secondary).
 
 **Plan**
 - After `handoff --take`, do not orient inline (no `ROADMAP*`, `ISSUES.md`, `INBOX.md`, `experiments/*`, source; only a <150-line file or surgical range). Delegate to 1 read-only `gatherer` returning a `<=1.5k` tok digest with `file:line`.
-- `core/run tools/delegate/ask --list` for live availability, then `core/run tools/delegate/ask plan <spec.json>` and **always print the compact orchestration table**. Run with `ask run --task "..."` / `ask run <plan_id> [step]`. `plan-gate.py` blocks `delegate/ask` without an active plan or waiver (native subagents pass); waive only via `ask plan --waive "<reason>"` after asking Lucas.
+- `core/run tools/delegate/ask --list` for live availability, then `core/run tools/delegate/ask plan <spec.json>` and **always print the compact orchestration table** verbatim. Run with `ask run --task "..."` / `ask run <plan_id> [step]`, and use `ask plan --reroute` / `--record` on fallback. `plan-gate.py` blocks `delegate/ask` and native subagents without an active plan or waiver; waive only via `ask plan --waive "<reason>"` after asking Lucas.
 - Presets: `code-artifact`, `research-3lane`, `triage-batch`, `plan-review`, `hierarchical-read` (read-only, depth<=2), `custom`.
 - Judgment: scripts first (0 tok) → free/small models for quote-anchored `gatherer`/`triage` → paid medium (`sol`, `hydrogen`, `sonnet-agy`) for coupled `coder`/deep `critic`. Tag each step Deterministic / Probabilistic / Human gate.
 

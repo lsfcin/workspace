@@ -85,7 +85,7 @@ def test_every_declared_gate_exists(path):
 @pytest.mark.parametrize('moment,cap,path,kind', rows())
 def test_every_declared_gate_has_a_known_moment_capability_and_class(moment, cap, path, kind):
 	assert moment in ('pre', 'post'), f'{path}: unknown moment {moment!r}'
-	assert cap in ('shell', 'read', 'write', 'other'), f'{path}: unknown capability {cap!r}'
+	assert cap in ('shell', 'read', 'write', 'subagent', 'other'), f'{path}: unknown capability {cap!r}'
 	assert kind in ('blocks', 'informs'), f'{path}: unknown class {kind!r}'
 
 
@@ -103,17 +103,19 @@ def test_a_post_gate_does_not_run_at_pre() -> None:
 
 
 @pytest.mark.usefixtures('full_context_chain')
-def test_a_gate_guarded_by_dunder_main_actually_runs():
+def test_a_gate_guarded_by_dunder_main_actually_runs(monkeypatch):
 	"""The gate's own output, and its output through the dispatcher, say the same thing.
 
 	checks/heredoc-gate.py is the only gate ending `if __name__ == '__main__'`, so it is the one
 	that goes quiet if the dispatcher execs it under any other name. Compared rather than asserted
 	against a fixed string: the point is that routing through here changes nothing.
 	"""
+	monkeypatch.setenv('WOS_FEATURES_OFF', 'branch-lock', prepend=',')
 	payload = call('Bash', {'command': f"cat > {WS}/outputs/check.md <<'EOF'\nx\nEOF"}, 'b20260905-main')
 	alone = run(payload, HOOKS / 'checks/heredoc-gate.py')
 	through = run(payload)
 	assert 'UNGATED WRITE' in alone.stdout, 'the gate itself went quiet — this test proves nothing'
+	assert through.returncode == 0, through.stderr
 	said = json.loads(through.stdout)['hookSpecificOutput']['additionalContext']
 	assert 'UNGATED WRITE' in said
 

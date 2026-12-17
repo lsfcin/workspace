@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+import dispatch
 from conftest import WORKSPACE_ROOT
+from hook_input import capability
 
 DISPATCH = WORKSPACE_ROOT / 'core/hooks/dispatch.py'
 HOOK = WORKSPACE_ROOT / 'core/hooks/checks/plan-gate.py'
@@ -81,6 +83,7 @@ def test_blocks_delegate_ask_without_plan(env, tool_name, tool_input):
     assert 'PLAN GATE' in done.stderr
 
 
+@pytest.mark.parametrize('run', [_run_hook, _run_dispatch])
 @pytest.mark.parametrize('tool_name,tool_input', [
     ('Agent', {'prompt': 'do work'}),
     ('Task', {'description': 'do work'}),
@@ -88,25 +91,33 @@ def test_blocks_delegate_ask_without_plan(env, tool_name, tool_input):
     ('spawn_agent', {'prompt': 'do work'}),
     ('run_workflow', {'Description': 'x'}),
     ('swarm', {'action': 'add', 'name': 'w1'}),
-    ('AGENT', {'prompt': 'case insensitive'}),
+    (' AGENT ', {'prompt': 'case insensitive'}),
+    (' SWARM ', {'action': ' ADD ', 'name': 'w1'}),
+    ('', {'subagent_type': 'research'}),
 ])
-def test_blocks_native_subagents_without_plan(env, tool_name, tool_input):
-    done = _run_hook(tool_name, tool_input)
+def test_blocks_native_subagents_without_plan(env, run, tool_name, tool_input):
+    assert capability(tool_name, tool_input) == 'subagent'
+    done = run(tool_name, tool_input)
     assert done.returncode == 2
     assert 'PLAN GATE' in done.stderr
     assert 'ask read' in done.stderr
     assert 'ask plan' in done.stderr
 
 
+def test_dispatch_table_routes_pre_subagent_to_plan_gate():
+    gates = dispatch.load_table(DISPATCH.with_name('gates.txt'))
+    assert ('checks/plan-gate.py', 'blocks', 'plan-gate') in gates['pre', 'subagent']
+
+
 def test_active_plan_or_waiver_allows_native_subagents(env):
     _write_plan(env, 'p1', 's1')
-    assert _run_hook('Agent', {'prompt': 'do work'}).returncode == 0
+    assert _run_dispatch('Agent', {'prompt': 'do work'}).returncode == 0
     _write_run(env, 'p1', 's1', 'ok')
-    assert _run_hook('Agent', {'prompt': 'do work'}).returncode == 2
+    assert _run_dispatch('Agent', {'prompt': 'do work'}).returncode == 2
     waive = subprocess.run([sys.executable, str(HOOK), '--waive', SESSION],
                            capture_output=True, encoding='utf-8', timeout=10)
     assert waive.returncode == 0
-    assert _run_hook('swarm', {'action': 'add', 'name': 'w1'}).returncode == 0
+    assert _run_dispatch('swarm', {'action': 'add', 'name': 'w1'}).returncode == 0
 
 
 def test_hook_allows_ask_read_and_blocks_ask_prompt_directly(env):
@@ -125,6 +136,7 @@ def test_hook_allows_ask_read_and_blocks_ask_prompt_directly(env):
     ('Bash', {'command': 'core/run tools/delegate/ask --waive 1'}),
     ('Bash', {'command': 'ls -la'}),
     ('Grep', {'pattern': 'plan-gate'}),
+    ('send_input', {'id': 'worker', 'prompt': 'continue'}),
 ])
 def test_allows_plan_commands_and_unrelated_tools(env, tool_name, tool_input):
     done = _run_dispatch(tool_name, tool_input)
@@ -175,27 +187,50 @@ def test_disabled_feature_passes_through(env, monkeypatch):
     assert _run_dispatch('Bash', ASK).returncode == 0
 
 
-def test_antigravity_shim_never_gates_native_subagents(env):
+@pytest.mark.parametrize('action', ['status', 'models', ''])
+def test_swarm_calls_without_worker_creation_bypass_plan_gate(env, action):
+    args = {'action': action}
+    assert capability('swarm', args) == 'other'
+    assert _run_hook('swarm', args).returncode == 0
+    assert _run_dispatch('swarm', args).returncode == 0
     agy = _load_module('antigravity_policy_test', AGY_POLICY)
-    for name, args in (('invoke_subagent', {'TypeName': 'research'}), ('swarm', {'action': 'add', 'name': 'w1'}),
-                       ('swarm', {'action': 'status'}), ('run_workflow', {'Description': 'x'})):
-        assert agy.pre_tool({'name': name, 'args': args}, SESSION)['decision'] == 'allow'
+    assert agy.pre_tool({'name': 'swarm', 'args': args}, SESSION)['decision'] == 'allow'
 
 
-def test_codex_shim_enforces_plan_gate_on_delegate_ask_only(env):
-    def run(tool_name, tool_input):
+def test_generic_tool_payloads_keep_their_capabilities():
+    assert capability('unknown', {'command': 'ls', 'subagent_type': 'research'}) == 'shell'
+    assert capability('unknown', {'path': 'file', 'content': 'new'}) == 'write'
+    assert capability('unknown', {'path': 'file'}) == 'read'
+    assert capability('unknown', {'action': 'add', 'prompt': 'text'}) == 'other'
+
+
+@pytest.mark.parametrize('name,args', [
+    ('invoke_subagent', {'TypeName': 'research'}),
+    ('swarm', {'action': 'add', 'name': 'w1'}),
+    ('run_workflow', {'Description': 'x'}),
+])
+def test_antigravity_shim_gates_native_subagents(env, name, args):
+    agy = _load_module('antigravity_policy_test', AGY_POLICY)
+    call = {'name': name, 'args': args}
+    decision = agy.pre_tool(call, SESSION)
+    assert decision['decision'] == 'deny'
+    assert 'PLAN GATE' in decision['reason']
+    _write_plan(env, 'p1', 's1')
+    assert agy.pre_tool(call, SESSION)['decision'] == 'allow'
+
+
+@pytest.mark.parametrize('tool_name,tool_input', [('spawn_agent', {'prompt': 'do work'}), ('Bash', ASK)])
+def test_codex_shim_enforces_plan_gate(env, tool_name, tool_input):
+    def run():
         payload = {'hook_event_name': 'PreToolUse', 'session_id': SESSION,
                    'cwd': str(WORKSPACE_ROOT), 'tool_name': tool_name, 'tool_input': tool_input}
         return subprocess.run([sys.executable, str(CODEX_POLICY)], input=json.dumps(payload),
                               capture_output=True, encoding='utf-8', timeout=10)
 
-    assert run('spawn_agent', {'prompt': 'do work'}).returncode == 0
-    done = run('Bash', ASK)
-    assert done.returncode == 2
-    assert 'PLAN GATE' in done.stderr
+    done = run()
+    assert done.returncode == 2 and 'PLAN GATE' in done.stderr
     _write_plan(env, 'p1', 's1')
-    assert run('Bash', ASK).returncode == 0
-
+    assert run().returncode == 0
 
 def test_orchestrate_reminder_speaks_once_at_12_and_24(env):
     said = []
@@ -205,9 +240,6 @@ def test_orchestrate_reminder_speaks_once_at_12_and_24(env):
         said.append('orchestrate-reminder' in done.stdout)
     assert [i + 1 for i, hit in enumerate(said) if hit] == [12, 24]
 
-
 def _run_dispatch_post(tool_name: str, tool_input: dict) -> subprocess.CompletedProcess:
-    payload = {'cwd': str(WORKSPACE_ROOT), 'session_id': SESSION, 'hook_event_name': 'PostToolUse',
-               'tool_name': tool_name, 'tool_input': tool_input}
-    return subprocess.run([sys.executable, str(DISPATCH)], input=json.dumps(payload),
-                          capture_output=True, encoding='utf-8', timeout=10)
+    payload = {'cwd': str(WORKSPACE_ROOT), 'session_id': SESSION, 'hook_event_name': 'PostToolUse', 'tool_name': tool_name, 'tool_input': tool_input}
+    return subprocess.run([sys.executable, str(DISPATCH)], input=json.dumps(payload), capture_output=True, encoding='utf-8', timeout=10)

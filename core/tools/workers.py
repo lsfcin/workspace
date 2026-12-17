@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import datetime
-import json, os, pathlib, shutil, statistics, sys, tempfile, time
+import json, os, pathlib, shutil, signal, statistics, sys, tempfile, time
 from typing import NamedTuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -28,6 +28,7 @@ MARKS = {
     'quota': ('usage limit', 'resource_exhausted', 'quota reached', 'quota exceeded', 'rate limit'),
     'no-login': ('not logged in', 'please log in', 'unauthorized', 'login required'),
 }
+OOM_MARKS = (worker_guard.OOM_KILL.lower(), 'out of memory', 'cannot allocate memory', 'memoryerror')
 ANSWER_FLOOR = 400  # chars; every vendor's quota or login notice seen so far is under 200
 
 class Result(NamedTuple):
@@ -74,9 +75,23 @@ def chain(now: str = '') -> list[dict]:
 def find(harness: str) -> str | None:
     env, places = PLACES[harness]
     return next((p for p in (os.environ.get(env), shutil.which(harness), *places) if p and os.access(p, os.X_OK)), None)
+def _exit_signal(code: int) -> str:
+    number = -code if code < 0 else code - 128
+    try:
+        return signal.Signals(number).name
+    except ValueError:
+        return f'SIGRTMIN+{number - signal.SIGRTMIN}' if number in signal.valid_signals() else ''
+
 def run(cmd: list[str], cwd: str | None = None, timeout: int = TIMEOUT, **metadata) -> tuple[int, str]:
     code, out, err = worker_guard.spawn(cmd, cwd=cwd, timeout=timeout, **metadata)
-    return code, out + err
+    if not code or (code == BUSY and err.startswith(worker_guard.BUSY_PREFIX)):
+        return code, out + err
+    name = _exit_signal(code)
+    detail = ' (SIGKILL, OOM possible)' if name == 'SIGKILL' else f' ({name})' if name else ''
+    prefix = f'exit {code}{detail}; stderr: '
+    # ask and the worker log both keep only the last 160 characters.
+    tail = (' '.join(err[-160:].split()) or '(empty)')[-(160 - len(prefix)):]
+    return code, f'{out}\n{err}\n{prefix}{tail}'
 
 def classify(code: int, text: str) -> str:
     # agy can exit 0 on quota; only short replies or failures are checked for its notices.
@@ -87,6 +102,10 @@ def classify(code: int, text: str) -> str:
     if code == BUSY and text.startswith(worker_guard.BUSY_PREFIX):
         return 'busy'
     low = text.lower()
+    if code and any(mark in low for mark in OOM_MARKS):
+        return 'oom'
+    if _exit_signal(code):
+        return 'signal'
     notice = next((s for s, marks in MARKS.items() if any(m in low for m in marks)), '')
     return notice or ('missing' if code == 127 else 'ok' if not code and low.strip() else 'unknown')
 
@@ -107,8 +126,10 @@ def _codex(exe, model, prompt, cwd, timeout, write=False, **metadata):
                            '-c', f'shell_environment_policy.set.TMPDIR={path}'])
         code, log = run([exe, 'exec', *config, '-m', model, '-C', cwd,
                          '--ephemeral', '-o', str(out), prompt], timeout=timeout, **metadata)
-        answer = out.read_text(encoding='utf-8') if out.exists() else ''
-    return (0, answer) if code == 0 and answer.strip() else (code or 1, log)
+        if code:
+            return code, log
+        answer = out.read_text(encoding='utf-8', errors='replace') if out.exists() else ''
+    return (0, answer) if answer.strip() else (1, f'{log}\nexit 0 without a Codex answer')
 
 def _tokens(event: dict) -> tuple[int, int]:
     def count(*values):
@@ -141,8 +162,8 @@ def _opencode(exe, model, prompt, cwd, timeout, write=False, **metadata):
             if event.get('type') == 'text':
                 parts.append(event.get('part', {}).get('text', ''))
             elif event.get('type') == 'error':
-                return code or 1, line, tokens, cached
-    return (code, ''.join(parts), tokens, cached) if parts else (code or 1, raw, tokens, cached)
+                return code or 1, raw if code else line, tokens, cached
+    return (0, ''.join(parts), tokens, cached) if parts and not code else (code or 1, raw, tokens, cached)
 
 # write=True only in delegate's isolated copy (delegate/sandbox.py). claude: clean context, no project hooks, no parent session id.
 ADAPTERS = {'codex': _codex, 'opencode': _opencode,
@@ -172,13 +193,8 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
     else:
         code, text = 127, f'{harness} not found (${PLACES[harness][0]}, PATH, app place)'
     status, text = classify(code, text), text.strip()
-    exit_code = 128 - code if code < 0 else code
-    failure = {137: 'SIGKILL/OOM possible', 143: 'SIGTERM/interrupted'}.get(exit_code)
-    if status != 'ok' and failure:
-        note = (f'{failure}. worker_guard RAM cap is {worker_guard.MEM_MAX_MB} MB by default '
-                f'({worker_guard.MEM_HARD_MAX_MB} MB max). Set WOS_WORKER_MEM_MB or move heavy '
-                'browser/Blender checks to the orchestrator.')
-        text = f'{text}\n{note}'.lstrip()
+    if harness == 'codex' and code and status == 'unknown':
+        status = 'exit'
     result = Result(worker, model, status, text, round(time.monotonic() - start, 1), *usage)
     if result.status != 'busy':
         record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
@@ -191,11 +207,9 @@ def record(result: Result, role: str = '-', check: str = '') -> None:
         reason = '' if ok else result.text.replace('\t', ' ').replace('\n', ' ')[-160:]
         tokens, cached = (str(n) if n > 0 else '-' for n in (result.tokens, result.cached_tokens))
         with LOG.open('a', encoding='utf-8', newline='\n') as fh:
-            fh.write(f'{time.strftime("%Y-%m-%dT%H:%M")}\t{result.worker}\t{result.model}\t{role}\t'
-                     f'{s}\t{result.seconds}\t{reason}\t{check}\t{tokens}\t{cached}\n')
+            fh.write(f'{time.strftime("%Y-%m-%dT%H:%M")}\t{result.worker}\t{result.model}\t{role}\t{s}\t{result.seconds}\t{reason}\t{check}\t{tokens}\t{cached}\n')
     except OSError:
         pass
-
 def tally(window_hours: float | None = None, *, now: datetime.datetime | str | None = None) -> dict[str, tuple[int, float, float]]:
     """Calls, success rate and median successful duration. Naive stamps use the log's local time."""
     if window_hours is not None:
@@ -205,44 +219,30 @@ def tally(window_hours: float | None = None, *, now: datetime.datetime | str | N
     seen: dict = {}
     for f in calls():
         if window_hours is not None:
-            try:
-                stamp = datetime.datetime.fromisoformat(f[0]).timestamp()
-            except ValueError:
-                continue
-            if not start <= stamp <= end:
-                continue
+            try: stamp = datetime.datetime.fromisoformat(f[0]).timestamp()
+            except ValueError: continue
+            if not start <= stamp <= end: continue
         seen.setdefault(f[1], []).append((f[4], float(f[5])))
-    return {w: (len(c), sum(s == 'ok' for s, _ in c) / len(c),
-                statistics.median([t for s, t in c if s == 'ok'] or [0]))
-            for w, c in seen.items()}
-
+    return {w: (len(c), sum(s == 'ok' for s, _ in c) / len(c), statistics.median([t for s, t in c if s == 'ok'] or [0])) for w, c in seen.items()}
 def effective_stats(worker: str, *, now: datetime.datetime | str | None = None) -> tuple[int, float, float]:
     recent = tally(RECENT_HOURS, now=now).get(worker)
     return recent if recent and recent[0] >= MIN_RECENT_CALLS else tally().get(worker, (0, 0.0, 0))
-
 OFFERS = {'agy': ['models'], 'opencode': ['models'], 'ollama': ['list'], 'codex': ['debug', 'models']}
-
 def _ids(text: str) -> set:
-    try:
-        return {m['slug'] for m in json.JSONDecoder().raw_decode(text.lstrip())[0]['models']}
-    except (ValueError, KeyError, TypeError):
-        return set()
+    try: return {m['slug'] for m in json.JSONDecoder().raw_decode(text.lstrip())[0]['models']}
+    except (ValueError, KeyError, TypeError): return set()
 def offered(harness: str) -> set | None:
-    if harness not in OFFERS or not (exe := find(harness)):
-        return None
+    if harness not in OFFERS or not (exe := find(harness)): return None
     code, text, _ = worker_guard.spawn([exe, *OFFERS[harness]], timeout=60)
     if harness == 'codex':  # its two catalogs disagreed within an hour (2026-11-23): union, hidden ids too
         cache = pathlib.Path(os.environ.get('CODEX_HOME', HOME / '.codex')) / 'models_cache.json'
         return (_ids(text) | _ids(cache.read_text(encoding='utf-8') if cache.is_file() else '')) or None
     return {line.split()[0] for line in text.splitlines() if line.strip()} if code == 0 else None
 def live(row: dict, offers: dict | None = None) -> str:
-    if row['harness'] not in ADAPTERS:
-        return 'host'
-    if not (exe := find(row['harness'])):
-        return 'missing'
+    if row['harness'] not in ADAPTERS: return 'host'
+    if not (exe := find(row['harness'])): return 'missing'
     code, _ = run([exe, '--help'], timeout=30)
-    if code != 0:
-        return f'--help exit {code}'
+    if code != 0: return f'--help exit {code}'
     offers, h = ({} if offers is None else offers), row['harness']
     have = offers[h] if h in offers else offers.setdefault(h, offered(h))
     return 'ok' if have is None or row['id'] in have else f'{row["id"]} no longer offered'

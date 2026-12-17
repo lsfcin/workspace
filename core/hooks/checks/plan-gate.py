@@ -13,7 +13,6 @@ import feature_law  # noqa: E402
 from hook_input import capability, command_only, parse_stdin  # noqa: E402
 from platform_law import WORKSPACE_ROOT, session_state  # noqa: E402
 
-NATIVE_SUBAGENTS = {'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow', 'swarm'}
 PLAN_MAX_AGE = dt.timedelta(hours=12)  # an older plan is history, not this session's plan
 EXEMPT_SUBCMDS = {'plan', 'run', 'read'}
 EXEMPT_FLAGS = {'--list', '--check', '--quota', '--score', '--rate', '--waive', '--help', '-h'}
@@ -57,9 +56,10 @@ def _gated_ask(command: str) -> bool:
 
 def _gated_target(tool: str, tool_input: dict) -> str:
 	"""Return 'delegate/ask' or the native subagent tool name if gated, else ''."""
-	if tool and tool.strip().lower() in NATIVE_SUBAGENTS:
-		return tool.strip()
-	if capability(tool, tool_input) != 'shell':
+	cap = capability(tool, tool_input)
+	if cap == 'subagent':
+		return str(tool or '').strip() or 'subagent'
+	if cap != 'shell':
 		return ''
 	cmd = str(tool_input.get('command') or tool_input.get('cmd') or '')
 	return 'delegate/ask' if _gated_ask(cmd) else ''

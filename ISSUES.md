@@ -5,10 +5,12 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
-- **`pools.tsv` ainda deixa `codex` e `claude-code` em `source=seed`**: `quota.py` já amostra 5h+7d reais do AGY (`agy usage --json`, bucket unificado `agy-gemini` + `agy-3p`) e `plan.py:choose()` já usa `weekly_slack` + 5h + `WOS_PARENT_WORKER`; faltam leitores locais de Codex (`~/.codex/sessions/**/*.jsonl` `rate_limits`) e Claude Code (`statusLine` `rate_limits`), em `[quota-pacing-and-live-catalog]` (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
-- **`maybe_remind_orchestrate()` em `context-meter.py` só dispara com `ctx == 0`**: no Claude Code falha quando statusline já é `>0` e não freia trabalho inline excessivo no orquestrador; endereçado com S2c `plan-gate.py` + tabela Antes/Depois visível (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
-- **`dispatch.py` custa ~224 ms por `Bash` (vs 10 ms Python puro)**: subprocessos em série via `core/run` (medição 2026-12-15: no-op 63 ms, Read 125 ms, Bash 224 ms); consolidar *in-process* em Python antes de avaliar Rust. [src: agent 2026-12-15]
-- **`codex app-server-daemon` fica residente por dias**: `session/reap:119` testa `ppid==1` (ignora subreaper `systemd --user` e filhos `<defunct>`) e não roda no close (DOA). Fix 0-token: reconhecer `systemd --user` + daemon ocioso c/ `<defunct>` sem worker ativo e plugar `reap --kill-orphans` no `roundup`/`cleanup.py`. [src: agent 2026-12-16]
+- **`delegate/ask` (`sandbox.py:82`) quebra em `git stash create` (`CalledProcessError 128`)** quando outra sessão segura o root (ou lock recusa livre); ler sem lock ou avisar claramente. [src: agent 2026-12-16]
+- **`delegate/ask` omite arquivos em dirs gitignored (ex.: `outputs/`)** na coleta `artifact`. [src: agent 2026-12-17]
+- **`pools.tsv` deixa `codex`/`claude-code` em `source=seed`**: faltam leitores de `rate_limits` (Codex `~/.codex/sessions/**/*.jsonl`, Claude `statusLine`) em `core/ROADMAP-workers.md`. [src: agent 2026-12-15]
+- **`maybe_remind_orchestrate()` só dispara com `ctx == 0`**: falha no Claude Code quando statusline >0 (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
+- **`dispatch.py` custa ~224 ms/Bash** (subprocessos `core/run`): consolidar *in-process* em Python antes de Rust. [src: agent 2026-12-15]
+- **`codex app-server-daemon` residente por dias**: `session/reap:119` ignora `systemd --user`/`<defunct>` e não roda no close; plugar `reap --kill-orphans` no `roundup`. [src: agent 2026-12-16]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]
 - **Stubs em 6 repos pendentes**: `docs-ufrpe`, `virada`, `apptime`, `2027-CHI-avdspace`, `2027-ICLR-dobra`, `spacemantics`; `pls-pix`/`wos-ablation` c/ blurb local. [src: agent 2026-12-04]
 - **Playwright Firefox estoura 2 GiB (`wos-worker`)**: OOM (~230 MB RSS); subir teto ou Chromium. [src: agent 2026-12-04]

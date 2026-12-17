@@ -48,18 +48,28 @@ def parse_stdin() -> tuple[dict[str, Any], str, dict[str, Any], str, str]:
 	return data, tool, tool_input, session_id, cwd
 
 
-def capability(tool: str, tool_input: dict[str, Any]) -> str:
-	"""What this call DOES — 'shell', 'write', 'read' or 'other' — read from the payload.
+_DEDICATED_SUBAGENT_DISPATCHERS = frozenset({
+	'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow',
+})
 
-	The gates used to name tools. On Windows the harness exposes a PowerShell tool beside Bash, and
-	`Get-Content` on a source file with a current stub walked past every read gate while `sed`
-	through Bash was blocked: the enforcement layer was weaker on one operating system, silently
-	(b20260901). A matcher listing tool names is a whitelist that goes stale the next time a harness
-	adds one, so the question moved to the payload: a call carrying a command line runs one, a call
-	carrying a path plus new content writes it, a call carrying only a path reads it. That stays
-	true of a tool nobody here has met yet."""
+
+def capability(tool: str, tool_input: dict[str, Any]) -> str:
+	"""Classify what the call does: 'subagent', 'shell', 'write', 'read' or 'other'.
+
+	Command and path fields work across harnesses (b20260901). Dedicated subagent dispatchers
+	can have generic arguments such as a prompt, so their tool names also identify them.
+	"""
+	name = str(tool or '').strip().casefold()
+	if name == 'swarm':
+		action = str(tool_input.get('action', '')).strip().casefold()
+		return 'subagent' if action == 'add' else 'other'
+	if name in _DEDICATED_SUBAGENT_DISPATCHERS:
+		return 'subagent'
 	if str(tool_input.get('command', '')).strip():
 		return 'shell'
+	agent_type = tool_input.get('subagent_type')
+	if isinstance(agent_type, str) and agent_type.strip():
+		return 'subagent'
 	if not any(str(tool_input.get(k, '')).strip()
 	           for k in ('file_path', 'notebook_path', 'path')):
 		return 'other'

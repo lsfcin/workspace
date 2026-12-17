@@ -70,21 +70,24 @@ def format_plan(plan: dict, *, details: bool = False) -> str:
     notes = _routing_notes(steps) if details else []
     if notes:
         lines.extend(['', '### Routing notes', '', *notes])
-    return '\n'.join(lines + [f'\nWarning: {w}' for w in plan.get('warnings', ())])
+    lines.extend(f'\nWarning: {w}' for w in plan.get('warnings', ()))
+    if details:
+        lines.extend(['', 'Note: print this table verbatim to the user (do not translate or alter columns).'])
+    return '\n'.join(lines)
 
 
 def _routing_notes(steps: list[dict]) -> list[str]:
-    notes = []
+    notes = {}
     for s in steps:
         if s.get('kind', 'worker') != 'worker':
             continue
         route = s['route']
         reason = ' '.join(s.get('reason', '-').split())
-        note = f'- {s["id"]}: {route} — {reason}'
+        note = f'{route} — {reason}'
         alternatives = [r['worker'] for r in s.get('candidates', ()) if r['worker'] != route]
         if alternatives:
             note += ' · alts: ' + ', '.join(alternatives)
         elif route == '-' and (rejected := s.get('rejected')):
             note += ' · rejected: ' + ', '.join(f'{worker} ({why})' for worker, why in list(rejected.items())[:3])
-        notes.append(note)
-    return notes
+        notes.setdefault(note, []).append(s['id'])
+    return [f'- {", ".join(ids)}: {note}' for note, ids in notes.items()]
