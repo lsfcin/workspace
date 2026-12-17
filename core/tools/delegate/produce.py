@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 import datetime
+import inspect
 import os
 import pathlib
 import sys
@@ -70,12 +71,14 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
     repo, prefix = box.owner(root, c['write_paths'])  # the copy, the worker's paths and the checks all start at the owning repo
     by_path = [p[len(prefix):] if p.startswith(prefix) else str(root / p) for p in by_path]
     writes = [w[len(prefix):] for w in c['write_paths']]
+    declared = [p[len(prefix):] for p in c['read_paths'] if p.startswith(prefix)] + writes  # copied even when git ignores them
+    extra = {'extra': declared} if 'extra' in inspect.signature(box.make).parameters else {}
     pre = f'{roles[c["role"]]}\n\n' if c['role'] != '-' else ''
     pre_critic = f'{roles["critic"]}\n\n' if roles.get('critic') else ''
     tried, last, of, start = [], c['sections'].get('Last Failure', ''), c['attempt'][1], datetime.datetime.now()
     kept = None  # the last copy whose changes failed: kept until something better, so a near miss can be read, not redone
     for row in (rows if rows is not None else ladder())[:MAX_RUNGS]:
-        copy, failed_edit, won = box.make(repo), False, False
+        copy, failed_edit, won = box.make(repo, **extra), False, False
         try:
             with (box.worker_env(copy) if hasattr(box, 'worker_env') else nullcontext()):
                 for n in range(1, of + 1):
