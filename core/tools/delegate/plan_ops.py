@@ -82,11 +82,12 @@ def save_plan(state, plan):
     pool.save_text(path, json.dumps(plan, indent=2, ensure_ascii=False) + '\n')
 
 
+SESSION_ENV = ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID',
+               'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID')
+
+
 def current_session_id():
-    for key in ('WOS_SESSION_ID', 'CLAUDE_SESSION_ID', 'CODEX_THREAD_ID'):
-        if os.environ.get(key):
-            return os.environ[key]
-    return None
+    return next((value for key in SESSION_ENV if (value := os.environ.get(key))), None)
 
 
 def load_plan(state, plan_id, session_id=None):
@@ -168,7 +169,7 @@ def _route_details(plan, step, route):
     if step['kind'] == 'worker':
         steps = {s['id']: s for s in plan['steps']}
         authors = author_vendors(step, _ancestors(steps, step))
-        check_step = {**step, 'pin': None}
+        check_step = {**step, 'pin': None, 'worker': None}
         candidate = {**row, 'vendor': vendor}
         chosen, _, _, rejected = plan_route.choose_ranked(check_step, authors, [candidate], {}, set())
         if not chosen:
@@ -234,6 +235,8 @@ def record_step(plan_id, step_id, *, route=None, status='ok', reason='', state_d
 
 def waive_plan(plan_id=None, step_id=None, *, state_dir=pool.STATE):
     state = Path(state_dir)
+    if plan_id is None and not current_session_id():
+        raise ValueError('waive without a plan ID needs a session ID; pass the plan ID')
     with locked_plan(state, plan_id) as plan:
         done = completed(runs(state, plan['plan_id']))
         targets = [s for s in plan['steps'] if s['id'] not in done and (step_id in (None, '*') or s['id'] == step_id)]

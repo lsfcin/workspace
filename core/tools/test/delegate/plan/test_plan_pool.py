@@ -7,7 +7,10 @@ import sys
 
 import pytest
 
+import critic
+import delegation
 import plan
+import plan_ops
 import pool
 import workers
 from conftest import WORKSPACE_ROOT
@@ -187,3 +190,60 @@ def test_table_and_plan_are_deterministic(tmp_path):
     assert all(len(line.strip('|').split('|')) == 6 for line in text.splitlines()[1:])
 
 
+@pytest.mark.parametrize('key', ['CLAUDE_CODE_SESSION_ID', 'CODEX_SESSION_ID'])
+def test_implicit_waive_stays_in_own_session(tmp_path, monkeypatch, key):
+    for name in plan_ops.SESSION_ENV:
+        monkeypatch.delenv(name, raising=False)
+    pid = make_plan(tmp_path, [], step('A'), session_id='other')['plan_id']
+    with pytest.raises(ValueError, match='needs a session ID'):
+        plan.waive_plan(state_dir=tmp_path)
+    monkeypatch.setenv(key, 'mine')
+    with pytest.raises(ValueError, match='invalid or missing plan ID'):
+        plan.waive_plan(state_dir=tmp_path)
+    assert plan.waive_plan(pid, state_dir=tmp_path) == ['A']
+
+
+@pytest.mark.parametrize('field', ['pin', 'worker'])
+def test_manual_route_drops_pin_and_alias(tmp_path, monkeypatch, field):
+    candidates = [route('author', 'paid', 'openai'), route('fallback', 'backup', 'google')]
+    monkeypatch.setattr(workers, 'catalog', lambda: candidates)
+    pid = make_plan(tmp_path, candidates, step('A', **{field: 'author'}))['plan_id']
+    assert plan_ops.reroute_step(pid, 'A', 'fallback', state_dir=tmp_path)['steps'][0]['route'] == 'fallback'
+    plan_ops.record_step(pid, 'A', route='author', state_dir=tmp_path)
+
+
+def test_attribution_window_ignores_other_sessions(tmp_path):
+    def build(sid, minutes):
+        return plan.build_plan({'goal': 'window', 'session_id': sid, 'steps': [step('A')]}, root=tmp_path, state_dir=tmp_path,
+                               candidates=[route('sol', 'codex', 'openai')], now=NOW + dt.timedelta(minutes=minutes))
+    mine, other = build('mine', 0), build('other', 1)
+    (tmp_path / 'workers.tsv').write_text(''.join(
+        f'2026-12-15T12:{m}:00Z\tsol\tmodel\tcoder\tok\t30\n' for m in ('05', '09')), encoding='utf-8', newline='\n')
+    pool.append_run(tmp_path, dict(plan_id=other['plan_id'], step_id='A', role='coder', route='sol',
+                                   status='ok', actual_s=30, ts='2026-12-15T12:05:00+00:00'))
+    def stamps():
+        steps = {s['id']: s for s in mine['steps']}
+        return [r['ts'][14:16] for r in pool.worker_diff(tmp_path, mine, [], steps)]
+    assert stamps() == ['09']
+    build('mine', 7)
+    assert stamps() == []
+
+
+@pytest.mark.parametrize(('status', 'stamp', 'chosen'), [
+    ('quota', '2026-12-15T11:00:00Z', 'sol'), ('fail', '2026-12-13T11:00:00Z', 'sol'),
+    ('fail', '2026-12-15T11:00:00Z', '-'),
+])
+def test_only_recent_execution_failures_exclude_worker(tmp_path, status, stamp, chosen):
+    (tmp_path / 'workers.tsv').write_text(f'{stamp}\tsol\tmodel\tcoder\t{status}\t30\n' * 3, encoding='utf-8', newline='\n')
+    assert make_plan(tmp_path, [route('sol', 'codex', 'openai')], step('A'))['steps'][0]['route'] == chosen
+
+
+def test_verify_never_skips_critic(tmp_path, monkeypatch, capsys):
+    for extra in ({}, {'writes': ['a.py'], 'checks': ['true']}):
+        contract = delegation.parse(plan.task_spec('x', verify='never', **extra)['steps'][0]['contract'])
+        assert contract['critic'] == 'never'
+        assert not critic.needs_critic({'review': 'needed'}, contract)
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    with pytest.raises(SystemExit):
+        plan.cli(['run', 'some-plan', '--verify', 'never'], None, {'coder': ''}, None)
+    assert '--verify requires --task' in capsys.readouterr().err

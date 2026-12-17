@@ -1,6 +1,7 @@
 # plan_route.py — capability filtering, ranking, escalation, pinning, and base estimates for plan.py.
 from __future__ import annotations
 
+import datetime as dt
 import math
 import re
 from collections import Counter
@@ -22,6 +23,16 @@ def routing_inputs(state: Path, root: Path, candidates=None, benchmarks_path=Non
     calls = pool.worker_calls(state)
     unrel = Counter(c['route'] for c in calls if c['status'] != 'ok') - Counter(c['route'] for c in calls if c['status'] == 'ok')
     return catalog, levels, path, bm, calls, unrel
+
+
+def recent_stats(calls, now=None) -> dict[str, tuple[int, int]]:
+    """(calls, ok) per route for auto-exclusion: quota misses are cooldown's job, and failures expire."""
+    since = pool.utc(now) - dt.timedelta(hours=workers.RECENT_HOURS)
+    recent = [c for c in calls if c['status'] != 'quota' and pool.utc(c['ts']) >= since]
+    total = Counter(c['route'] for c in recent)
+    ok = Counter(c['route'] for c in recent if c['status'] == 'ok')
+    return {route: (n, ok[route]) for route, n in total.items()}
+
 
 WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')

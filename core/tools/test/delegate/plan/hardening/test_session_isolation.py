@@ -8,7 +8,7 @@ sys.path.insert(0, str(HERE.parents[3] / 'delegate'))
 
 import plan_ops  # noqa: E402
 
-KEYS = ('WOS_SESSION_ID', 'CLAUDE_SESSION_ID', 'CODEX_THREAD_ID')
+KEYS = plan_ops.SESSION_ENV
 
 
 def _save(state, pid, session):

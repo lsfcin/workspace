@@ -175,18 +175,23 @@ def calibrate(state, observed, legacy, now):
 
 def worker_diff(state, plan, rows, steps):
     """Infer assignments only for calls without structured run records in this plan's window."""
-    start = utc(plan['created_at'])
-    later = (utc(d['created_at']) for p in (state / 'plans').glob('*.json') if isinstance(d := json.loads(p.read_text(encoding='utf-8')), dict) and d.get('plan_id') and d.get('created_at'))
+    start, mine = utc(plan['created_at']), plan.get('session_id')
+    # Only this session's (or an unstamped) later plan closes the window.
+    later = (utc(d['created_at']) for p in (state / 'plans').glob('*.json') if isinstance(d := json.loads(p.read_text(encoding='utf-8')), dict) and d.get('plan_id') and d.get('created_at')
+             and (not mine or d.get('session_id') in (None, mine)))
     end = min((t for t in later if t > start), default=dt.datetime.max.replace(tzinfo=dt.timezone.utc))
     remaining = [s for s in steps.values() if s['kind'] == 'worker' and not any(
         r['step_id'] == s['id'] and pair(r) == pair(s) for r in rows)]
-    dedup = [1 + int(number(r.get('retries'), 0)) for r in rows]
+    # Calls timed under another plan ID belong to that plan.
+    claims = rows + [r for r in read_table(state / 'plan_runs.tsv') if r.get('plan_id') != plan['plan_id']
+                     and r.get('status') not in ('busy', 'waived') and number(r.get('actual_s')) is not None]
+    dedup = [1 + int(number(r.get('retries'), 0)) for r in claims]
     legacy = []
     for call in worker_calls(state):
         stamp = utc(call['ts'])
         floor = (lambda t: t.replace(second=0, microsecond=0)) if call['minute'] else (lambda t: t)
         if not floor(start) <= stamp < floor(end): continue
-        for i, row in enumerate(rows):
+        for i, row in enumerate(claims):
             finish = utc(row['ts'])
             begin = finish - dt.timedelta(seconds=number(row.get('actual_s'), 0))
             if dedup[i] and pair(call) == pair(row) and floor(begin) <= stamp <= floor(finish):

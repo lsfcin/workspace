@@ -148,6 +148,8 @@ def test_stop_hook_appends_plan_diff_to_armed_report(tmp_path, monkeypatch):
     monkeypatch.setenv('WOS_STATE_DIR', str(tmp_path))
     monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
     monkeypatch.delenv('CLAUDE_TOOL_INPUT', raising=False)
+    for key in ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID'):
+        monkeypatch.delenv(key, raising=False)  # the fixture plan is unstamped
     monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
     plans = tmp_path / 'plans'
     plans.mkdir()

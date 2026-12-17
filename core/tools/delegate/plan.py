@@ -1,12 +1,11 @@
 # plan.py — plan, execute and calibrate delegation from local tables.
 from __future__ import annotations
 import argparse, hashlib, json, os, runpy, shlex, subprocess, sys, time
-from collections import Counter
 from graphlib import TopologicalSorter; from pathlib import Path
 import delegation, plan_ops, plan_render, pool, score, workers
 from delegation import MAX_WRITE_PATHS
 from plan_ops import material, waive_plan, workspace_path
-from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, routing_inputs, trusted  # noqa: F401
+from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, recent_stats, routing_inputs, trusted  # noqa: F401
 def graph(spec, root):
     steps, deps, anc, writes = {}, {}, {}, {}
     for orig in spec['steps']:
@@ -37,8 +36,7 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     steps, anc = graph(spec, root)
     catalog, levels, path, bm, calls, unrel = routing_inputs(state, root, candidates, benchmarks_path)
     src = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
-    stats = {r: (sum(c['route'] == r for c in calls), sum(c['route'] == r and c['status'] == 'ok' for c in calls))
-             for r in {c['route'] for c in calls}}
+    stats = recent_stats(calls, now)
     pools = pool.load_pools(state / 'pools.tsv')
     busy = pool.active_pools(state / 'active_workers')
     available = pool.rank_candidates(catalog, pools, busy, now)
@@ -190,6 +188,7 @@ def cli(argv, runner, roles, works):
             a.target = build_plan(spec, state_dir=state, require_contracts=True)['plan_id']
             print(f'plan: {a.target}')
         elif cmd == 'run' and not a.target: p.error('provide a plan_id or --task')
+        elif cmd == 'run' and a.verify != 'auto': p.error('--verify requires --task; a saved plan keeps its contract critic')
         if cmd == 'run':
             if a.waive: print('waived: ' + ', '.join(waive_plan(a.target, a.step_id, state_dir=state))); return 0
             run = run_plan(a.target, a.step_id, dry_run=a.dry_run, state_dir=state, runner=runner)
