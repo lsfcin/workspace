@@ -21,6 +21,7 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
 | `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files. |
 | `quota.py` | `parse_reset`, `parse_snapshot`, `sample_agy`, `sample_all`, `update_pools` | Live 5h and weekly quota sampler into pools.tsv. |
+| `read_route.py` | `build_read_step`, `select_route`, `cli` | plan-free read-only delegation router for `ask read`. |
 | `sandbox.py` | `environment`, `worker_env`, `owner`, `make`, `snapshot` | Isolated git copies for worker edits and checks. |
 | `score.py` | `rate`, `scoreboard`, `auto_rate`, `penalties` | record verdicts in the delegation log and summarize recent results by worker and work. |
 <!-- routing:end -->

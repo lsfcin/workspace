@@ -23,11 +23,19 @@ _GIT = ['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
         '-c', 'user.name=delegate', '-c', 'user.email=delegate@localhost', '-c', 'core.quotePath=false']
 
 def _real_git() -> str:
-    path = os.pathsep.join(
-        d for d in os.environ.get('PATH', '').split(os.pathsep)
-        if d and not d.replace('\\', '/').rstrip('/').endswith('/core/hooks/git')
-    )
-    return shutil.which('git', path=path) or 'git'
+    """Find Git past wrapper directories and installed links to their executable."""
+    wrapper_dir = ('core', 'hooks', 'git')
+    for entry in filter(None, os.get_exec_path()):
+        try:
+            folder = pathlib.Path(entry).resolve()
+            if folder.parts[-3:] == wrapper_dir:
+                continue
+            found = shutil.which(str(folder / 'git'))
+            if found and pathlib.Path(found).resolve().parent.parts[-3:] != wrapper_dir:
+                return found
+        except (OSError, RuntimeError):
+            continue  # An unresolvable PATH entry cannot supply Git.
+    raise FileNotFoundError('real git not found on PATH')
 
 def _git_wrapper_dir(copy: pathlib.Path | None = None) -> pathlib.Path | None:
     for base in (copy, pathlib.Path(__file__).resolve().parents[3]):

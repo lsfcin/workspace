@@ -2,7 +2,7 @@
 import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
-import contract_check, delegation, plan, produce, quota, sandbox, score, workers  # noqa: E402
+import contract_check, delegation, plan, produce, quota, read_route, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
 from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402
 tool_law.require('delegate')
@@ -123,8 +123,8 @@ def run_step(step, root):
                 actual_tok=sum(r.tokens or 0 for r in results) or '-', retries=max(0, len(primary) - 1), critic_verdict=verdict)
 def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in ('plan', 'run') and (len(argv) > 1 or not pathlib.Path(argv[0]).is_file()):
-        return plan.cli(argv, run_step, ROLES, works)
+    if argv and argv[0] in ('plan', 'run', 'read') and (len(argv) > 1 or not pathlib.Path(argv[0]).is_file()):
+        return (read_route if argv[0] == 'read' else plan).cli(argv, run_step, ROLES, works)
     catalog = {r['worker']: r for r in workers.catalog()}
     p = argparse.ArgumentParser(description='Delegate a prompt or contract, or invoke plan or run.')
     p.add_argument('prompt', nargs='?', help='contract, prompt file or - for stdin')

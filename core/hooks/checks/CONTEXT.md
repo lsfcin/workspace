@@ -17,7 +17,7 @@ Tests live in `core/tools/test/workspace/gates/checks/` and `core/tools/test/law
 | `line_counts.py` | `report`, `main` | The line-count gate: warn and block on authored lines, at the two numbers limits.env declares. |
 | `lut-redirect.py` | `planning_doc`, `more_lines`, `read_detail`, `grep_paths`, `broad_target` | PreToolUse — point broad searches and reads to the workspace lookup tables. |
 | `orchestrate-reminder.py` | `bump`, `main` | PostToolUse (shell, read, write) — a non-blocking reminder at the 12th and 24th inline tool call of a session. |
-| `plan-gate.py` | `has_active_plan_or_waiver`, `main` | PreToolUse (shell) — block paid delegate/ask calls without a recent active ask plan or waiver; native subagents pass. |
+| `plan-gate.py` | `has_active_plan_or_waiver`, `main` | PreToolUse — block paid delegate/ask and native subagent calls without a recent active ask plan or waiver; ask read passes. |
 | `retired-gate.py` | `main` | PostToolUse, capability `write` — a retired token reaches the agent at the edit, not at the close. |
 | `size-gate.py` | — | PreToolUse, capability write — refuse a write that would put an authored code file over the cap. |
 | `type-gate.py` | `check_name`, `failures_for`, `main` | Level 0 gate (core/SCHEMA.md § The .md type system): staged files must match a known .md type/shape, sit where allowed, carry a routing description, and never hand-list files in CONTEXT.md. Zero-token. |

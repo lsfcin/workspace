@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# PreToolUse (shell) — block paid delegate/ask calls without a recent active ask plan or waiver; native subagents pass.
+# PreToolUse — block paid delegate/ask and native subagent calls without a recent active ask plan or waiver; ask read passes.
 import csv
 import datetime as dt
 import json
@@ -13,10 +13,9 @@ import feature_law  # noqa: E402
 from hook_input import capability, command_only, parse_stdin  # noqa: E402
 from platform_law import WORKSPACE_ROOT, session_state  # noqa: E402
 
-# Native subagents (agent, task, invoke_subagent, spawn_agent, run_workflow, swarm) are NOT gated: they cost no
-# external quota, and refusing them pushed sessions back to inline work. Only `delegate/ask` spends a pool.
+NATIVE_SUBAGENTS = {'agent', 'task', 'invoke_subagent', 'spawn_agent', 'run_workflow', 'swarm'}
 PLAN_MAX_AGE = dt.timedelta(hours=12)  # an older plan is history, not this session's plan
-EXEMPT_SUBCMDS = {'plan', 'run'}
+EXEMPT_SUBCMDS = {'plan', 'run', 'read'}
 EXEMPT_FLAGS = {'--list', '--check', '--quota', '--score', '--rate', '--waive', '--help', '-h'}
 
 
@@ -57,7 +56,9 @@ def _gated_ask(command: str) -> bool:
 
 
 def _gated_target(tool: str, tool_input: dict) -> str:
-	"""Return 'delegate/ask' if this call is a gated external delegation, else ''."""
+	"""Return 'delegate/ask' or the native subagent tool name if gated, else ''."""
+	if tool and tool.strip().lower() in NATIVE_SUBAGENTS:
+		return tool.strip()
 	if capability(tool, tool_input) != 'shell':
 		return ''
 	cmd = str(tool_input.get('command') or tool_input.get('cmd') or '')
@@ -150,7 +151,8 @@ def main() -> int:
 		return 0
 	sys.stderr.write(
 		f'⛔ PLAN GATE — {target} blocked without an active ask plan from the last 12 h or a user waiver.\n'
-		'Create a plan first: `core/run tools/delegate/ask run --task "<goal>"` or `ask plan <spec.json>` '
+		'Use `core/run tools/delegate/ask read "<task>"` for pre-plan reads, '
+		'`core/run tools/delegate/ask plan <spec.json>` (or `ask run --task "<goal>"`) for planned work '
 		'(or ask Lucas for `--waive`).\n'
 	)
 	return 2

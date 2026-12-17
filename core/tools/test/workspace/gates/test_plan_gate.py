@@ -1,4 +1,4 @@
-# PreToolUse plan-gate: blocks delegate/ask without a recent active plan or waiver; native subagents pass.
+# PreToolUse plan-gate: blocks delegate/ask and native subagents without a recent active plan or waiver; ask read passes.
 import datetime as dt
 import importlib.util
 import json
@@ -65,6 +65,12 @@ def _run_dispatch(tool_name: str, tool_input: dict) -> subprocess.CompletedProce
                           capture_output=True, encoding='utf-8', timeout=10)
 
 
+def _run_hook(tool_name: str, tool_input: dict) -> subprocess.CompletedProcess:
+    payload = {'cwd': str(WORKSPACE_ROOT), 'session_id': SESSION, 'tool_name': tool_name, 'tool_input': tool_input}
+    return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                          capture_output=True, encoding='utf-8', timeout=10)
+
+
 @pytest.mark.parametrize('tool_name,tool_input', [
     ('Bash', {'command': 'core/run tools/delegate/ask prompt.md'}),
     ('Bash', {'command': 'python3 core/tools/delegate/ask --only codex -'}),
@@ -78,15 +84,40 @@ def test_blocks_delegate_ask_without_plan(env, tool_name, tool_input):
 @pytest.mark.parametrize('tool_name,tool_input', [
     ('Agent', {'prompt': 'do work'}),
     ('Task', {'description': 'do work'}),
+    ('invoke_subagent', {'TypeName': 'research'}),
     ('spawn_agent', {'prompt': 'do work'}),
+    ('run_workflow', {'Description': 'x'}),
     ('swarm', {'action': 'add', 'name': 'w1'}),
+    ('AGENT', {'prompt': 'case insensitive'}),
 ])
-def test_native_subagents_are_never_gated(env, tool_name, tool_input):
-    assert _run_dispatch(tool_name, tool_input).returncode == 0
+def test_blocks_native_subagents_without_plan(env, tool_name, tool_input):
+    done = _run_hook(tool_name, tool_input)
+    assert done.returncode == 2
+    assert 'PLAN GATE' in done.stderr
+    assert 'ask read' in done.stderr
+    assert 'ask plan' in done.stderr
+
+
+def test_active_plan_or_waiver_allows_native_subagents(env):
+    _write_plan(env, 'p1', 's1')
+    assert _run_hook('Agent', {'prompt': 'do work'}).returncode == 0
+    _write_run(env, 'p1', 's1', 'ok')
+    assert _run_hook('Agent', {'prompt': 'do work'}).returncode == 2
+    waive = subprocess.run([sys.executable, str(HOOK), '--waive', SESSION],
+                           capture_output=True, encoding='utf-8', timeout=10)
+    assert waive.returncode == 0
+    assert _run_hook('swarm', {'action': 'add', 'name': 'w1'}).returncode == 0
+
+
+def test_hook_allows_ask_read_and_blocks_ask_prompt_directly(env):
+    assert _run_hook('Bash', {'command': 'core/run tools/delegate/ask read "survey auth"'}).returncode == 0
+    assert _run_hook('Bash', {'command': 'core/run tools/delegate/ask prompt.md'}).returncode == 2
 
 
 @pytest.mark.parametrize('tool_name,tool_input', [
     ('Bash', {'command': 'core/run tools/delegate/ask plan spec.json'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask read "find callers"'}),
+    ('Bash', {'command': 'core/run tools/delegate/ask read --role critic --work review "check diff"'}),
     ('Bash', {'command': 'core/run tools/delegate/ask run 20261215-120000-abc1234567'}),
     ('Bash', {'command': 'core/run tools/delegate/ask run --task "fix it" --role coder'}),
     ('Bash', {'command': 'core/run tools/delegate/ask --list'}),

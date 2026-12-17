@@ -14,6 +14,7 @@ from conftest import WORKSPACE_ROOT, governed_repo
 sys.path[:0] = [str(WORKSPACE_ROOT / 'core/hooks/git'), str(WORKSPACE_ROOT / 'core/hooks')]
 import lock  # noqa: E402
 import platform_law  # noqa: E402
+import sandbox  # noqa: E402
 import wrapper  # noqa: E402
 
 FRONT = WORKSPACE_ROOT / 'core/hooks/git/git'
@@ -75,6 +76,40 @@ def test_the_holder_a_person_and_a_read_pass(held):
     assert git(repo, env, 'add', 'new.md').returncode == 0 and staged(repo) == 'new.md'   # a person
     git(repo, env, 'reset', '-q')
     assert git(repo, env, 'add', 'new.md', session=OWNER).returncode == 0 and staged(repo) == 'new.md'
+
+
+def test_stash_create_is_read_only_and_passes_a_foreign_lock(held):
+    repo, _ = held
+    assert wrapper.changes('stash', ['create']) is False
+    assert wrapper.judge(['stash', 'create'], str(repo), OTHER) == ''
+
+
+@pytest.mark.parametrize('args', [[], ['push'], ['pop'], ['apply'], ['drop'], ['clear'], ['branch', 'saved']])
+def test_mutating_stash_forms_are_refused_by_a_foreign_lock(held, args):
+    repo, _ = held
+    assert wrapper.changes('stash', args) is True
+    assert 'BRANCH LOCK' in wrapper.judge(['stash', *args], str(repo), OTHER)
+
+
+def test_sandbox_creation_for_an_ignored_write_path_under_a_foreign_lock(held, monkeypatch):
+    repo, env = held
+    monkeypatch.setenv('PATH', env['PATH'])
+    monkeypatch.setenv('WOS_SESSION', OTHER)
+    monkeypatch.delenv('WOS_GIT_JUDGED', raising=False)
+    (repo / '.gitignore').write_text('outputs/\n', encoding='utf-8', newline='\n')
+    (repo / 'README.md').write_text('dirty\n', encoding='utf-8', newline='\n')
+    path = 'outputs/isoroll-silhueta/artifact.txt'
+    output = repo / path
+    output.parent.mkdir(parents=True)
+    assert git(repo, env, 'check-ignore', '--', path).returncode == 0
+    owner, prefix = sandbox.owner(repo, [path])
+    assert (owner, prefix) == (repo.resolve(), '')
+    copy = sandbox.make(owner)
+    try:
+        assert (copy / 'README.md').read_text(encoding='utf-8') == 'dirty\n'
+        assert lock.holder(repo)[0] == OWNER
+    finally:
+        sandbox.drop(copy)
 
 
 def test_the_repo_is_the_one_git_resolves_through_its_own_options(held, tmp_path):

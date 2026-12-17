@@ -24,7 +24,7 @@ Whole-tree invariants: `gates/`, `generators/`, `shims/` mirror `core/hooks/`; `
 | `test_pointer_integrity.py` | `check_separators`, `check_pointers` | T0 pointer-integrity check (Level 0): every relative ](path) link across CONTEXT.md / ROADMAP*.md / SCHEMA.md / AGENTS.md must resolve. Zero-token, runs in verify-fast. |
 | `test_projects_declaration.py` | `declared_in_gitignore`, `listed_in_projects` | T0 the project map (core/SCHEMA.md § The .md type system): every internal project is declared, and the declaration cannot drift from the one place git already names them. |
 | `test_roundup_plan_diff.py` | — | Test roundup plan-diff calibration and orphan/temp cleanup. |
-| `test_sandbox_sync_guard.py` | `sibling_context`, `sandboxed`, `assert_routing` | Regression: PostToolUse routing sync leaves the worker's sibling CONTEXT.md untouched. |
+| `test_sandbox_sync_guard.py` | `wrapper_dir`, `sibling_context`, `sandboxed`, `assert_routing` | Regression: PostToolUse routing sync leaves the worker's sibling CONTEXT.md untouched. |
 | `test_session_cleanup.py` | `load`, `aged`, `cleanup`, `processes` | Unit tests for session pruning, orphan reaping, drafts, and Downloads cleanup. |
 | `test_setup_executable.py` | — | T0 the install is a procedure, not prose (core/SCHEMA.md § The .md type system): every SETUP.md step declares its feature and carries a precondition, an install and a verify check. |
 <!-- routing:end -->

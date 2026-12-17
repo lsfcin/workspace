@@ -25,7 +25,7 @@ READS = {'archive', 'status', 'log', 'diff', 'show', 'rev-parse', 'rev-list', 'l
          'reflog', 'name-rev', 'check-ignore', 'show-branch', 'cherry', 'range-diff', 'diff-tree', 'version',
          'help', 'var', 'check-ref-format', 'hash-object'}
 # Verbs that read only in these forms, named by their first argument.
-READ_FORMS = {'stash': {'list', 'show'}, 'remote': {'-v', '--verbose', 'show', 'get-url'},
+READ_FORMS = {'stash': {'create', 'list', 'show'}, 'remote': {'-v', '--verbose', 'show', 'get-url'},
               'config': {'--get', '--get-all', '--get-regexp', '--list', '-l', 'get', 'list'}}
 # Verbs that move only refs or the remote, except these forms, which reach HEAD (git refuses the rest
 # on the branch in checkout). `push .` is a push into this very clone.
