@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import datetime
-import json, os, pathlib, shutil, signal, statistics, sys, tempfile, time
+import json, os, pathlib, shutil, signal, statistics, sys, time
 from typing import NamedTuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import secret_law  # noqa: E402
 import worker_guard  # noqa: E402
+import worker_usage  # noqa: E402
 from worker_guard import BUSY as BUSY, active_workers as active_workers, busy_pools as busy_pools  # noqa: E402
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG, MODELS = (ROOT / 'core' / f'{name}.txt' for name in ('workers', 'models'))
 LOG = ROOT / 'core' / 'state' / 'workers.tsv'
@@ -30,7 +30,6 @@ MARKS = {
 }
 OOM_MARKS = (worker_guard.OOM_KILL.lower(), 'out of memory', 'cannot allocate memory', 'memoryerror')
 ANSWER_FLOOR = 400  # chars; every vendor's quota or login notice seen so far is under 200
-
 class Result(NamedTuple):
     worker: str
     model: str
@@ -39,7 +38,6 @@ class Result(NamedTuple):
     seconds: float
     tokens: int = 0
     cached_tokens: int = 0
-
 def table(path: pathlib.Path) -> list[dict]:
     rows, head = [], None
     for line in path.read_text(encoding='utf-8').splitlines():
@@ -71,7 +69,6 @@ def chain(now: str = '') -> list[dict]:
     return sorted((r for r in catalog() if r['chain'] != '-' and r['depleted'] == '-'
                    and r.get('pool') not in busy and not cooling(r['worker'], now)),
                   key=lambda r: int(r['chain']))
-
 def find(harness: str) -> str | None:
     env, places = PLACES[harness]
     return next((p for p in (os.environ.get(env), shutil.which(harness), *places) if p and os.access(p, os.X_OK)), None)
@@ -81,7 +78,6 @@ def _exit_signal(code: int) -> str:
         return signal.Signals(number).name
     except ValueError:
         return f'SIGRTMIN+{number - signal.SIGRTMIN}' if number in signal.valid_signals() else ''
-
 def run(cmd: list[str], cwd: str | None = None, timeout: int = TIMEOUT, **metadata) -> tuple[int, str]:
     code, out, err = worker_guard.spawn(cmd, cwd=cwd, timeout=timeout, **metadata)
     if not code or (code == BUSY and err.startswith(worker_guard.BUSY_PREFIX)):
@@ -92,7 +88,6 @@ def run(cmd: list[str], cwd: str | None = None, timeout: int = TIMEOUT, **metada
     # ask and the worker log both keep only the last 160 characters.
     tail = (' '.join(err[-160:].split()) or '(empty)')[-(160 - len(prefix)):]
     return code, f'{out}\n{err}\n{prefix}{tail}'
-
 def classify(code: int, text: str) -> str:
     # agy can exit 0 on quota; only short replies or failures are checked for its notices.
     if code == 0 and len(text.strip()) > ANSWER_FLOOR:
@@ -108,75 +103,19 @@ def classify(code: int, text: str) -> str:
         return 'signal'
     notice = next((s for s, marks in MARKS.items() if any(m in low for m in marks)), '')
     return notice or ('missing' if code == 127 else 'ok' if not code and low.strip() else 'unknown')
-
-def _codex(exe, model, prompt, cwd, timeout, write=False, **metadata):
-    # A permission profile lets both filesystem modes use the network.
-    filesystem_profile = ':workspace' if write else ':read-only'
-    with tempfile.TemporaryDirectory() as tmp:
-        out = pathlib.Path(tmp) / 'answer.md'
-        config = ['-c', 'default_permissions="wos-delegate"',
-                  '-c', f'permissions.wos-delegate.extends="{filesystem_profile}"',
-                  '-c', 'permissions.wos-delegate.network.enabled=true']
-        if not write:
-            # Playwright needs writable temp space for Chromium's profile and artifacts.
-            scratch = out.parent / 'scratch'
-            scratch.mkdir()
-            path = json.dumps(str(scratch), ensure_ascii=False)
-            config.extend(['-c', f'permissions.wos-delegate.filesystem={{{path}="write"}}',
-                           '-c', f'shell_environment_policy.set.TMPDIR={path}'])
-        code, log = run([exe, 'exec', *config, '-m', model, '-C', cwd,
-                         '--ephemeral', '-o', str(out), prompt], timeout=timeout, **metadata)
-        if code:
-            return code, log
-        answer = out.read_text(encoding='utf-8', errors='replace') if out.exists() else ''
-    return (0, answer) if answer.strip() else (1, f'{log}\nexit 0 without a Codex answer')
-
-def _tokens(event: dict) -> tuple[int, int]:
-    def count(*values):
-        return next((int(n) for n in values if type(n) in (int, float) and 0 <= n < float('inf')), 0)
-    part = event.get('part')
-    payload = {**event, **part} if isinstance(part, dict) else event.copy()
-    for key in ('usage', 'tokens'):
-        if isinstance(fields := payload.get(key), dict):
-            payload.update(fields)
-    cache = cache if isinstance(cache := payload.get('cache'), dict) else {}
-    read = count(payload.get('cached_tokens'), payload.get('cache_read'), cache.get('read'))
-    write = count(payload.get('cache_write'), cache.get('write'))
-    io = count(payload.get('input'), payload.get('input_tokens')) + count(payload.get('output'), payload.get('output_tokens'))
-    total = count(payload.get('tokens'), payload.get('total_tokens'), payload.get('total'))
-    return (io + read + write if io or not total else total), read
+_events, _tokens = worker_usage._events, worker_usage._tokens
+def _codex(exe, model, prompt, cwd, timeout, write=False, **metadata):  # `run` is read per call, so it stays patchable
+    return worker_usage.codex(run, exe, model, prompt, cwd, timeout, write, **metadata)
 def _opencode(exe, model, prompt, cwd, timeout, write=False, **metadata):
-    perms = json.dumps({'external_directory': 'deny', **({} if write else {'edit': 'deny'})})
-    code, raw = run(['env', f'OPENCODE_PERMISSION={perms}', exe, 'run', '--pure', '--format', 'json',
-                     *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt],
-                    cwd=cwd, timeout=timeout, **metadata)
-    parts, tokens, cached = [], 0, 0
-    for line in raw.splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(event, dict):
-            used, hit = _tokens(event)
-            tokens, cached = tokens + used, cached + hit
-            if event.get('type') == 'text':
-                parts.append(event.get('part', {}).get('text', ''))
-            elif event.get('type') == 'error':
-                return code or 1, raw if code else line, tokens, cached
-    return (0, ''.join(parts), tokens, cached) if parts and not code else (code or 1, raw, tokens, cached)
-
+    return worker_usage.opencode(run, exe, model, prompt, cwd, timeout, write, **metadata)
+def _claude(exe, model, prompt, cwd, timeout, write=False, **metadata):
+    return worker_usage.claude(run, exe, model, prompt, cwd, timeout, write, **metadata)
 # write=True only in delegate's isolated copy (delegate/sandbox.py). claude: clean context, no project hooks, no parent session id.
 ADAPTERS = {'codex': _codex, 'opencode': _opencode,
             'agy': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
-                [exe, '--disable-slash-commands', *['--mode', 'accept-edits'][:2 * write], '--model', model, '-p', prompt],
-                cwd=cwd, timeout=timeout, **metadata),
-            'claude': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
-                ['env', '-u', 'CLAUDE_CODE_SESSION_ID', '-u', 'CLAUDECODE', exe, '-p', '--model', model, '--permission-mode',
-                 ('default', 'acceptEdits')[write], '--setting-sources', 'user', '--no-session-persistence', prompt],
-                cwd=cwd, timeout=timeout, **metadata),
-            'ollama': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run(
-                [exe, 'run', model, prompt], cwd=cwd, timeout=timeout, **metadata)}
-
+                [exe, '--disable-slash-commands', *['--mode', 'accept-edits'][:2 * write], '--model', model, '-p', prompt], cwd=cwd, timeout=timeout, **metadata),
+            'claude': _claude,
+            'ollama': lambda exe, model, prompt, cwd, timeout, write=False, **metadata: run([exe, 'run', model, prompt], cwd=cwd, timeout=timeout, **metadata)}
 def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judge=None, write: bool = False) -> Result:  # judge(text) -> check
     row = next(r for r in catalog() if r['worker'] == worker)
     model, harness = row['id'], row['harness']
@@ -204,8 +143,8 @@ def record(result: Result, role: str = '-', check: str = '') -> None:
     check = check or (('-' if result.text.strip() else 'empty') if ok else 'timeout' if s == 'timeout' else 'infra')
     try:
         LOG.parent.mkdir(parents=True, exist_ok=True)
-        reason = '' if ok else result.text.replace('\t', ' ').replace('\n', ' ')[-160:]
-        tokens, cached = (str(n) if n > 0 else '-' for n in (result.tokens, result.cached_tokens))
+        reason = '' if ok else result.text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')[-160:]
+        tokens, cached = (str(result.tokens), str(result.cached_tokens)) if result.tokens > 0 else ('-', '-')
         with LOG.open('a', encoding='utf-8', newline='\n') as fh:
             fh.write(f'{time.strftime("%Y-%m-%dT%H:%M")}\t{result.worker}\t{result.model}\t{role}\t{s}\t{result.seconds}\t{reason}\t{check}\t{tokens}\t{cached}\n')
     except OSError:

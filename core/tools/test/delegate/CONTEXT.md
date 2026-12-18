@@ -12,6 +12,8 @@
 |------|-----|-------------|
 | `cnpq/test_cnpq_compliance.py` | `cli`, `no_dispatch`, `assert_blocked` | Portaria CNPq 3.004/2026 compliance tests for delegate and research flows. |
 | `produce_helpers.py` | `root`, `run_produce`, `critic_routes` | Shared fixtures and helpers for artifact-mode delegate tests (`test_produce.py`, `test_critic*.py`). |
+| `sandbox/test_ignored_paths.py` | `root`, `copy` | T1 delegate sandbox: declared git-ignored paths reach the copy, and changes to ignored files are seen, judged and brought back. |
+| `sandbox/test_sandbox_gitwrap.py` | — | Sandbox copy's git wrapper must satisfy the branch lock; the real tree must not be loosened. |
 | `test_b20261120_classify_reads_answer_as_quota.py` | — | T1 regression b20261120-classify-reads-answer-as-quota: a clean, long answer that talks about quota or login is an answer, not a spent quota. |
 | `test_b20261124_worker_outlives_caller.py` | `fake` | T1 regression b20261124-worker-outlives-caller: a worker and everything it spawned die with its caller or at its deadline, and no worker starts when the machine has no memory to give it. |
 | `test_b20261202_artifact_reaches_nested_repo.py` | `root` | T1 regression b20261202-artifact-nested-repo: an artifact whose write_paths sit in a nested repo is made, checked and brought back in that repo, and one contract never spans two repos. |
@@ -26,5 +28,5 @@
 | `test_pools_active.py` | `state`, `put_record` | Active-worker pool locks (PID, start_time), reaping, and cap=1/pool tests. |
 | `test_produce.py` | — | T1 delegate produce: Artifact contracts restrict writes and publish checked changes after retries or escalation. |
 | `test_score.py` | `log` | T1 delegate score: score failed routes and orchestrator verdicts from a temporary delegation log. |
-| `test_worker_oom_ram.py` | — | ← add first-line comment |
+| `test_worker_tokens.py` | — | T1 real token counts: claude and codex report (tokens, cached), record() stores them in cols 8-9, pool.worker_calls() reads col 8. CLIs faked. |
 <!-- routing:end -->
