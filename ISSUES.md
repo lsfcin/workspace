@@ -5,6 +5,7 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 ## Open
 
+- **`delegate/ask` answer perdido no sandbox**: `[delegate]` contrato de resposta (researcher, sol) gravou o relatório em `/tmp/.../scratch/research.md`, apagado com o sandbox; `ask plan --reroute <plan> T1 claude-low` foi ignorado uma vez (rodou em sol); `--read` sob `/tmp` falha como “plan not found” sem motivo; nemotron é fraco demais para researcher. [src: agent 2026-12-18]
 - **`delegate/ask` (`sandbox.py:82`) quebra em `git stash create` (`CalledProcessError 128`)** quando outra sessão segura o root (ou lock recusa livre); ler sem lock ou avisar claramente. [src: agent 2026-12-16]
 - **`pools.tsv` deixa `codex`/`claude-code` em `source=seed`**: faltam leitores de `rate_limits` (Codex `~/.codex/sessions/**/*.jsonl`, Claude `statusLine`) em `core/ROADMAP-workers.md`. [src: agent 2026-12-15]
 - **`maybe_remind_orchestrate()` só dispara com `ctx == 0`**: falha no Claude Code quando statusline >0 (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
