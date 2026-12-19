@@ -43,3 +43,4 @@ studies/tools/fit_editor/fits/horse.json	Approved shadow fit of the horse, left 
 studies/tools/fit_editor/fits/tree.json	Approved shadow fit of the tree, made by an agent; data for the fit algorithm.
 studies/tools/fit_editor/fits/log/char-frieren.jsonl	Edit log of Frieren's shadow fit, one operation per line with the document before and after.
 studies/tools/fit_editor/fits/log/char-sentinel.jsonl	Edit log of the robot hand fit, one operation per line with the document before and after.
+studies/pecas-catalogo.json	Fitted shadow pieces per model and level, written by tools/encaixe/exporta_pecas.py.
