@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import datetime
-import json, os, pathlib, shutil, signal, statistics, sys, time
+import json, os, pathlib, re, shutil, signal, statistics, sys, time
 from typing import NamedTuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -52,6 +52,15 @@ def catalog() -> list[dict]:
 def calls() -> list[list[str]]:
     lines = LOG.read_text(encoding='utf-8').splitlines() if LOG.is_file() else []
     return [f for f in (line.split('\t') for line in lines) if len(f) >= 6]
+def delegated_contexts(session: str) -> list[int | None]:
+    """Return one observed peak or unknown per logged worker attempt in this session."""
+    path = LOG.with_name('worker-context.tsv')
+    if not path.is_file():
+        return []
+    with path.open(encoding='utf-8') as stream:
+        rows = (line.rstrip('\n').split('\t') for line in stream)
+        return [int(peak) if peak.isdigit() else None for sid, peak in (row for row in rows if len(row) == 2)
+                if sid == session]
 def cooling(worker: str, now: str = '') -> str:
     last, run = '', 0
     for f in calls():
@@ -124,10 +133,21 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
         record(result, role)
         return result
     start, usage = time.monotonic(), []
+    session, peak = '', 0
+
+    def observe(ctx: int) -> None:
+        nonlocal peak
+        peak = max(peak, ctx)
+
     if harness not in ADAPTERS:
         code, text = 127, f'{harness} is a host harness, not callable from here'
     elif exe := find(harness):
         metadata = dict(worker=worker, pool=row['pool'], harness=harness, vendor=row.get('vendor', '')) if row.get('pool') else {}
+        keys = ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID',
+                'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID')
+        session = next((value for key in keys if re.fullmatch(r'[A-Za-z0-9_-]+', value := os.environ.get(key, ''))), '')
+        if session and harness in ('opencode', 'claude'):
+            metadata['observe'] = observe
         code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write, **metadata)
     else:
         code, text = 127, f'{harness} not found (${PLACES[harness][0]}, PATH, app place)'
@@ -136,9 +156,9 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
         status = 'exit'
     result = Result(worker, model, status, text, round(time.monotonic() - start, 1), *usage)
     if result.status != 'busy':
-        record(result, role, judge(result.text) if judge and result.status == 'ok' else '')
+        record(result, role, judge(result.text) if judge and result.status == 'ok' else '', session, peak)
     return result
-def record(result: Result, role: str = '-', check: str = '') -> None:
+def record(result: Result, role: str = '-', check: str = '', session: str = '', peak: int = 0) -> None:
     ok, s = result.status == 'ok', result.status
     check = check or (('-' if result.text.strip() else 'empty') if ok else 'timeout' if s == 'timeout' else 'infra')
     try:
@@ -147,6 +167,9 @@ def record(result: Result, role: str = '-', check: str = '') -> None:
         tokens, cached = (str(result.tokens), str(result.cached_tokens)) if result.tokens > 0 else ('-', '-')
         with LOG.open('a', encoding='utf-8', newline='\n') as fh:
             fh.write(f'{time.strftime("%Y-%m-%dT%H:%M")}\t{result.worker}\t{result.model}\t{role}\t{s}\t{result.seconds}\t{reason}\t{check}\t{tokens}\t{cached}\n')
+        if session:
+            with LOG.with_name('worker-context.tsv').open('a', encoding='utf-8', newline='\n') as fh:
+                fh.write(f'{session}\t{peak or "-"}\n')
     except OSError:
         pass
 def tally(window_hours: float | None = None, *, now: datetime.datetime | str | None = None) -> dict[str, tuple[int, float, float]]:

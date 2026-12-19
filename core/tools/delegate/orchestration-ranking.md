@@ -1,5 +1,5 @@
 # Orchestration Reference Ranking
-> Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<100k target / 130k hard).
+> Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<60k target / 140k hard).
 
 **Ranking rubric (Lucas, 2026-12-10):** maximize **output quality & reliability** while minimizing **provider limit/quota burn**; wall-clock speed is desirable, not primary. Evidence markers follow [core/refs/SPECS.md](../../refs/SPECS.md) (`[A]` peer-reviewed top venue · `[P]` preprint · `[V]` vendor engineering · `[C]` community/practitioner · `[WOS]` measured in this workspace). Community `[C]` patterns are adopted only as **opt-in / to-measure** until validated locally.
 

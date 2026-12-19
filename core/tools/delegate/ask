@@ -1,7 +1,7 @@
 # Delegate to another vendor by prompt, contract or saved plan.
 import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent)]
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parents[1] / 'hooks' / 'session')]
 import contract_check, delegation, plan, produce, quota, read_route, sandbox, score, workers  # noqa: E402
 import tool_law  # noqa: E402
 from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402

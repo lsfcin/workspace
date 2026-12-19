@@ -167,6 +167,7 @@ def main() -> int:
         print('roundup: this session holds no repo')
         arm_report(args.session)   # a session that closed earlier, or only read, still gets its report
         plan_diff(args.session)
+        context_report(args.session)
         cleanup(args.session)
         soaking_report()
         return 0
@@ -187,6 +188,7 @@ def main() -> int:
         code = code or failed
     arm_report(args.session)
     plan_diff(args.session)
+    context_report(args.session)
     cleanup(args.session)
     soaking_report()
     return code
@@ -216,6 +218,20 @@ def soaking_report() -> None:
 
 def plan_diff(session: str = '') -> None:
     close_cleanup.plan_diff(ROOT, session)
+
+
+def context_report(session: str) -> None:
+    if not session:
+        return
+    try:
+        import context_score
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'core/tools'))
+        from workers import delegated_contexts
+
+        if line := context_score.format_report(session, ROOT, delegated=delegated_contexts(session)):
+            print(line)
+    except (ImportError, KeyError, OSError, ValueError):
+        print('[Context score] unavailable')
 
 
 def cleanup(session: str = '') -> None:

@@ -1,6 +1,10 @@
 # plan_render.py — compact markdown rendering for delegation plans.
 from __future__ import annotations
 
+import re
+from contextlib import suppress
+
+from delegation import DEFAULT_BUDGET_TOKENS
 from pool import number
 
 
@@ -35,6 +39,37 @@ def format_eta(expect_s: float | int, cap_s: float | int) -> str:
 
 def _one_line(value) -> str:
     return ' '.join(str(value).split())
+
+
+def context_band(raw: dict, session_id: str, cwd: str) -> str | None:
+    """Read the latest recorded context without requiring a transcript or statusline."""
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', session_id):
+        return None
+    with suppress(ImportError, OSError, ValueError, TypeError, AttributeError):
+        import transcript
+        from file_law import load_limits
+        from statusline import remembered
+
+        path = transcript.find(raw, session_id, cwd)
+        ctx = transcript.last_context(path) if path else remembered(session_id)[0]
+        limits = [limit for key, limit in load_limits().items() if key.startswith('CTX_') and limit > 0]
+        if ctx > 0 and limits:
+            reached = max((limit for limit in limits if limit <= ctx), default=0)
+            return f'≥{format_tok(reached)}' if reached else f'<{format_tok(min(limits))}'
+    return None
+
+
+def format_run_strip(plan_id: str, step: dict, *, context_band: str | None = None) -> str:
+    """Render a routed plan step or run row, with an optional orchestrator band."""
+    step_id = step.get('step_id') or step['id']
+    route = step['route']
+    if (model := step.get('model')) and model != '-':
+        route += f'/{model}'
+    budget = step.get('budget_tokens', DEFAULT_BUDGET_TOKENS)
+    fields = [f'{step_id} → {route}', f'plan {plan_id}', f'worker budget {format_tok(budget)}']
+    if context_band:
+        fields.append(f'orch {context_band}')
+    return ' · '.join(map(_one_line, fields))
 
 
 def _cell(value, *, truncate: bool = True) -> str:

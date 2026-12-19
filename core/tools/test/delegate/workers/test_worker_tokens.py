@@ -112,6 +112,35 @@ def test_call_logs_real_tokens_that_worker_calls_reads(tmp_path, monkeypatch, ha
     assert pool.worker_calls(tmp_path)[0]['actual_tok'] == str(expected[0])
 
 
+@pytest.mark.parametrize('harness, events, peak', [
+    ('claude', [
+        {'type': 'assistant', 'message': {'usage': CLAUDE_USAGE}},
+        {'type': 'assistant', 'parent_tool_use_id': 'nested', 'message': {'usage': {'input_tokens': 900}}},
+        {'type': 'assistant', 'message': {'usage': {'input_tokens': 20, 'output_tokens': 400}}},
+    ], 125),
+    ('opencode', [
+        {'type': 'step_finish', 'part': {'tokens': {'input': 15, 'cache': {'read': 10, 'write': 5}}}},
+        {'type': 'step_finish', 'part': {'tokens': {'input': 10, 'output': 200}}},
+        {'type': 'text', 'part': {'text': 'done'}},
+    ], 30),
+    ('codex', [], None),
+])
+def test_delegated_context_records_only_observed_input_peaks(tmp_path, monkeypatch, harness, events, peak):
+    monkeypatch.setenv('WOS_SESSION_ID', 'peak-session')
+    monkeypatch.setattr(workers, 'LOG', tmp_path / 'workers.tsv')
+    monkeypatch.setattr(workers, 'find', lambda _: '/bin/fake')
+    monkeypatch.setattr(workers, 'catalog', lambda: [{'worker': 'a', 'harness': harness, 'id': 'm'}])
+    stream = '\n'.join(map(json.dumps, events))
+    if harness == 'codex':
+        _fake_codex(monkeypatch, _turn(1000, 800, 10))
+    else:
+        raw = stream + ('\n' + _claude_json() if harness == 'claude' else '')
+        monkeypatch.setattr(workers, 'run', lambda cmd, **kwargs: (0, raw))
+    assert workers.call('a', 'safe prompt').status == 'ok'
+    assert workers.delegated_contexts('peak-session') == [peak]
+    assert workers.delegated_contexts('other-session') == []
+
+
 def test_claude_parses_json_with_unterminated_stderr_and_line_separator(monkeypatch):
     reply = json.dumps({'type': 'result', 'is_error': False, 'result': 'a\u2028b', 'usage': CLAUDE_USAGE}, ensure_ascii=False)
     assert _claude(monkeypatch, reply + 'warning on stderr')[0] == (0, 'a\u2028b', 132, 100)

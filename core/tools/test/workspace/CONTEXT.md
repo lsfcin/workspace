@@ -19,6 +19,7 @@ Whole-tree invariants: `gates/`, `generators/`, `shims/` mirror `core/hooks/`; `
 | `test_b20260901_a_bash_tool_costs_thirty_seconds_a_commit_here.py` | — | b20260901-a-bash-tool-costs-thirty-seconds-a-commit-here regression. |
 | `test_b20260902_core_run_reads_any_two_letters_sh_as_a_shebang.py` | — | core/run runs what it says it runs: a bash target runs as bash, a python target reaches the interpreter, and a python target whose comment merely contains those two letters is still python. |
 | `test_brain_attention.py` | — | T0 the goal-file `>**owns**` block: a field ends where its block ends. Zero-token, verify-fast. |
+| `test_context_score.py` | `write_records`, `codex_rollout` | Grade recorded context peaks and report workers with missing measurements. |
 | `test_gitignore_self_heal.py` | — | T0 self-healing .gitignore allowlist check (core/hooks/SPECS.md): a new domain subdir with a CONTEXT.md must get its `!<domain>/<dir>/` allow line added automatically, no human action. |
 | `test_partial_commit_staging.py` | — | T0 commit hygiene: a PARTIAL commit (`git commit -- <paths>`) never gains unrequested aggregates. |
 | `test_pointer_integrity.py` | `check_separators`, `check_pointers` | T0 pointer-integrity check (Level 0): every relative ](path) link across CONTEXT.md / ROADMAP*.md / SCHEMA.md / AGENTS.md must resolve. Zero-token, runs in verify-fast. |

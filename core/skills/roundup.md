@@ -1,7 +1,7 @@
 ---
 name: roundup
 description: >
-  Full session-close ritual (Phases 1–5 + handoff --write + resume command — NOT just the core/tools/wos/roundup git script). Run at session end or when context-meter hits 95k/130k.
+  Full session-close ritual (Phases 1–5 + handoff --write + resume command — NOT just the core/tools/wos/roundup git script). Run at session end or when the context meter advises it.
 ---
 
 # Roundup skill
@@ -53,6 +53,8 @@ core/run tools/wos/roundup
 ```
 
 [`core/tools/wos/roundup`](../tools/wos/roundup) closes the held repos ([`SPECS.md`](../hooks/git/SPECS.md)): green → merge to `develop` + push; red → push feature only; never moves `main`. It also runs `ask plan --diff --apply-calibration` (0 tok), reaps orphans; `close-report.py` adds the `Orchestration Audit`. `outbox:` line → fold in and clear (`core/run tools/wos/note`) or leave. **Every line it printed is the hand-off's State block** — copy, don't re-derive.
+
+The context score uses peak input tokens, including cached input. It weights the orchestrator grade and the mean worker grade equally and reports incomplete coverage when a peak is missing.
 
 - Refused merge = a decision, not a failure: report it, never work around it.
 - Incoherent work (half-applied refactor) → `core/run tools/wos/roundup --draft`. "Milestone unfinished" is not a reason: green, coherent, partial work belongs on `develop`.

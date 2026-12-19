@@ -1,6 +1,7 @@
 # plan.py — plan, execute and calibrate delegation from local tables.
 from __future__ import annotations
 import argparse, hashlib, json, os, runpy, shlex, subprocess, sys, time
+from contextlib import suppress
 from graphlib import TopologicalSorter; from pathlib import Path
 import delegation, plan_ops, plan_render, pool, score, workers
 from delegation import MAX_WRITE_PATHS
@@ -47,6 +48,8 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
             _, c, step['sensitive'] = material(step, root, require_contracts=require_contracts, works=set(levels))
+            if 'budget_tokens' in c:
+                step['budget_tokens'] = c['budget_tokens']
             work = next((value for value in (step.get('work'), c.get('work'), spec.get('work'))
                          if value is not None), None)
             if work is not None and (not isinstance(work, str) or work not in levels):
@@ -108,7 +111,7 @@ def run_plan(plan_id, step_id=None, *, dry_run=False, state_dir=pool.STATE, root
         if step['kind'] == 'worker' and step.get('write_paths'):
             material(step, root, require_contracts=True)
         if dry_run:
-            return {**step, 'status': 'dry-run'}
+            return {**step, 'plan_id': plan_id, 'status': 'dry-run'}
         start, det = time.monotonic(), {}
         if step['kind'] == 'worker':
             sr = pool.load_pools(state / 'pools.tsv').get(step['pool'], {})
@@ -127,7 +130,7 @@ def run_plan(plan_id, step_id=None, *, dry_run=False, state_dir=pool.STATE, root
             **{k: step[k] for k in ('role', 'route', 'pool', 'expect_s', 'expect_tok')},
             'plan_id': plan_id, 'step_id': step['id'], 'actual_s': round(time.monotonic() - start, 3), 'ts': pool.utc().isoformat()}
         pool.append_run(state, row)
-        return row
+        return {**row, **{key: step[key] for key in ('model', 'budget_tokens') if key in step}}
 def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, now=None, session_id=None):
     state = Path(state_dir)
     if (plan := plan_ops.load_plan(state, plan_id, session_id)) is None: return 'plan-diff: no plans found'
@@ -146,10 +149,18 @@ def diff_plan(plan_id=None, apply_calibration=False, *, state_dir=pool.STATE, no
         f'retries={ret} failures={fail} critic_rejections={rej}'])
     return '\n'.join([summary, '', plan_render.format_plan_diff(plan, matched)])
 format_plan = plan_render.format_plan
+
+
+def _context_band() -> str | None:
+    session = plan_ops.current_session_id()
+    return plan_render.context_band({}, session, str(Path.cwd())) if session else None
+
+
 def cli(argv, runner, roles, works):
     cmd, *args = argv
     p = argparse.ArgumentParser(prog=f'ask {cmd}')
-    p.add_argument('target', nargs='?' if cmd in ('plan', 'run') else None)
+    p.add_argument('target', nargs='?' if cmd in ('plan', 'run') else None,
+                   help='saved plan ID or spec file' if cmd == 'plan' else 'saved plan ID')
     if cmd == 'run':
         p.add_argument('--task')
         p.add_argument('--role', default='coder', choices=sorted(roles))
@@ -192,7 +203,8 @@ def cli(argv, runner, roles, works):
         if cmd == 'run':
             if a.waive: print('waived: ' + ', '.join(waive_plan(a.target, a.step_id, state_dir=state))); return 0
             run = run_plan(a.target, a.step_id, dry_run=a.dry_run, state_dir=state, runner=runner)
-            print(f'{run["status"]}: {run.get("step_id", run.get("id"))} → {run["route"]}')
+            strip = plan_render.format_run_strip(run['plan_id'], run, context_band=_context_band())
+            print(f'{run["status"]}: {strip}')
             return {'ok': 0, 'dry-run': 0, 'busy': workers.BUSY}.get(run['status'], 1)
         if a.record and a.status is None: p.error('--record requires --status ok or fail')
         if (a.status or a.route is not None) and not a.record: p.error('--status and --route require --record')
@@ -207,8 +219,14 @@ def cli(argv, runner, roles, works):
         elif a.waive is not None: print('waived: ' + ', '.join(waive_plan(a.target, None if a.waive == '*' else a.waive, state_dir=state)))
         elif a.diff: print(diff_plan(a.target, a.apply_calibration, state_dir=state))
         elif a.target and not a.apply_calibration:
-            raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
-            print(format_plan(build_plan(json.loads(raw), state_dir=state, require_contracts=True), details=True))
-        else: p.error('provide a spec file or use --diff, --reroute, or --record')
+            saved = None
+            if a.target != '-':
+                with suppress(ValueError):
+                    saved = plan_ops.load_plan(state, a.target)
+            if saved is None:
+                raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
+                saved = build_plan(json.loads(raw), state_dir=state, require_contracts=True)
+            print(format_plan(saved, details=True))
+        else: p.error('provide a plan ID or spec file, or use --diff, --reroute, or --record')
     except (OSError, ValueError, KeyError) as error: p.error(str(error))
     return 0

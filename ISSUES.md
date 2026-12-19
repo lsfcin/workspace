@@ -7,7 +7,6 @@ Delete resolved issues only with matching passing regression proof. Tools own ge
 
 - **`delegate/ask` (`sandbox.py:82`) quebra em `git stash create` (`CalledProcessError 128`)** quando outra sessão segura o root (ou lock recusa livre); ler sem lock ou avisar claramente. [src: agent 2026-12-16]
 - **`pools.tsv` deixa `codex`/`claude-code` em `source=seed`**: faltam leitores de `rate_limits` (Codex `~/.codex/sessions/**/*.jsonl`, Claude `statusLine`) em `core/ROADMAP-workers.md`. [src: agent 2026-12-15]
-- **`maybe_remind_orchestrate()` só dispara com `ctx == 0`**: falha no Claude Code quando statusline >0 (`core/ROADMAP-workers.md`). [src: agent 2026-12-15]
 - **`dispatch.py` custa ~224 ms/Bash** (subprocessos `core/run`): consolidar *in-process* em Python antes de Rust. [src: agent 2026-12-15]
 - **`codex app-server-daemon` residente por dias**: `session/reap:119` ignora `systemd --user`/`<defunct>` e não roda no close; plugar `reap --kill-orphans` no `roundup`. [src: agent 2026-12-16]
 - **`wrapper.register()` no AGY mistura `session_id` pai/subagente**: filho sobrescreve PID ancestral, trocando sessão no `take`/`roundup`. [src: agent 2026-12-08]

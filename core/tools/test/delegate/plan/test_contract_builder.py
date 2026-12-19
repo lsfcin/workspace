@@ -8,11 +8,39 @@ import pytest
 
 import delegation
 import plan
+import plan_render
 import workers
 from conftest import WORKSPACE_ROOT
 from produce_helpers import REPLY, root  # noqa: F401
+from test_delegation import _tool
+from test_plan_pool import make_plan, route, step
 
 CHECK = '''printf '%s\\n' "resultado: válido"'''
+
+
+def test_ask_plan_reprints_saved_table(tmp_path, monkeypatch, capsys):
+    saved = make_plan(tmp_path, [route('sol', 'codex', 'openai')], step('A'))
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    monkeypatch.setattr(plan, 'build_plan', lambda *args, **kwargs: pytest.fail('rebuilt a saved plan'))
+    assert _tool().main(['plan', saved['plan_id']]) == 0
+    assert capsys.readouterr().out == plan_render.format_plan(saved, details=True) + '\n'
+
+
+@pytest.mark.parametrize('fields,cached,shown', [({}, '', '75k'), (dict(budget_tokens=32000), '100000 0\n', '32k · orch ≥100k')])
+@pytest.mark.parametrize('dry_run', [True, False])
+def test_ask_run_prints_one_strip(tmp_path, monkeypatch, capsys, fields, cached, shown, dry_run):
+    saved = make_plan(tmp_path, [route('sol', 'codex', 'openai', id='model')], step('A', **fields))
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    monkeypatch.setenv('WOS_SESSION_STATE', str(tmp_path))
+    monkeypatch.setenv('WOS_SESSION_ID', 'plan-ux-test')
+    if cached:
+        (tmp_path / 'statusline_plan-ux-test.txt').write_text(cached, encoding='utf-8', newline='\n')
+    tool = _tool()
+    monkeypatch.setattr(tool, 'run_step', lambda step, root: {'status': 'ok'})
+    args = ['--dry-run'] if dry_run else []
+    assert tool.main(['run', saved['plan_id'], *args]) == 0
+    status = 'dry-run' if dry_run else 'ok'
+    assert capsys.readouterr().out == f'{status}: A → sol/model · plan {saved["plan_id"]} · worker budget {shown}\n'
 
 
 def test_render_contract_round_trips_yaml_scalars_and_lists():

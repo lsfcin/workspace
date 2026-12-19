@@ -33,12 +33,12 @@
 | `install.md` | Install this workspace on the machine you are running on: check every step in SETUP.md, report what is missing, and execute it. Takes one feature short name, or nothing for everything. |
 | `iso-visual.md` | Isoroll visual-semantics reference: image-to-text conventions, known model failure modes, and how to verify visual output. Load before touching isoroll guides, kits, sprites or scenes. |
 | `mail.md` | Triage Gmail across all configured accounts — classify, confirm routes, write to brain/INBOX.md. |
-| `orchestrate.md` | Load first on any multi-step (>2 steps) or handoff task before reading files or running commands inline; <=100k orchestrator (130k hard), <=75k worker, narrow contracts & cross-vendor checks. |
+| `orchestrate.md` | Load first on any multi-step (>2 steps) or handoff task before reading files or running commands inline; <=60k orchestrator (140k hard), <=75k worker, narrow contracts & cross-vendor checks. |
 | `prepare.md` | Turn a raw task into an optimized agent prompt: interviews for intent, classifies the task, recommends model and effort. |
 | `prof.md` | Pedagogia transformadora, construcionismo, gamificação séria e prática docente — router. Carrega as subskills relevantes antes de planejar, auditar ou ministrar aulas. |
 | `publish.md` | Rebuild the public repo from this workspace and push it — what crosses, what the target regenerates, and the target's own suite as the gate. One way: nothing is ever edited on the far side. |
 | `research.md` | Execute a research workflow from the workspace Core research system. |
-| `roundup.md` | Full session-close ritual (Phases 1–5 + handoff --write + resume command — NOT just the core/tools/wos/roundup git script). Run at session end or when context-meter hits 95k/130k. |
+| `roundup.md` | Full session-close ritual (Phases 1–5 + handoff --write + resume command — NOT just the core/tools/wos/roundup git script). Run at session end or when the context meter advises it. |
 | `sheets.md` | Read and edit Google Sheets in place across all configured accounts — cells by A1 address, values as TSV, style, conditional rules and validation as a JSON spec. |
 | `slides.md` | Make slide decks that look and teach well — lectures, talks, conference/defense, pitch — router. Loads the craft subskills, and the provider leaf (gslides) to read and edit decks. |
 <!-- routing:end -->

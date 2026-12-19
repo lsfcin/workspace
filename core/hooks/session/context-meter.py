@@ -79,21 +79,45 @@ def maybe_remind_orchestrate(session_id: str, ctx: int = 0) -> str:
 		marker.write_text('1', encoding='utf-8', newline='\n')
 	except OSError:
 		return ''
+	target = load_limits()['CTX_WARN'] // 1000
 	return ('[orchestrate] Multi-file edit, >10 tool calls, heavy search/logs, or >1 '
-	        'independent subtask? Load /orchestrate (target <=100k, worker <=75k) '
+	        f'independent subtask? Load /orchestrate (target <={target}k, worker <=75k) '
 	        'before reading code; skip for <=2-step tasks.')
 
 
-def message(ctx: int, crossed: int, loud: int, hard: int = 0) -> str:
-	size = f'{ctx // 1000}k'
-	if hard and crossed >= hard:
-		return (f'CONTEXT WINDOW: {size} used — 130k hard limit reached (~2x turn cost). '
-		        'Stop new work and run /roundup now.')
-	if crossed >= loud:
-		return (f'CONTEXT WINDOW: {size} used — 100k healthy target, 130k hard limit. '
-		        'Pass 100k only to close a solid stopping point, then run /roundup.')
-	return (f'CONTEXT WINDOW: {size} used — healthy target is 100k. Delegate heavy work or '
-	        'plan a stopping point to run /roundup; if nearly done, ignore this.')
+BAND_ADVICE = {
+	'CTX_WARN': (
+		'Delegate heavy work or plan a stopping point for /roundup. If nearly done, ignore this.',
+		'Delegue o trabalho pesado ou combine um ponto de parada para /roundup. Se falta pouco, termine.',
+	),
+	'CTX_LOUD': (
+		'Delegate remaining heavy work and plan to run /roundup at the next stopping point.',
+		'Delegue o trabalho pesado e planeje executar /roundup no próximo ponto de parada.',
+	),
+	'CTX_HIGH': (
+		'Finish the current step and run /roundup before starting another.',
+		'Termine a etapa atual e execute /roundup antes de iniciar outra.',
+	),
+	'CTX_CRITICAL': (
+		'Wrap up the current step only if it is nearly done, then run /roundup.',
+		'Só conclua a etapa atual se faltar pouco. Em seguida, execute /roundup.',
+	),
+	'CTX_HARD': (
+		'Stop new work and run /roundup now.',
+		'Encerre o trabalho e execute /roundup agora.',
+	),
+}
+
+
+def message(ctx: int, band: str, threshold: int, window: int | None = None) -> str:
+	at = f'{threshold // 1000}k'
+	en, pt = BAND_ADVICE[band]
+	if window is not None:
+		limit = f'{window:,}' if window else 'não disponível'
+		label = 'limite' if band == 'CTX_HARD' else 'limiar'
+		return f'CONTEXT WINDOW: última entrada {ctx:,} ({label} {at}); janela {limit}. {pt}'
+	label = 'hard limit' if band == 'CTX_HARD' else 'threshold'
+	return f'CONTEXT WINDOW: {ctx // 1000}k used — {at} {label} reached. {en}'
 
 
 def turn_state_file(session_id: str, level: str) -> Path:
@@ -159,35 +183,22 @@ def main() -> None:
 		            f'Hora de fechar com /roundup.')
 	limits = load_limits()
 	warn_neon_turns(path, raw, session_id, limits)
-	warn, loud, hard = limits.get('CTX_WARN', 0), limits.get('CTX_LOUD', 0), limits.get('CTX_HARD', 0)
-	crossed = max((t for t in (warn, loud, hard) if t and ctx >= t), default=0)
-	if not crossed or crossed <= announced(session_id):
+	# A turn can cross several thresholds at once. Only the highest one applies.
+	band = max((key for key in BAND_ADVICE if 0 < limits.get(key, 0) <= ctx),
+	           key=limits.__getitem__, default=None)
+	if band is None:
 		return
-	mark(session_id, crossed)
+	crossed = limits[band]
+	with locked(session_state('claude_ctx_meter.lock')):
+		if crossed <= announced(session_id):
+			return
+		mark(session_id, crossed)
 	window = transcript.context_limit(path)
 	native = str(raw.get('model', '')).startswith('gpt-') or bool(window) or Path(path).name.startswith('rollout-')
-	if native:
-		limit = f'{window:,}' if window else 'não disponível'
-		if hard and crossed >= hard:
-			print(f'CONTEXT WINDOW: última entrada {ctx:,} (limite 130k); janela {limit}. '
-			      'Pare trabalho novo e execute /roundup agora.')
-		elif crossed >= loud:
-			print(f'CONTEXT WINDOW: última entrada {ctx:,} (meta saudável 100k, limite 130k); janela {limit}. '
-			      'Só passe de 100k para fechar um ponto de parada e execute /roundup.')
-		else:
-			print(f'CONTEXT WINDOW: última entrada {ctx:,} (meta saudável 100k); janela {limit}. '
-			      'Em um ponto de parada, execute /roundup; se estiver quase pronto, termine.')
-	else:
-		print(message(ctx, crossed, loud, hard))
-	# The close offer is one of the five things that only ever reached agent-facing writing
-	# (/ROADMAP.md § Cost). It is already once-per-threshold here, so it needs no moment of its
-	# own — and a hook at the end of every response would have to invent a reason to stay quiet.
-	# The two wordings differ because the two readers do: the line above is an instruction to an
-	# agent mid-thread, this one is a fact for Lucas wherever he is.
+	print(message(ctx, band, crossed, window if native else None))
+	# Share the advice in Portuguese with Lucas through the existing close-offer channel.
 	if not native:
-		notify.tell(f'{Path(cwd).name or "workspace"}: contexto em {ctx // 1000}k — daqui pra frente '
-		            f'cada turno custa mais e não volta a baratear. Hora de fechar com /roundup.')
-
+		notify.tell(f'{Path(cwd).name or "workspace"}: contexto em {ctx // 1000}k. {BAND_ADVICE[band][1]}')
 
 
 if __name__ == '__main__':

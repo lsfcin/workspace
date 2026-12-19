@@ -21,8 +21,16 @@ def _module(name, path):
 
 
 context_meter = _module('context_meter', 'core/hooks/session/context-meter.py')
+statusline = _module('statusline', 'core/hooks/session/statusline.py')
 transcript = context_meter.transcript
 LIMITS = WORKSPACE_ROOT / 'core/hooks/limits.env'
+THRESHOLDS = {
+    'CTX_WARN': 60_000,
+    'CTX_LOUD': 80_000,
+    'CTX_HIGH': 100_000,
+    'CTX_CRITICAL': 120_000,
+    'CTX_HARD': 140_000,
+}
 
 
 def _turn(ctx, sidechain=False, role='assistant'):
@@ -57,13 +65,12 @@ def _planner_turn(step, cache_read, **usage):
 def test_thresholds_come_from_limits_env():
     """The meter reads the numbers; it must not carry a copy of them."""
     declared = LIMITS.read_text(encoding='utf-8')
-    assert 'CTX_WARN=' in declared and 'CTX_LOUD=' in declared and 'CTX_HARD=' in declared
     assert '/turn' in declared and 'core/tools/wos/session/usage' in declared
     limits = context_meter.load_limits()
-    assert limits['CTX_WARN'] < limits['CTX_LOUD'] < limits['CTX_HARD']
+    assert {key: limits[key] for key in THRESHOLDS} == THRESHOLDS
     source = (WORKSPACE_ROOT / 'core/hooks/session/context-meter.py').read_text(encoding='utf-8')
-    for value in (limits['CTX_WARN'], limits['CTX_LOUD'], limits['CTX_HARD']):
-        assert str(value) not in source, (
+    for value in THRESHOLDS.values():
+        assert str(value) not in source.replace('_', ''), (
             f'{value} is hardcoded in context-meter.py — it belongs only in limits.env')
 
 
@@ -123,7 +130,6 @@ def test_agy_transcript_context_and_compaction(tmp_path):
     assert transcript.last_context(str(path)) < 500
 
 
-
 def test_agy_cli_announces_each_threshold_once(tmp_path, monkeypatch, capsys):
     sid = 'agy'
     path = _agy_log(tmp_path, sid)
@@ -133,40 +139,40 @@ def test_agy_cli_announces_each_threshold_once(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda name: name == 'context-meter')
     monkeypatch.setattr(context_meter.notify, 'tell', lambda _text: None)
 
-    for size in (59999, 60000, 79999, 80000, 99999, 100000):
-        path.write_text(_planner_turn(size, size - 2772) + '\n', encoding='utf-8', newline='\n')
-        context_meter.main()
-        first = capsys.readouterr().out
-        if size in (60000, 80000, 100000):
-            assert first.startswith(f'CONTEXT WINDOW: {size // 1000}k used')
-            assert '/roundup' in first
-        else:
-            assert first == ''
-        context_meter.main()
-        assert capsys.readouterr().out == ''
+    for threshold in THRESHOLDS.values():
+        for size, announces in ((threshold - 1, False), (threshold, True), (threshold, False)):
+            path.write_text(_planner_turn(size, size - 2772) + '\n', encoding='utf-8', newline='\n')
+            context_meter.main()
+            line = capsys.readouterr().out
+            if announces:
+                assert line.startswith(f'CONTEXT WINDOW: {size // 1000}k used')
+                assert line.count('/roundup') == 1
+            else:
+                assert line == ''
 
 
 def test_threshold_messages_are_short_and_name_only_roundup():
-    limits = context_meter.load_limits()
-    for crossed in (limits['CTX_WARN'], limits['CTX_LOUD'], limits['CTX_HARD']):
-        text = context_meter.message(crossed + 4_000, crossed, limits['CTX_LOUD'], limits['CTX_HARD'])
+    for band, crossed in THRESHOLDS.items():
+        text = context_meter.message(crossed + 4_000, band, crossed)
         assert len(text) <= 240 and 'band' not in text
         assert text.startswith(f'CONTEXT WINDOW: {(crossed + 4_000) // 1000}k used')
-        assert '/roundup' in text
+        assert f'{crossed // 1000}k' in text and '/roundup' in text
         assert '/handoff' not in text and 'handoff.md' not in text
         assert text.count('/') == 1, f'more than one command named: {text}'
 
 
 def test_the_warn_message_stays_ignorable():
-    """The first reminder exists to be ignorable — see core/hooks/brain/SPECS.md § Rationale. It may name
-    /roundup, but it must also say, in as many words, that finishing instead is fine."""
-    limits = context_meter.load_limits()
-    text = context_meter.message(limits['CTX_WARN'] + 4_000, limits['CTX_WARN'], limits['CTX_LOUD'], limits['CTX_HARD'])
-    assert '100k' in text and 'stopping point' in text and 'ignore this' in text
-    loud_text = context_meter.message(limits['CTX_LOUD'] + 4_000, limits['CTX_LOUD'], limits['CTX_LOUD'], limits['CTX_HARD'])
-    assert '100k' in loud_text and '130k' in loud_text
-    hard_text = context_meter.message(limits['CTX_HARD'] + 4_000, limits['CTX_HARD'], limits['CTX_LOUD'], limits['CTX_HARD'])
-    assert '130k' in hard_text and '/roundup' in hard_text
+    warn = THRESHOLDS['CTX_WARN']
+    text = context_meter.message(warn + 4_000, 'CTX_WARN', warn)
+    assert 'stopping point' in text and 'ignore this' in text
+
+
+def test_statusline_warn_marker_roundup_hint_and_hard_scale():
+    limits = statusline.load_limits()
+    warn, loud, hard = (limits[key] for key in ('CTX_WARN', 'CTX_LOUD', 'CTX_HARD'))
+    assert statusline.line(warn, 0, warn, loud, hard) == 'ctx 60k [#####!.......] flat'
+    assert statusline.line(loud, 0, warn, loud, hard) == 'ctx 80k [#####!##.....] flat /roundup'
+    assert statusline.line(hard, 0, warn, loud, hard) == 'ctx 140k [#####!#######] flat /roundup'
 
 
 def test_the_handoff_artifact_is_not_an_uppercase_type():
@@ -224,7 +230,7 @@ def test_codex_meter_emits_native_facts_once_without_claude_cost_claims(tmp_path
     monkeypatch.setattr(context_meter.notify, 'tell', lambda _text: None)
     context_meter.main()
     first = capsys.readouterr().out
-    assert '150,000' in first and '258,400' in first and '/roundup' in first
+    assert '150,000' in first and '258,400' in first and 'limite 140k' in first and '/roundup' in first
     assert '45%' not in first and '2x' not in first
     assert len(first.strip()) <= 240
     context_meter.main()
@@ -236,6 +242,7 @@ def test_orchestrate_reminder_fires_once_on_turn_one(tmp_path, monkeypatch):
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda name: name == 'orchestrate-reminder')
     first = context_meter.maybe_remind_orchestrate('s1', 1000)
     assert first.startswith('[orchestrate]') and '/orchestrate' in first
+    assert f'target <={context_meter.load_limits()["CTX_WARN"] // 1000}k' in first
     assert context_meter.maybe_remind_orchestrate('s1', 0) == ''
     assert context_meter.maybe_remind_orchestrate('s1', 2000) == ''
     monkeypatch.setattr(context_meter.feature_law, 'is_enabled', lambda _name: False)

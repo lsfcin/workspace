@@ -47,6 +47,6 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `tool_law.py` | `require` | the feature switch for core/tools features: the one guard every CLI entrypoint calls |
 | `worker_guard.py` | `contain`, `memory`, `mem_limit_mb`, `strays`, `kill_tree` | kill worker process tree when caller dies or deadline passes. |
 | `worker_usage.py` | `codex`, `opencode`, `claude` | CLI harness adapters and token usage parsing for core/tools/workers.py. |
-| `workers.py` | `Result`, `table`, `catalog`, `calls`, `cooling` | unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log. |
+| `workers.py` | `Result`, `table`, `catalog`, `calls`, `delegated_contexts` | unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log. |
 | `write_approval.py` | `take_code`, `pending_path`, `turn`, `digest`, `request_lines` | no write token loads until Lucas approved the exact plan it carries out |
 <!-- routing:end -->

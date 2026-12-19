@@ -59,7 +59,9 @@ pre	shell	16	git/dirt.py	informs	branch-lock
 pre	shell	20	checks/heredoc-gate.py	informs	heredoc-gate
 pre	shell	25	checks/lut-redirect.py	informs	lut-redirect
 pre	shell	30	read/pdf-gate.py	blocks	pdf-twin-reads
+pre	shell	40	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 pre	subagent	12	checks/plan-gate.py	blocks	plan-gate
+pre	subagent	20	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 pre	read	5	read/handoff-gate.py	blocks	handoff-gate
 pre	read	10	read/context-gate.py	blocks	context-chain
 pre	read	20	read/pre-read.py	blocks	interface-first-reads

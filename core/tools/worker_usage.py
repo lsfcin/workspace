@@ -65,7 +65,17 @@ def codex(run_fn, exe, model, prompt, cwd, timeout, write=False, **metadata):
     return (0, answer, tokens, cached) if answer.strip() else (1, f'{log}{error}\nexit 0 without a Codex answer', tokens, cached)
 
 
-def opencode(run_fn, exe, model, prompt, cwd, timeout, write=False, **metadata):
+def _model_input(usage: dict) -> int:
+    """Count one model input, including Anthropic-style cache reads and writes."""
+    input_only = {k: usage[k] for k in (
+        'input', 'input_tokens', 'inputTokens', 'cache', 'cache_read', 'cache_write',
+        'cache_read_input_tokens', 'cache_creation_input_tokens',
+        'cacheReadInputTokens', 'cacheCreationInputTokens',
+    ) if k in usage}
+    return _tokens(input_only)[0]
+
+
+def opencode(run_fn, exe, model, prompt, cwd, timeout, write=False, observe=None, **metadata):
     perms = json.dumps({'external_directory': 'deny', **({} if write else {'edit': 'deny'})})
     code, raw = run_fn(['env', f'OPENCODE_PERMISSION={perms}', exe, 'run', '--pure', '--format', 'json',
                         *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt],
@@ -74,6 +84,9 @@ def opencode(run_fn, exe, model, prompt, cwd, timeout, write=False, **metadata):
     for line, event in _events(raw):
         used, hit = _tokens(event)
         tokens, cached = tokens + used, cached + hit
+        if observe and event.get('type') == 'step_finish' and isinstance(part := event.get('part'), dict):
+            if isinstance(usage := part.get('tokens'), dict):
+                observe(_model_input(usage))
         if event.get('type') == 'text':
             parts.append(event.get('part', {}).get('text', ''))
         elif event.get('type') == 'error':
@@ -81,12 +94,20 @@ def opencode(run_fn, exe, model, prompt, cwd, timeout, write=False, **metadata):
     return (0, ''.join(parts), tokens, cached) if parts and not code else (code or 1, raw, tokens, cached)
 
 
-def claude(run_fn, exe, model, prompt, cwd, timeout, write=False, **metadata):
+def claude(run_fn, exe, model, prompt, cwd, timeout, write=False, observe=None, **metadata):
+    output = ['--output-format', 'stream-json', '--verbose'] if observe else ['--output-format', 'json']
     code, raw = run_fn(['env', '-u', 'CLAUDE_CODE_SESSION_ID', '-u', 'CLAUDECODE', exe, '-p', '--model', model,
                         '--permission-mode', ('default', 'acceptEdits')[write], '--setting-sources', 'user',
-                        '--no-session-persistence', '--output-format', 'json', prompt],
+                        '--no-session-persistence', *output, prompt],
                        cwd=cwd, timeout=timeout, **metadata)
-    reply = next((e for _, e in _events(raw) if e.get('type') == 'result'), None)
+    reply = None
+    for _, event in _events(raw):
+        if event.get('type') == 'result':
+            reply = event
+            break
+        if observe and event.get('type') == 'assistant' and not event.get('parent_tool_use_id'):
+            if isinstance(message := event.get('message'), dict) and isinstance(usage := message.get('usage'), dict):
+                observe(_model_input(usage))
     if reply is None:
         return code, raw, 0, 0
     used = [u for u in models.values() if isinstance(u, dict)] if isinstance(models := reply.get('modelUsage'), dict) else []

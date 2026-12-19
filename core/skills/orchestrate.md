@@ -2,7 +2,7 @@
 name: orchestrate
 description: >
   Load first on any multi-step (>2 steps) or handoff task before reading files or running commands inline;
-  <=100k orchestrator (130k hard), <=75k worker, narrow contracts & cross-vendor checks.
+  <=60k orchestrator (140k hard), <=75k worker, narrow contracts & cross-vendor checks.
 ---
 
 # /orchestrate
@@ -19,10 +19,9 @@ Maximize quality, minimize provider-limit burn (wall-clock secondary).
 - **Skip**: <=2 steps — run inline.
 
 ## Context budgets
-- Orchestrator: target **100k**, hard **130k**. `75k` stop direct reads, delegate the rest · `95k` judge if <=130k closes a solid milestone, then full `/roundup` (`core/skills/roundup.md` Phases 1–5 + `handoff --write`, not just the git script) · `130k` stop new work, `/roundup` now.
-- Worker: target **<=75k**, hard 100k. Slice contracts narrow; worker returns `status: split` if scope balloons.
+- Orchestrator: target **60k**, hard **140k**; 80k average, 100k bad, 120k poor. `context-meter.py` announces the bands on prompt submit; `ask run` prints a compact strip and the PreToolUse banner repeats plan/band/budget only when needed. Do not paste a scoring prompt every turn — repeated prose burns the very context it guards.
+- Worker: target **<=75k**, hard 100k (`budget_tokens: 75000`); worker returns `status: split` if scope balloons.
 - `neon`: also cap at **35–40 turns**; orchestrate from `hydrogen`, prefer `neon-medium`, delegate edits to `sol` / `hydrogen` / `sonnet-agy`.
-- `context-meter.py` fires only on `UserPromptSubmit`, not mid-turn — discipline is yours.
 
 ## APIV: Align → Plan → Implement → Verify
 
@@ -30,7 +29,7 @@ Maximize quality, minimize provider-limit burn (wall-clock secondary).
 
 **Plan**
 - After `handoff --take`, do not orient inline (no `ROADMAP*`, `ISSUES.md`, `INBOX.md`, `experiments/*`, source; only a <150-line file or surgical range). Delegate to 1 read-only `gatherer` returning a `<=1.5k` tok digest with `file:line`.
-- `core/run tools/delegate/ask --list` for live availability, then `core/run tools/delegate/ask plan <spec.json>` and **always print the compact orchestration table** verbatim. Run with `ask run --task "..."` / `ask run <plan_id> [step]`, and use `ask plan --reroute` / `--record` on fallback. `plan-gate.py` blocks `delegate/ask` and native subagents without an active plan or waiver; waive only via `ask plan --waive "<reason>"` after asking Lucas.
+- `core/run tools/delegate/ask --list` for live availability, then `core/run tools/delegate/ask plan <spec.json>` and **always print the compact orchestration table** verbatim. Reprint a saved table with `ask plan <plan_id>`. Run with `ask run --task "..."` / `ask run <plan_id> [step]` (each prints a compact plan/step/budget strip), and use `ask plan --reroute` / `--record` on fallback. `plan-gate.py` blocks `delegate/ask` and native subagents without an active plan or waiver; waive only via `ask plan --waive "<reason>"` after asking Lucas.
 - Presets: `code-artifact`, `research-3lane`, `triage-batch`, `plan-review`, `hierarchical-read` (read-only, depth<=2), `custom`.
 - Judgment: scripts first (0 tok) → free/small models for quote-anchored `gatherer`/`triage` → paid medium (`sol`, `hydrogen`, `sonnet-agy`) for coupled `coder`/deep `critic`. Tag each step Deterministic / Probabilistic / Human gate.
 
