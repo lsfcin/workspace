@@ -17,6 +17,7 @@ glm-5.3-flash	zhipu	tools	-	slow on the NIM free key	-	-	-	-	code
 nemotron-3.5-super-vl	nvidia	tools	vision-language, answers in seconds	-	-	-	-	-	vision
 gemini-4-neon	google	tools	Opus-class by Lucas's read (2026-12-02); input cost 3 on his scale (sol 2)	-	-	-	-	-	vision,code,multi-file,long-context
 gemini-4-hydrogen	google	tools	Sonnet-class by Lucas's read; input cost 1.5 — cleaned a 13-file shader/UI batch first try, checks green (2026-12-02)	-	-	-	-	-	vision,code,multi-file,long-context
+gemini-helium	google	tools	same list price as hydrogen; on trial since 2026-12-19 on Lucas's suggestion	-	-	-	-	-	vision,code,multi-file,long-context
 deepseek-v4.1-flash	deepseek	tools	answers in seconds	flash model: weaker on deep critique	-	-	-	-	code
 qwen3.5-9b	alibaba	text	runs offline on this machine	9B: describes, does not judge	-	-	-	-	-
 claude-opus-5.5	anthropic	tools	the host harness's high level	-	-	-	-	-	vision,code,multi-file,long-context
