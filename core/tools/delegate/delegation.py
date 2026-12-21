@@ -150,13 +150,14 @@ def list_items(text: str) -> list[str]:
 
 def read(text: str) -> dict:
     """status, the check (- or bad-format), and whether any of the three lists sends it to review."""
-    first = next((l for l in text.splitlines() if l.strip()), '')
-    first = first.replace('*', '').replace('`', '').strip().lower()
-    status = first.partition(':')[2].strip() if first.startswith('status:') else ''
+    head = [l for l in f'\n{text}'.partition('\n## ')[0].splitlines() if l.strip()][:6]
+    head = [l.replace('*', '').replace('`', '').strip().lower() for l in head]
+    statuses = {l.partition(':')[2].strip() for l in head if l.startswith('status:')}.intersection(STATUSES)
+    status = statuses.pop() if len(statuses) == 1 else ''
     s = sections(text)
     items = lambda k: list_items(s.get(k, ''))  # noqa: E731
     asked = [l for l in items('Questions') if l.rstrip().endswith('?')]  # what it searched is prose, not a question
-    bad = (status not in STATUSES or not s.get('Answer') or not all(k in s for k in LISTS)
+    bad = (not status or not s.get('Answer') or not all(k in s for k in LISTS)
            or (status == 'blocked' and not 1 <= len(asked) <= 3)
            or (status == 'split' and not items('Subtasks')))
     return {'status': status or '-', 'check': 'bad-format' if bad else '-',

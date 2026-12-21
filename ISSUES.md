@@ -9,9 +9,8 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 
 - `locked_plan` locks the plan during the run, serializing parallel `ask run` (audit).
 - Router picks `glm` at 0% ok (`produce.py` order, absolute penalty); `fail_rate` unread, `waived`/reroute count as failure (audit).
-- `delegation.py` drops green work over a 1-line preamble before `status:` (`bad-format`, audit).
-- `ask plan` (12-21): `--reroute` fails silently if stdout is discarded and accepts unknown routes as `external`; an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
-- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`.
+- `ask plan` (12-21): `--reroute` fails silently if stdout is discarded, blocks approved `extreme cost` routes without `--approve` (even on `--record`), and accepts unknown routes as `external`; an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
+- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls).
 - Deterministic steps show a 1m cap whatever the gate takes (isoroll ~480 s; 12-19).
 - Orchestrator writing during a worker run is not warned; only it fails (12-19).
 - Hidden automatic `critic` (`sol`, unmeasured) without `critic: never`, absent from plan table; with one vendor and `critic: always`, `produce.py:105` can fail review and `plan_ops.py:178` can publish unreviewed; `~Tok` is cumulative, not peak (12-21).

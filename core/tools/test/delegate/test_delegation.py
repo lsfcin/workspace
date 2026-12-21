@@ -73,6 +73,23 @@ def test_a_return_without_a_status_or_its_lists_is_bad_format():
     assert delegation.read('status: maybe\n## Answer\nx')['check'] == 'bad-format'
     assert delegation.read('status: blocked\n## Answer\nx\n## Questions\n- which branch?')['check'] == 'bad-format'
 
+@pytest.mark.parametrize('head, answer, status, check', [
+    ('Narration\nstatus: ok\n', 'done', 'ok', '-'),
+    ('Narration\n' * 5 + 'status: ok\n', 'done', 'ok', '-'),
+    ('Narration\n' * 6 + 'status: ok\n', 'done', '-', 'bad-format'),
+    ('status: ok\nstatus: fail\n', 'done', '-', 'bad-format'),
+    ('status: ok\nStatus: all checks green\n', 'done', 'ok', '-'),
+    ('', 'status: ok', '-', 'bad-format'),
+    ('## Notes\nstatus: ok\n', 'done', '-', 'bad-format'),
+    ('Narration\n**Status:** `OK`\n', 'done', 'ok', '-'),
+    ('status: ok\n**Status:** `OK`\n', 'done', 'ok', '-'),
+    ('Narration\n\n  \n' * 5 + 'status: ok\n', 'done', 'ok', '-'),
+])
+def test_a_return_reads_only_valid_statuses_in_its_first_six_non_empty_header_lines(head, answer, status, check):
+    text = f'{head}## Answer\n{answer}\n## Assumptions\nnone\n## Unverified\nnone\n## Left untouched\nnone\n'
+    r = delegation.read(text)
+    assert (r['status'], r['check']) == (status, check)
+
 def test_the_cut_keeps_every_fixed_field_and_points_at_the_full_answer():
     text = 'status: ok\n## Answer\n' + 'word ' * 4000 + '\n## Assumptions\n- one\n## Unverified\nnone\n## Left untouched\nnone\n'
     out = delegation.cut(text, limit=1500, full='outputs/delegate/x.md')
