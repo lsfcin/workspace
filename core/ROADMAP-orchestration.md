@@ -53,7 +53,7 @@ Waves are in dependency order: O0 → O4.
 **🟡 [secretary-hooks] Hooks deliver instead of punish, proven per harness**
 *What* — one contract in `dispatch.py`, `<500 ms` for normal hooks and a timeout in every shim; fix mute delivery channels (ISSUES § Harness delivery); `smart-plan-bridge` over `ask run --task`; anti-drift lint/config tests from `SPECS.md`:
 - **Bootstrap** — `global-bootstrap-inject` once at `SessionStart` (global state only); `repo-bootstrap-inject` at `wos/take` or first resolved real Git-root touch (including OpenCode missing `cwd`), deduplicated per `(session, repo_root)` on model delivery.
-- **Advisories** — `budget-pulse` reads `limits.env` for a once-per-session `40k` pulse (preserved across compaction, rearmed only `<40k`) before `60k..140k`; `scope-and-context-inject` nudges one trim per file at `≥80%` of projected `size-gate` lines or chars.
+- **Advisories** — `budget-pulse` reads `limits.env` for a once-per-session `40k` pulse (preserved across compaction, rearmed only `<40k`) before `60k..140k`; `scope-and-context-inject` suggests one trim per file at `≥80%` of projected `size-gate` lines or chars.
 - **PDF** — dedicated `120 s` translator for pure-CPU text-layer twins `≤50 MB` (`pymupdf --describer none`), `90 s` internal deadline with child-tree kill, OCR/source-URL disabled inline, authorized plan-mode scratch, hash/mtime dedup, atomic publish preserving `img/` on failure, delivery via rewrite or `core/run`, and non-retrying failure hint; queue heavier/OCR work in the background.
 *Why* — the same hook works in one harness and vanishes in another, costing retries. *Done when* — per-harness canaries prove dense PDFs, timeout/child cleanup, model-observed delivery and deduplication.
 
