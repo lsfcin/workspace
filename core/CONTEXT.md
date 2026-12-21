@@ -22,7 +22,7 @@ Start research tasks with [the lead agent](roles/lead.md). See [SPECS.md](SPECS.
 
 | File | Description |
 |------|-------------|
-| `ROADMAP-workers.md` | Workers Roadmap |
+| `ROADMAP-orchestration.md` | Orchestration Roadmap |
 | `ROADMAP.md` | Core Library Roadmap |
 | `SCHEMA-layers.md` | Frontmatter and composition rules for skills, roles, norms, and flows (the runtime-parsed half of [`SCHEMA.md`](SCHEMA.md)). |
 | `SCHEMA.md` | Law for `.md` types, placement, cutting, and canonical terms; parsed by [`schema_law.py`](hooks/schema_law.py) (drift is a bug). |

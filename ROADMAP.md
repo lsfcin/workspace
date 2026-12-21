@@ -2,7 +2,7 @@
 
 > Everything still open in the workspace repo, in one file. A finished item is deleted; a killed one gets **one line** under § Rejected so it cannot come back looking new.
 >
-> **Three fields per item, no fourth.** *What* will exist · *Why* it is worth building · *Done when*, the observable that ends it. **HOW is the job of the session that takes the item** — a roadmap carrying its own implementation goes stale the day the code disagrees with it. Rules live in the `SPECS.md` that owns them; numbers live in `core/experiments/` and `ISSUES.md`. Re-run an instrument.
+> **Three fields per item, no fourth.** *What* will exist · *Why* it is worth building · *Done when*, the observable that ends it. **HOW is the job of the session that takes the item.** Rules live in their `SPECS.md`; numbers live in `core/experiments/` and `ISSUES.md`. Re-run an instrument.
 >
 > 🔴 Lucas decides · 🟡 an agent can rule alone · 🟢 mechanical. Items are named, never numbered.
 >
@@ -10,36 +10,35 @@
 
 ## Agora
 
-- [deterministic-control-plane] — **próximo passo #1:** Fases A, B e C entregues (`ask plan`/`run`/`--diff` + `pools.tsv` + `core/benchmarks.txt` + `session/reap` + limpeza disco/Downloads; em `## Soaking` em `core/ROADMAP-workers.md`). Próximo: **Fase D** (FSM wizards `verify`/`ship` + trace miner + calibrar `plan.py` com dados reais) (`core/ROADMAP-workers.md`)
-- [wos-diet] — dieta multi-harness + `.md` LOD ao vivo (12/12) + MCPs Claude TUI (`−8.6k` tok) + `/publish` fechados; próximo depois de `[deterministic-control-plane]`: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` RLCD PoC e avaliação de `headroom`/`TokenEconomizer`/`CONTEXT.md` API (`core/ROADMAP-workers.md`)
+- [deterministic-control-plane] — **próximo passo #1:** Fases A–C em soaking; faltam router único, plano e Fase D (`core/ROADMAP-orchestration.md`)
+- [wos-diet] — depois do control plane: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` (`core/ROADMAP-orchestration.md`)
 
 ## Measurement — does any of this earn its keep
 
 **🟡 the ablation — the repo has never been measured against its own absence**
-*What* — variants of the public repo, one feature off in each, against one synthetic task suite.
-*Why* — this workspace compensates for model failures; a rule that outlives its failure is pure cost.
-It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is what says which mechanism earns its keep. Unblocked 2026-09-16: the repo it varies is `lsfcin/wos`, public, synced one way by `core/run tools/wos/publish/repo` and green on its own suite.
+*What* — variants of the public repo (`lsfcin/wos`, synced by `core/run tools/wos/publish/repo`), one feature off in each, against one synthetic task suite.
+*Why* — the workspace compensates for model failures; a rule that outlives its failure is pure cost. It runs before the cutting campaign (Lucas, 2026-09-15).
 *Done when* — a **per-feature** verdict is readable. Runs outside this workspace (`academy/papers/wos-ablation/`).
 
 **🟡 [session-carry] what a session carries between turns and sessions — mechanisms to measure**
-*What* — benchmark against our baseline (`CONTEXT.md` chain, interface-first read, handoff): `briefd` (git-backed MCP corpus bundle), cheap decide-only model, GlitchCatClub *state file* (compact live state vs native compaction/handoff), and **NVIDIA's ~28k-token aggressive auto-compaction** (reported equal/better quality + steep cost cut; lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). Responsible WOS test protocol: (1) measure each harness's fixed prompt/tool overhead floor first (test fixed 28k vs floor+28k vs default); (2) account for `precompact-wipe.py` re-reads (now cheaper under `gate-nearest`); (3) paired A/B on 3 multi-step tasks measuring blind quality, fact/invariant loss, cache/total cost, and state-file vs native summaries; (4) check which harnesses expose an auto-compact threshold knob. Refs: `core/refs/REFS.md`.
-*Why* — they attack the bill `core/experiments/context-window.md` and `read-amplification.md` measure; late native compaction rots context while premature compaction risks thrashing against fixed prompt overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 2026-12-03.
-*Done when* — each has a measured verdict (including NVIDIA ~28k vs floor+28k vs baseline on blind quality, fact loss and cost), and each loser is deleted from `REFS.md` with its reason.
+*What* — benchmark against our baseline (`CONTEXT.md` chain, interface-first read, handoff): `briefd` (git-backed MCP corpus bundle), a cheap decide-only model, GlitchCatClub *state file*, and NVIDIA's ~28k-token aggressive auto-compaction (lead https://www.instagram.com/reel/DgZjXUwx4Iq/?avpt=NTc4MTIwNjQ2YQ== — Lucas, 2026-12-03). Protocol: (1) measure each harness's fixed prompt/tool floor first (28k vs floor+28k vs default); (2) count `precompact-wipe.py` re-reads; (3) paired A/B on 3 multi-step tasks: blind quality, fact/invariant loss, cache/total cost, state file vs native summary; (4) check which harnesses expose an auto-compact threshold. Refs: `core/refs/REFS.md`.
+*Why* — they attack the bill in `core/experiments/context-window.md` and `read-amplification.md`; late compaction rots context, early compaction thrashes against fixed overhead. INBOX 2026-09-18, 09-21, 09-27, 09-29, 12-03.
+*Done when* — each has a measured verdict, and each loser is deleted from `REFS.md` with its reason.
 
 **🟡 [context-inject-ablation] experimento limpo de injeção head-only de `CONTEXT.md` (Sessão 2, protocolo congelado em `exp-2026-12-08/`)**
-*What* — Sessão 1 fechada em 2026-12-08 (D3 head-only micro-ICM, 23 `CONTEXT.md` enxugados −48,3% nos heads, bypass `Bash` fechado em `post shell` + Codex + AGY, `WOS_CTX_LOG` imune a `pytest` + filtrado por `session_id`, e braço `none` sem `CONTEXT.md` no disco; preflight 12/12 verde). Executar `academy/papers/wos-ablation/exp-2026-12-08/` (1 run por vez: `sh run_wave.sh gpt-smoke` → `gpt-core` em `gpt-6.2-sol`/`gpt-6.1-terra`/`gpt-6-luna` sobre `T2 T3 T4`, depois `cross-claude` `sonnet`/`haiku` e `cross-gemini` `hydrogen-medium`/`carbon-low`), julgar cegamente via `blind_judge.py` (`neon` para Codex/Claude, `codex` para Gemini) e aplicar a regra congelada em `exp-2026-12-08/SPECS.md`.
-*Why* — provar empiricamente se os micro-`CONTEXT.md` head-only (`nearest` 563 B vs `full` 2.204 B) vencem `none` (0 arquivos no disco) em qualidade por token, com artigo publicável como subproduto opcional (Lucas, 2026-12-08).
-*Done when* — matriz medida e julgada sem contaminação, veredito registrado em `core/experiments/subagent-context-chain.md` e `core/profile.txt` atualizado conforme regra congelada.
+*What* — Sessão 1 fechada em 2026-12-08 (preflight 12/12). Executar `academy/papers/wos-ablation/exp-2026-12-08/`, 1 run por vez: `sh run_wave.sh gpt-smoke` → `gpt-core` (`gpt-6.2-sol`/`gpt-6.1-terra`/`gpt-6-luna`, `T2 T3 T4`) → `cross-claude` `sonnet`/`haiku` → `cross-gemini` `hydrogen-medium`/`carbon-low`; julgar cego com `blind_judge.py` (`neon` para Codex/Claude, `codex` para Gemini); aplicar a regra congelada em `exp-2026-12-08/SPECS.md`.
+*Why* — provar se micro-`CONTEXT.md` head-only (`nearest` 563 B vs `full` 2.204 B) vencem `none` em qualidade por token; artigo como subproduto opcional (Lucas, 2026-12-08).
+*Done when* — matriz julgada sem contaminação, veredito em `core/experiments/subagent-context-chain.md`, `core/profile.txt` atualizado pela regra.
 
 **🟡 avaliar `layagrep` (Laya local + calibração RLCD), `kev` e `jevgrep` para seleção cirúrgica de arquivos**
 *What* — executar PoC local de `gak4u/layagrep` / Laya System-1 e da alternativa [`jaredpalmer/kev`](https://github.com/jaredpalmer/kev) (com `dzhng/jevgrep` só como referência; zero-shot apenas como baseline) focada em pesquisar e aplicar calibração RLCD decente sobre código do WOS, medindo RAM/VRAM (vs Whisper local), latência e economia real de tokens contra `CONTEXT.md` + `rg` + LOD (após `[context-inject-ablation]`, `[session-carry]` e `[delegate-v1]`).
 *Why* — Lucas (INBOX 2026-09-30; 2026-12-04): busca semântica local pode cortar exploração, mas só deve gerar valor após calibração adequada em cima do repo.
 *Done when* — veredito medido (zero-shot vs calibrado vs baseline) em 5 buscas reais e 3 refatorações no WOS.
 
-**🟡 [stt-desktop-ux] ditado por voz local — próximas extensões (gatilho `"bot ..."`, polimento 3C e Windows)**
-*What* — a feature `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus; `dictate install` recusa nos outros sistemas. Falta: gatilho por palavra-chave (`"bot ..."`), polimento opcional via Ollama em segundo atalho (`3C`, adiado em 2026-12-03: risco de um modelo 4B obedecer prompts de agente e disputa pelos 6 GB de VRAM com o Whisper) e backends Windows/macOS (gravação, injeção no cursor, atalho global, serviço). Decidido 2026-11-30 (Lucas + painel argon): a separação por plataforma só nasce junto com o segundo backend, testado numa máquina Windows real — nada escrito às cegas.
-*Why* — o ditado é útil em qualquer máquina onde o workspace roda; hoje é assimétrico (só Linux).
-*Done when* — `dictate install` passa o Verify de `SETUP-dictation.md` numa máquina Windows, ou o gatilho `"bot ..."` / atalho `3C` é entregue.
+**🟡 [stt-desktop-ux] ditado por voz local — próximas extensões**
+*What* — `dictation` ([`SETUP-dictation.md`](SETUP-dictation.md)) só roda em GNOME + systemd + PipeWire + IBus. Falta: gatilho `"bot ..."`, polimento opcional via Ollama em segundo atalho (`3C`, adiado 2026-12-03: modelo 4B pode obedecer prompts e disputa 6 GB de VRAM com o Whisper) e backends Windows/macOS. A separação por plataforma só nasce com o segundo backend, testado em Windows real (Lucas + argon, 11-30).
+*Why* — útil em qualquer máquina do workspace; hoje só Linux.
+*Done when* — `dictate install` passa o Verify numa máquina Windows, ou o gatilho / `3C` é entregue.
 
 ## Legibility — can Lucas still read what he owns
 
@@ -55,32 +54,27 @@ It also **runs before the cutting campaign** (Lucas, 2026-09-15), because it is 
 *Done when* — gerador executável via `core/tools/wos/session` que desenha o grafo temporal de commits e swaps entre repositórios a partir do histórico git.
 
 **🔴 the health picture is built and does not land — redesign it**
-*What* — `ARCHITECTURE.html` redrawn as a list ordered by colour and symbol, where the page now puts a big mostly-empty table. Next deliverable is the Claude Design prompt for that session, and it has to resolve one conflict: Lucas wants per-file reads per session on this page, and that is the one number that breaks its determinism — it is regenerated at every close and must change only when the workspace does.
-*Why* — three drawings answered *what is there*; Lucas read this one 2026-09-15 and ruled it an inventory with better manners.
-*Done when* — he reads it at a glance and the shapes that fail are deleted.
+*What* — redraw `ARCHITECTURE.html` as a list ordered by colour and symbol, not a mostly empty table. Next deliverable: the Claude Design prompt, resolving one conflict — Lucas wants per-file reads per session there, the one number that breaks determinism (regenerated at every close, it must change only when the workspace does).
+*Why* — three drawings answered *what is there*; Lucas ruled this one an inventory with better manners (2026-09-15).
+*Done when* — he reads it at a glance and the failing shapes are deleted.
 
 ## Portability — would this work on a machine that is not Lucas's
 
 **🟡 the port grew the workspace and the payment is still short** — *after the ablation, not before*
-*What* — the cut that funds the port, from the top of `core/run tools/wos/size --weighted` down. The instrument names the candidate and it is **this file**, so draining the roadmap and paying the debt are one job.
-Next related-fix candidates: `core/hooks/SPECS.md`, added `feature_law.py` commentary and tools concentrated in `core/tools/wos/` (INBOX 26 Sep / 5 Oct).
-*Why* — `core/norms/reduce.md`: a session leaves fewer lines than it found. The port was worth every line; that is a reason to pay, not a reason not to.
-The instrument that names candidates is `publish/repo --orphans`: every tracked file no feature claims, a stronger question than "who reads this" — `size --weighted` ranks what a session opens, this ranks what nothing can say a purpose for. It read 659 on 2026-09-15 and **10** on 2026-09-16, because most of those were claims the registry had not written; what is left is the real list.
-*Done when* — the **weighted** total falls: lines SERVED per session, not lines on disk. The disk number can be paid by deleting a file nobody opens, which nearly took `core/experiments/` — 11% of the lines, zero reads in 88 sessions, and **the WOS paper's data. The cut never comes from there**
-(Lucas, 2026-09-15). Several sessions; re-run the instrument rather than quoting a figure here. [machine-consistency] Inventory loose files, Downloads and repository inconsistencies before proposing verified cleanup (Lucas, INBOX 30 Oct).
+*What* — the cut that funds the port, from the top of `core/run tools/wos/size --weighted` down (the instrument names **this file**, so draining the roadmap and paying the debt are one job). Next candidates: `core/hooks/SPECS.md`, added `feature_law.py` commentary, tools concentrated in `core/tools/wos/` (INBOX 26 Sep / 5 Oct). `publish/repo --orphans` lists tracked files no feature claims.
+*Why* — `core/norms/reduce.md`: a session leaves fewer lines than it found.
+*Done when* — the **weighted** total (lines served per session) falls; never by cutting `core/experiments/`, the WOS paper's data (Lucas, 2026-09-15). Re-run the instrument instead of quoting a figure. [machine-consistency] Inventory loose files, Downloads and repo inconsistencies before proposing verified cleanup (Lucas, INBOX 30 Oct).
 
 **🔴 the install is a document a person executes, and it should be an interview**
-*What* — `SETUP.md` driven as a deterministic decision tree: a fixed set of questions that maps what this person actually wants installed, then emits a plan their own harness executes across however many sessions it takes. Lucas, INBOX 2026-09-18.
-*Why* — the contract today is prose the reader has to route themselves, and every branch in it is a question only they can answer (which harness, which of the 82 features, what is already on the machine). `/install` already checks and executes; what is missing is the part that asks. Deterministic and not a chat: the same answers must produce the same plan, or it is one more thing to verify.
-*Done when* — a person who has never seen this workspace answers the questions and gets a plan naming every step, and `/install` runs it.
+*What* — `SETUP.md` as a deterministic decision tree: fixed questions map what this person wants, then emit a plan their harness executes over as many sessions as needed (Lucas, INBOX 2026-09-18).
+*Why* — today the reader routes prose alone (which harness, which features, what is installed); `/install` checks and executes but does not ask. Same answers must give the same plan.
+*Done when* — a newcomer answers, gets a plan naming every step, and `/install` runs it.
 
 **🟡 the platform boundary's last answer needs one session run from inside Windows**
-*What* — manager names for the 3 `apt` rows (`poppler-utils`, `tesseract-ocr`, `ddgr`). The file's own head only lets a row claim `system` once the name is VERIFIED on the other managers.
-*Why* — a row claiming a portability nobody checked is the false green these checks exist to end.
-Unblocked 2026-09-15: the machine is dual boot and `/mnt/windows` is that install mounted, so the block was never "no Windows" but "not booted into it". From **WSL2** on that side the hooks run unchanged — they are `sh core/run` — and `winget.exe` is reachable by interop. A native port with no WSL is a different item, blocked on the `sh` in each shim.
+*What* — manager names for the 3 `apt` rows (`poppler-utils`, `tesseract-ocr`, `ddgr`); a row claims `system` only once the name is verified on the other managers.
+*Why* — an unchecked portability claim is a false green.
 *Done when* — each of the three is `system` with a verified name, or stays `apt` with the reason.
-One session from Windows does it: WSL2 + Ubuntu, clone, `/install`, read the names out of `winget.exe search` / `choco search`. `SETUP.md` names no operating system today, so what that session discovers goes back into it as a step.
-The other two answers are in: `is_owner_only()` reads the ACL back rather than trusting `st_mode`, and `core/tools/deps.txt` carries a `floor` column — a floor, not a ceiling, because the failure is a distro shipping something too old, never a release from the future.
+How: the machine is dual boot (`/mnt/windows`); from WSL2 the hooks run unchanged (`sh core/run`) and `winget.exe` is reachable: clone, `/install`, read names from `winget.exe search` / `choco search`, feed findings into `SETUP.md`. A native port without WSL is a separate item, blocked on the `sh` in each shim.
 
 **🟡 [health-repo] Migrate `branches/health` into private `lsfcin/health` repo** (2026-12-12)
 *What* — Migrate `branches/health` from tracked Workspace files into the existing private `lsfcin/health` repository (which already holds the exercise Markdown, standalone HTML and existing refs), preserving current local references, removing old paths from the Workspace index, and ignoring the nested checkout.
@@ -89,11 +83,11 @@ The other two answers are in: `is_owner_only()` reads the ACL back rather than t
 
 ## Workers — who else can do the work
 
-One delegation policy for outside workers and harness subagents: [core/ROADMAP-workers.md](core/ROADMAP-workers.md).
+One delegation policy for outside workers and harness subagents: [core/ROADMAP-orchestration.md](core/ROADMAP-orchestration.md).
 
 ## Deferred — real work, deliberately not now
 
-- **`academy/` as a satellite repo** (Lucas, 2026-09-18) — **reopen when the ablation has a per-feature verdict**, not before. What it would buy is an independent commit lane, which is a real cost paid today: two sessions share one index, and one session's half-written tree refuses the other's commits. What it would cost, measured: 20 hook and tool files name `academy/` directly, 10 of 38 goal files point into it, and `brain/goals/teaching-materials.md` — third-most served file in the workspace — is built out of pointers into it. The only argument available now is lines on disk (18% of the corpus), which is the number this workspace rejects.
+- **`academy/` as a satellite repo** (Lucas, 2026-09-18) — **reopen when the ablation has a per-feature verdict**. Buys an independent commit lane (two sessions share one index today); costs 20 hook/tool files naming `academy/`, 10 of 38 goal files pointing in, and `brain/goals/teaching-materials.md` built from those pointers. Lines on disk (18%) is the rejected number.
 - **`core/flows/` and `core/agents/`** (Lucas, 2026-08-25) — wait until v1 repo is tight.
 - **Anything a nested repo owns** — each keeps its own `ISSUES.md` and fixes its own findings.
 - **`[gdrive-integration]`, `[offline-resilience]`, serious OCR** — content/infrastructure, not repo.
@@ -101,16 +95,16 @@ One delegation policy for outside workers and harness subagents: [core/ROADMAP-w
 
 ## Rejected
 
-Twenty-six killed items are in git, not here: `git log -S'## Rejected' -- ROADMAP.md`. A tombstone stops earning its line once nobody who might revive the item remembers it, and this is the heaviest file in the workspace — one nobody needs is read by everyone. The six of 2026-09-14 and the four of 2026-09-15 joined them on 2026-09-17 (Lucas): the git log IS the other place, and this section keeps the pointer rather than the list.
+Older killed items live in git: `git log -S'## Rejected' -- ROADMAP.md`.
 
-- **Ditado sempre no clipboard, ou só quando não há foco** — 2026-11-30 (Lucas + painel argon): sempre apaga o que estava copiado; o foco do IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
-- **Naive Bayes nos .md do workspace para STT e streaming Whisper ao vivo (1B)** — 2026-12-03 (Lucas + painel sonnet-agy): o Naive Bayes aprendeu viés de registro ("tá"/"eu" → `sessão`) e errou `seção 3` no corpus real (14/14 acertos com regras declarativas 3A-1 em `vocab.json`); streaming ao vivo piora alucinação/pontuação e disputa foco e VRAM.
-- **Corte de silêncio final por RMS (`trim_trailing_silence`) e `hotwords` do Whisper junto com `initial_prompt` no `large-v3-turbo`** — 2026-12-03 (Lucas + painel sonnet-agy): limiar RMS fixo/adaptativo cortou finais válidos (10/10 amostras, voz em p50=60–235 RMS) onde o Silero VAD padrão (2000/400 ms) já trata silêncio; `hotwords` concatena lista seca em `<|startofprev|>` acima de 223 tokens, derrubando `avg_logprob` (-0,25 a -1,34) e induzindo loops.
-- **Adopting LoopForge, and a worker heartbeat** — 2026-11-21 (Lucas, panel unanimous): LoopForge is Docker + MySQL beside a craft that already relays files, so its ideas are borrowed, not the platform. A heartbeat says the process lives, not that it progresses; the timeout that kills the process group is the guard. The canary is `echo 'Reply OK.' | core/run tools/delegate/ask --only <worker> -`, never a flag of its own.
-- **TextFold resumido por LLM e `jevgrep` SaaS para `.md` vivos do workspace** — 2026-12-04 (Lucas + sessão `read-lod`): substituídos por LOD determinístico L0/L1/L2 em Python (`md_lod.py`, 0 custo LLM, 0 drift); `layagrep` local calibrado segue em avaliação.
-- **Novos wrappers "mastigadores" (chewers) para Bash e truncamento cego em `tool.execute.after`** — 2026-12-03 (painel `sol` + `sonnet-agy` unânime): 98% (1.053/1.075) dos `head` recentes no Claude Code já são `| head` e wrappers sem tabela no `AGENTS.md` não têm descoberta; truncamento cego sem arquivo recuperável induz reexecuções.
-- **Stubs de leitura gerados em disco (`interface-stubs`: `.pyi`/`.d.ts`/`.dart.api`/`.texif` via `stubgen`/`tsc`) e 3º nível `.summary.py` separado** — 2026-12-07 (Lucas): substituídos por LOD determinístico unificado de 2 níveis com Interface Rica sob demanda em `wos-lod/` (0,28–0,64 ms frio, 0,03 ms hit, −58% a −99,999% bytes, 100% cobertura sem subprocessos nem drift).
-- **8 normas sempre-carregadas em `AGENTS.md` (`cap`, `storage`, `improve`, `links`, `acronyms`, `symmetry`, `edit`, `deletion`)** — 2026-12-07 (Lucas): `cap`/`storage`/parte de `improve` já têm gate executável (mensagens movidas para `size-gate.py`/`line_counts.py`), `links` foi para `academy/CONTEXT.md`, `edit`+`deletion` fundidas em `reduce.md`, e `acronyms`/`symmetry` removidas por baixa aderência/diluição de atenção; `AGENTS.md` caiu de 14→6 normas (−55% no bloco, −44,7% no arquivo).
-- **Modo `full` legado de `context-inject` (tabelas de roteamento completas de todos os ancestrais)** — 2026-12-07 (Lucas): substituído pelo modo `full` híbrido (`context_inject.py`: apenas *head* dos `CONTEXT.md` ancestrais + *completo* no `nearest`, com upgrade `routing_only` ao visitar um ancestral diretamente), evitando pagar tabelas de pastas-irmãs nunca visitadas.
-- **Braço `none` mantendo arquivos `CONTEXT.md` no disco e ablação D3 sem fechar bypass via `Bash`** — 2026-12-08 (Lucas + forense `exp-2026-12-07`): 9/9 Claude `none` e 3/9 Codex `none` leram `CONTEXT.md` voluntariamente por `cat`, enquanto `opus`/`sonnet`/`codex` furaram D3 via `Bash` (`ctx=0`), invalidando o contraste experimental.
-- **Injeção automática de tabelas `routing:` em D3 (`INJECT_MAX_ROWS=15`) e numeração forçada `01_`/`02_` do ICM no WOS** — 2026-12-08 (Lucas + estudo `RinDig/icm-architect`): 78,7% dos bytes de `CONTEXT.md` eram tabelas de roteamento; D3 agora entrega apenas o `head` micro-ICM (1–3 linhas de invariantes + ponteiro), mantendo `routing:` no disco sob demanda, sem forçar numeração de pipeline linear num repo híbrido.
+- **Ditado sempre no clipboard, ou só sem foco** (30-11-2026, Lucas + argon): apaga o copiado; foco IBus mente em Electron/XWayland. Ficou `dictate repeat` (`Alt+Shift+V`).
+- **Naive Bayes nos .md para STT; Whisper streaming ao vivo (1B)** (03-12, Lucas + sonnet-agy): NB aprendeu viés de registro e errou `seção 3` (regras 3A-1 em `vocab.json`: 14/14); streaming piora alucinação/pontuação, disputa foco e VRAM.
+- **Corte de silêncio por RMS; `hotwords` + `initial_prompt` no `large-v3-turbo`** (03-12): RMS cortou finais válidos (10/10) onde o Silero VAD já basta; hotwords derrubam `avg_logprob` e induzem loops.
+- **LoopForge e heartbeat de worker** (21-11, painel unânime): LoopForge é Docker + MySQL ao lado de um craft que já repassa arquivos (só ideias); heartbeat prova vida, não progresso — o timeout mata o grupo. Canário: `echo 'Reply OK.' | core/run tools/delegate/ask --only <worker> -`.
+- **TextFold por LLM e `jevgrep` SaaS para `.md` vivos** (04-12): LOD determinístico L0/L1/L2 (`md_lod.py`, 0 LLM, 0 drift); `layagrep` segue em avaliação.
+- **Wrappers "chewers" de Bash e truncamento cego em `tool.execute.after`** (03-12, sol + sonnet-agy): 98% dos `head` já são `| head`; wrapper sem tabela não é descoberto; truncar sem arquivo recuperável induz reexecução.
+- **Stubs de leitura em disco (`interface-stubs`) e nível `.summary.py`** (07-12, Lucas): LOD de 2 níveis sob demanda em `wos-lod/` (<1 ms, −58% a −99,999% bytes, sem drift).
+- **8 normas sempre carregadas em `AGENTS.md`** (07-12): `cap`/`storage`/parte de `improve` têm gate; `links` foi para `academy/CONTEXT.md`, `edit`+`deletion` para `reduce.md`; `acronyms`/`symmetry` diluíam atenção (14→6 normas).
+- **Modo `full` legado do `context-inject`** (07-12): o híbrido (head dos ancestrais + completo no `nearest`) evita tabelas de pastas-irmãs.
+- **Braço `none` com `CONTEXT.md` no disco e D3 sem fechar `Bash`** (08-12, forense `exp-2026-12-07`): workers leram por `cat` ou furaram via `Bash`, invalidando o contraste.
+- **Tabelas `routing:` automáticas em D3 e numeração `01_`/`02_` do ICM** (08-12, Lucas): 78,7% dos bytes eram tabelas; D3 entrega só o head; repo híbrido não é pipeline linear.

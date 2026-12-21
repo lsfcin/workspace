@@ -22,21 +22,21 @@
 | Pattern / Source | Evidence | Hypothesis to test | Where tracked |
 |---|---|---|---|
 | Three-lane briefing (`[level-briefing]`, `craft-flows.md`) | `[C]` | Cheap worker reads bulk (docs/mail/search) and emits short brief; strong model touches only the brief. Already worked on `/inbox` (18 items). | Paired A/B T3 in `delegation.md` |
-| HydraFusion modes (`SINGLE` / `CASCADE` / `CRITIQUE`) & Aider architect/editor | `[C]` `[V]` | Explicit per-step mode cuts quota vs uniform strong model, while preserving quality on hard steps; test where `CASCADE` loses quality. | `/orchestrate` plan map, `ROADMAP-workers.md` |
+| HydraFusion modes (`SINGLE` / `CASCADE` / `CRITIQUE`) & Aider architect/editor | `[C]` `[V]` | Explicit per-step mode cuts quota vs uniform strong model, while preserving quality on hard steps; test where `CASCADE` loses quality. | `/orchestrate` plan map, `ROADMAP-orchestration.md` |
 | Elephant–Goldfish fresh plan review (`elephant-goldfish-plan-review.yaml`) | `[C]` | Zero-context cross-vendor plan critic before coding. First WOS trial (2026-12-10, `sol`) caught 9 concrete defects before coding; measure ROI on 3+ plans. | `/orchestrate` § 2 (opt-in) |
 | State-file compaction & aggressive ~28k / `floor+28k` (`glitchcatclub-state-file-compaction.yaml`, `how-memory-management-impacts-llm-agents.yaml`) | `[A]` `[C]` | Explicit live state file vs native harness summaries; attacks long-session context rot and re-grounding cost. | `ROADMAP.md` `[session-carry]` |
 | Intent restatement gate (`glitchcatclub-intent-restate-alignment.yaml`) & Magentic-One `stall=2` reset | `[P]` `[C]` | 2–3 line restatement prevents building the wrong thing; resetting/replanning after 2 stalled tries avoids runaway retries. | `/orchestrate` § 1, `produce.py` |
-| Harness² held-out checks & judge bias (`REFS.md` `[harness2]`) | `[P]` | Held-out verification catches spec gaming when a worker overfits visible tests. | `ROADMAP-workers.md` § v2 |
+| Harness² held-out checks & judge bias (`REFS.md` `[harness2]`) | `[P]` | Held-out verification catches spec gaming when a worker overfits visible tests. | `ROADMAP-orchestration.md` § v2 |
 
 ## Desirable — evaluate in v2 / v3 (needs data volume or lower priority)
 
 | Pattern / Source | Evidence | Condition to open | Where tracked |
 |---|---|---|---|
-| Reversible compression & cross-session pruning (`headroom-context-compression.yaml`, `tokeneconomizer.yaml`) | `[C]` | Verify primary papers/repos and test on top of LOD + `/orchestrate` baseline in `[wos-diet]`. | `ROADMAP-workers.md` `[wos-diet]` |
+| Reversible compression & cross-session pruning (`headroom-context-compression.yaml`, `tokeneconomizer.yaml`) | `[C]` | Verify primary papers/repos and test on top of LOD + `/orchestrate` baseline in `[wos-diet]`. | `ROADMAP-orchestration.md` `[wos-diet]` |
 | System-1 local routers/selectors (`layagrep`, `kev`, `kem-glitchcatclub-jev-vs-laya`) | `[C]` | Measure VRAM/RAM + RLCD calibration vs `CONTEXT.md` + `rg` + LOD after `[context-inject-ablation]`. | `ROADMAP.md` (`[context-inject-ablation]`) |
-| Learned routing & uncertainty cascades (`a-unified-approach-to-routing-and-cascading.yaml`, `ucci-calibrated-uncertainty-for-cascade-routing.yaml`, RouteLLM) | `[P]` `[A]` | Only after `workers.tsv` / `delegations.tsv` holds hundreds of labeled outcomes per `work` (RouteLLM is near chance <1,500 labels). | `ROADMAP-workers.md` § v3 |
-| Playbook deltas & workflow memory (`agentic-context-engineering-ace.yaml`, Reflexion, Ralph "signs", AWM, DSPy) | `[A]` `[P]` `[C]` | Turn repeated logged failures into one-line role pre-prompt signs in `core/roles/`, gated on regression cases. | `ROADMAP-workers.md` § v2–v3 |
-| Claude Advisor (`REFS.md` `[advisor]`) & Omega loop (`REFS.md` `[omega-loop]`) | `[V]` `[C]` | Measure whether mid-task strong-model consults cut or increase total tokens vs `CASCADE`. | `ROADMAP-workers.md` § v3 |
+| Learned routing & uncertainty cascades (`a-unified-approach-to-routing-and-cascading.yaml`, `ucci-calibrated-uncertainty-for-cascade-routing.yaml`, RouteLLM) | `[P]` `[A]` | Only after `workers.tsv` / `delegations.tsv` holds hundreds of labeled outcomes per `work` (RouteLLM is near chance <1,500 labels). | `ROADMAP-orchestration.md` § v3 |
+| Playbook deltas & workflow memory (`agentic-context-engineering-ace.yaml`, Reflexion, Ralph "signs", AWM, DSPy) | `[A]` `[P]` `[C]` | Turn repeated logged failures into one-line role pre-prompt signs in `core/roles/`, gated on regression cases. | `ROADMAP-orchestration.md` § v2–v3 |
+| Claude Advisor (`REFS.md` `[advisor]`) & Omega loop (`REFS.md` `[omega-loop]`) | `[V]` `[C]` | Measure whether mid-task strong-model consults cut or increase total tokens vs `CASCADE`. | `ROADMAP-orchestration.md` § v3 |
 
 ## Caution / Rejected — do not adopt blindly
 
