@@ -70,8 +70,13 @@ def completed(rows):
     return {r['step_id'] for r in rows if r.get('status') in ('ok', 'waived')}
 
 
+def _is_author(step):
+    return step.get('role') != 'critic' or bool(step.get('write_paths'))
+
+
 def author_vendors(step, ancestors):
-    return ({step.get('author_vendor')} | {other.get('vendor') for other in ancestors}) - {None, '', '-'}
+    vendors = {other.get('vendor') for other in ancestors if _is_author(other)}
+    return (vendors | {step.get('author_vendor')}) - {None, '', '-'}
 
 
 def _ancestors(steps, step):
@@ -94,13 +99,23 @@ def _editable_step(plan, step_id, rows):
     return step
 
 
-def _route_details(plan, step, route):
+def _route_details(plan, step, route, *, record_status=None):
     import plan_route
 
+    if record_status and step['kind'] != 'worker' and route == step['route'] == step['kind']:
+        return {}
     if not route.strip() or route == '-' or any(char in route for char in '\r\n\t'):
         raise ValueError(f'{step["id"]}: provide a valid route')
-    row = next((r for r in workers.catalog() if r['worker'] == route),
-               {'worker': route, 'external': True})
+    catalog = workers.catalog()
+    if record_status and route.startswith('manual:'):
+        vendor = route.removeprefix('manual:')
+        if vendor != 'human' and (vendor in ('', '-') or not any(r.get('vendor') == vendor for r in catalog)):
+            raise ValueError(f'{step["id"]}: unknown manual vendor in {route!r}')
+        row = {'worker': route, 'vendor': vendor, 'external': True}
+    else:
+        row = next((r for r in catalog if r['worker'] == route), None)
+        if row is None:
+            raise ValueError(f'{step["id"]}: unknown catalog worker {route!r}')
     vendor = row.get('vendor')
     vendor = vendor if vendor != '-' else None
     if step['kind'] == 'worker':
@@ -108,10 +123,14 @@ def _route_details(plan, step, route):
         authors = author_vendors(step, _ancestors(steps, step))
         check_step = {**step, 'pin': None, 'worker': None}
         candidate = {**row, 'vendor': vendor}
+        if route == 'manual:human':
+            check_step.update(sensitive=False, requires=())
+        if record_status == 'ok':
+            candidate['weakness'] = ''  # A completed review can be recorded even if the router would skip it.
         chosen, _, _, rejected = plan_route.choose_ranked(check_step, authors, [candidate], {}, set())
         if not chosen:
             raise ValueError(f'{step["id"]}: {route}: {rejected[route]}')
-        if vendor and vendor != step.get('vendor'):
+        if _is_author(step) and vendor and vendor != step.get('vendor'):
             for critic in steps.values():
                 if (critic['kind'] == 'worker' and critic['role'] == 'critic' and critic['route'] != '-'
                         and critic.get('vendor') in (None, '', '-', vendor)
@@ -137,15 +156,11 @@ def _log(state, plan_id, step, status, ts):
 def reroute_step(plan_id, step_id, new_route, *, reason='', state_dir=pool.STATE):
     state = Path(state_dir)
     with locked_plan(state, plan_id) as plan:
-        rows = runs(state, plan_id)
-        step = _editable_step(plan, step_id, rows)
+        step = _editable_step(plan, step_id, runs(state, plan_id))
         if step['kind'] != 'worker' or new_route == step['route']:
             raise ValueError(f'{step_id}: reroute requires a worker step and a different route')
         fields = _route_details(plan, step, new_route)
-        ts = pool.utc().isoformat()
-        if step['route'] != '-' and not any(r['status'] == 'fail' and current_attempt(step, r) for r in rows):
-            _log(state, plan_id, step, 'fail', ts)
-        step.update(fields, reason=reason or 'rerouted', route_since=ts)
+        step.update(fields, reason=reason or 'rerouted', route_since=pool.utc().isoformat())
         save_plan(state, plan)
         return plan
 
@@ -155,14 +170,18 @@ def record_step(plan_id, step_id, *, route=None, status='ok', reason='', state_d
         raise ValueError('record status must be ok or fail')
     state = Path(state_dir)
     with locked_plan(state, plan_id) as plan:
-        step = _editable_step(plan, step_id, runs(state, plan_id))
+        rows = runs(state, plan_id)
+        step = _editable_step(plan, step_id, rows)
+        route = step['route'] if route is None else route
+        if route == step['route'] == '-':
+            raise ValueError(f'{step_id}: provide --route to record a blocked step')
+        fields = _route_details(plan, step, route, record_status=status)
+        if status == 'ok' and (missing := set(step['depends_on']) - completed(rows)):
+            raise ValueError(f'{step_id}: unfinished dependencies: {", ".join(sorted(missing))}')
         ts = pool.utc().isoformat()
-        if route is not None and route != step['route']:
-            fields = _route_details(plan, step, route)
+        if route != step['route']:
             step.update(fields, route_since=ts)
             reason = reason or 'recorded out-of-band execution'
-        elif step['route'] == '-':
-            raise ValueError(f'{step_id}: provide --route to record a blocked step')
         if reason:
             step['reason'] = reason
             save_plan(state, plan)

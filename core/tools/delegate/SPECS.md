@@ -50,6 +50,7 @@ Current policy. Constraints are pass or fail: no vendor in an interface; what le
 - **Verification**, cheapest first, run by the wrapper: checks written before delegating; a per-`work` checklist; a reviewer on contract + diff + check output. Prefer a different vendor whenever ≥2 healthy vendors exist. On a single-vendor install, release the author's pool slot, then log and launch a fresh independent critic session with that vendor, keeping the shared deadline, quota and `secret_law` checks. If `critic: always` cannot run or produce a verdict, hold the artifact and report the reason. The reviewer is skipped only with a strong oracle and a good logged rate, and 1 in N skipped runs is still reviewed. The orchestrator reads only findings.
 - **Retry only with new signal** (stderr, rejected diff), then escalate cheap → strong → orchestrator.
 - **Pools:** six quota pools (`agy-gemini-pro`, `agy-gemini-flash`, `agy-3p`, `codex`, `claude-code`, `free`); serial by default; one active worker per pool (≤2 paid pools in parallel, only for disjoint modules or breadth research). Native AGY read gatherers use `flash_lite`, never `flash`. Neon orchestrators stay ≤35–40 turns and ≤95k.
+- **Calibration cutoff (2026-12-22 UTC):** `--reroute` previously logged failures for steps that never ran. Failure rates that include samples dated through the cutoff may be inflated. Keep the original `plan_runs.tsv` history.
 
 ## Target Architecture — Transparent Orchestration
 

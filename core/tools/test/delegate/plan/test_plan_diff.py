@@ -99,7 +99,8 @@ def test_run_step_records_actual_tok_when_some_results_have_zero_tokens(tmp_path
 def _reroute_plan(tmp_path, monkeypatch, *steps):
     candidates = [route('author', 'paid', 'openai', id='original', external=False, caps='code,vision'),
                   route('fallback', 'backup', 'google', id='alternate'),
-                  route('same-vendor', 'other', 'openai', id='another')]
+                  route('same-vendor', 'other', 'openai', id='another'),
+                  route('weak', 'extra', 'anthropic', weakness='too weak')]
     monkeypatch.setattr(workers, 'catalog', lambda: candidates)
     monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
     return make_plan(tmp_path, candidates, *steps)
@@ -117,50 +118,53 @@ def change_route(request, tmp_path):
     ({'author_vendor': 'openai'}, 'review', 'same-vendor'),
     ({'depends_on': ['test']}, 'edit', 'fallback'),
 ])
-def test_manual_routes_preserve_critic_independence(tmp_path, monkeypatch, change_route, author, target, new_route):
+def test_changed_routes_preserve_critic_independence(tmp_path, monkeypatch, change_route, author, target, new_route):
     p = _reroute_plan(tmp_path, monkeypatch, step('edit', pin='author'),
                       step('test', kind='deterministic', depends_on=['edit']),
                       step('review', role='critic', **author))
     pid = p['plan_id']
     with pytest.raises(ValueError, match='critic needs an independent vendor'):
         change_route(pid, target, new_route)
+    if target == 'review':
+        with pytest.raises(ValueError, match='critic needs an independent vendor'):
+            plan_ops.record_step(pid, target, route='manual:openai', state_dir=tmp_path)
     assert plan_ops.load_plan(tmp_path, pid) == p
     assert not (tmp_path / 'plan_runs.tsv').exists()
 
 
-@pytest.mark.parametrize('new_route', ['fallback', 'manual'])
 @pytest.mark.parametrize(('constraints', 'why'), [({'sensitive': True}, 'sensitive'),
                                                   ({'requires': ['vision']}, 'missing:vision')])
-def test_manual_routes_enforce_worker_constraints(tmp_path, monkeypatch, change_route, new_route, constraints, why):
+def test_changed_routes_enforce_worker_constraints(tmp_path, monkeypatch, change_route, constraints, why):
     p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author', **constraints))
     pid = p['plan_id']
     with pytest.raises(ValueError, match=why):
-        change_route(pid, 'A', new_route)
+        change_route(pid, 'A', 'fallback')
+    with pytest.raises(ValueError, match=why):
+        plan_ops.record_step(pid, 'A', route='manual:google', state_dir=tmp_path)
     assert plan_ops.load_plan(tmp_path, pid) == p
     assert not (tmp_path / 'plan_runs.tsv').exists()
 
 
-def test_run_auto_selects_rerouted_step_and_logs_previous_failure(tmp_path, monkeypatch, capsys):
+def test_run_auto_selects_rerouted_step_without_logging_failure(tmp_path, monkeypatch, capsys):
     p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'),
                       step('B', kind='human', role='critic', depends_on=['A']))
     pid = p['plan_id']
-    assert plan.cli(['plan', '--reroute', pid, 'A', 'fallback', '--reason', 'worker timed out'], None, None, None) == 0
+    assert plan.cli(['plan', '--reroute', pid, 'A', 'fallback', '--reason', 'switch before running'], None, None, None) == 0
+    assert not (tmp_path / 'plan_runs.tsv').exists()
     updated = plan_ops.load_plan(tmp_path, pid)
     assert capsys.readouterr().out == plan.format_plan(updated, details=True) + '\n'
     a = updated['steps'][0]
     assert (a['route'], a['pool'], a['model'], a['vendor'], a['reason']) == (
-        'fallback', 'backup', 'alternate', 'google', 'worker timed out',
+        'fallback', 'backup', 'alternate', 'google', 'switch before running',
     )
-    assert plan.run_plan(pid, state_dir=tmp_path, dry_run=True)['id'] == 'A'
-    actual = plan.run_plan(pid, state_dir=tmp_path, root=tmp_path, runner=lambda s, r: {'status': 'ok'})
-    assert actual['route'] == 'fallback'
+    plan.run_plan(pid, state_dir=tmp_path, root=tmp_path, runner=lambda s, r: {'status': 'ok'})
     rows = pool.read_table(tmp_path / 'plan_runs.tsv')
-    assert [(r['step_id'], r['route'], r['status']) for r in rows] == [('A', 'author', 'fail'), ('A', 'fallback', 'ok')]
+    assert [(r['step_id'], r['route'], r['status']) for r in rows] == [('A', 'fallback', 'ok')]
     diff = plan.diff_plan(pid, apply_calibration=True, state_dir=tmp_path)
-    assert 'skipped=1 (B)' in diff and 'failures=1' in diff
+    assert 'skipped=1 (B)' in diff and 'failures=0' in diff
     assert '| A | coder | author → fallback | ok |' in diff
     calibration = {r['route']: r for r in pool.read_table(tmp_path / 'plan_calibration.tsv')}
-    assert calibration['author']['fail_rate'] == '1.0'
+    assert set(calibration) == {'fallback'} and calibration['fallback']['fail_rate'] == '0.0'
 
 
 def test_run_reads_route_after_plan_lock_acquisition(tmp_path, monkeypatch):
@@ -180,7 +184,7 @@ def test_run_reads_route_after_plan_lock_acquisition(tmp_path, monkeypatch):
     assert result['route'] == 'fallback'
 
 
-def test_reroute_back_reopens_route_and_deduplicates_logged_failures(tmp_path, monkeypatch):
+def test_reroute_back_reopens_route_and_preserves_real_failure(tmp_path, monkeypatch):
     p = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))
     pid = p['plan_id']
     plan.run_plan(pid, state_dir=tmp_path, runner=lambda s, r: {'status': 'fail'})
@@ -191,28 +195,22 @@ def test_reroute_back_reopens_route_and_deduplicates_logged_failures(tmp_path, m
     assert 'skipped=1 (A)' in plan.diff_plan(pid, state_dir=tmp_path)
     assert plan.run_plan(pid, state_dir=tmp_path, dry_run=True)['route'] == 'author'
     rows = pool.read_table(tmp_path / 'plan_runs.tsv')
-    assert [(r['route'], r['status']) for r in rows] == [('author', 'fail'), ('fallback', 'fail')]
+    assert [(r['route'], r['status']) for r in rows] == [('author', 'fail')]
 
 
-def test_record_fallback_updates_diff_and_protects_completed_route(tmp_path, monkeypatch, capsys):
-    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
-    assert plan.cli(['plan', '--record', pid, 'A', '--status', 'ok', '--route', 'manual', '--reason', 'native worker finished'], None, None, None) == 0
+@pytest.mark.parametrize('vendor', ['google', 'human'])
+def test_record_manual_route_updates_diff_and_protects_completed_route(tmp_path, monkeypatch, capsys, vendor):
+    constraints = {'sensitive': True, 'requires': ['vision']} if vendor == 'human' else {}
+    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author', **constraints))['plan_id']
+    name = f'manual:{vendor}'
+    assert plan.cli(['plan', '--record', pid, 'A', '--status', 'ok', '--route', name, '--reason', 'finished'], None, None, None) == 0
     diff = capsys.readouterr().out
-    assert 'skipped=0' in diff and '| A | coder | author → manual | ok | - |' in diff
+    assert 'skipped=0' in diff and f'| A | coder | author → {name} | ok | - |' in diff
     updated = plan_ops.load_plan(tmp_path, pid)
     a = updated['steps'][0]
-    assert (a['route'], a['pool'], a['reason']) == ('manual', 'external', 'native worker finished')
+    assert (a['route'], a['pool'], a['vendor'], a['reason']) == (name, 'external', vendor, 'finished')
     with pytest.raises(ValueError, match='step already completed'):
         plan_ops.record_step(pid, 'A', route='same-vendor', status='fail', state_dir=tmp_path)
     assert plan_ops.load_plan(tmp_path, pid) == updated
-    assert [(r['route'], r['status']) for r in pool.read_table(tmp_path / 'plan_runs.tsv')] == [('manual', 'ok')]
+    assert [(r['route'], r['status']) for r in pool.read_table(tmp_path / 'plan_runs.tsv')] == [(name, 'ok')]
 
-
-def test_record_fail_defaults_to_current_route(tmp_path, monkeypatch):
-    pid = _reroute_plan(tmp_path, monkeypatch, step('A', pin='author'))['plan_id']
-    plan_ops.record_step(pid, 'A', status='fail', reason='timed out off-plan', state_dir=tmp_path)
-    (row,) = pool.read_table(tmp_path / 'plan_runs.tsv')
-    assert (row['route'], row['pool'], row['status']) == ('author', 'paid', 'fail')
-    assert plan_ops.load_plan(tmp_path, pid)['steps'][0]['reason'] == 'timed out off-plan'
-    with pytest.raises(ValueError, match='no runnable'):
-        plan.run_plan(pid, dry_run=True, state_dir=tmp_path)

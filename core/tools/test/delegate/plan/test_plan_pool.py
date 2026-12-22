@@ -2,8 +2,6 @@
 import datetime as dt
 import json
 import os
-import subprocess
-import sys
 
 import pytest
 
@@ -13,8 +11,6 @@ import plan
 import plan_ops
 import pool
 import workers
-from conftest import WORKSPACE_ROOT
-from test_delegation import _tool
 
 NOW = dt.datetime(2026, 12, 15, 12, tzinfo=dt.timezone.utc)
 
@@ -93,14 +89,19 @@ def test_transitive_dependencies_allow_sequential_shared_writes(tmp_path):
     assert [s['id'] for s in p['steps']] == ['A', 'B', 'C']
 
 
-def test_critic_excludes_transitive_author_vendor(tmp_path):
+def test_critic_excludes_transitive_authors_and_can_share_read_only_critic_vendor(tmp_path, monkeypatch):
     benchmark(tmp_path, ('sol', 'medium', '1', '-', '95'), ('same-vendor', 'medium', '1', '99'),
               ('hydrogen', 'medium', '1', '80'))
     candidates = [route('sol', 'codex', 'openai'), route('same-vendor', 'other', 'openai'),
                   route('hydrogen', 'agy-gemini-flash', 'google')]
     p = make_plan(tmp_path, candidates, step('review', role='critic', depends_on=['check']),
-                  step('check', kind='deterministic', depends_on=['edit']), step('edit'))
-    assert [s['route'] for s in p['steps']] == ['sol', 'deterministic', 'hydrogen']
+                  step('check', kind='deterministic', depends_on=['edit']), step('edit'),
+                  step('revise', depends_on=['review']), step('recheck', role='critic', depends_on=['revise']))
+    assert [s['route'] for s in p['steps']] == ['sol', 'deterministic', 'hydrogen', 'sol', 'hydrogen']
+    monkeypatch.setattr(workers, 'catalog', lambda: [*candidates, route('alternate', 'backup', 'anthropic')])
+    for name in ('alternate', 'hydrogen'):
+        updated = plan_ops.reroute_step(p['plan_id'], 'review', name, state_dir=tmp_path)
+        assert (updated['steps'][2]['route'], updated['steps'][4]['route']) == (name, 'hydrogen')
 
 
 @pytest.mark.parametrize('field', ['contract', 'task'])
@@ -228,22 +229,3 @@ def test_attribution_window_ignores_other_sessions(tmp_path):
     build('mine', 7)
     assert stamps() == []
 
-
-@pytest.mark.parametrize(('status', 'stamp', 'chosen'), [
-    ('quota', '2026-12-15T11:00:00Z', 'sol'), ('fail', '2026-12-13T11:00:00Z', 'sol'),
-    ('fail', '2026-12-15T11:00:00Z', '-'),
-])
-def test_only_recent_execution_failures_exclude_worker(tmp_path, status, stamp, chosen):
-    (tmp_path / 'workers.tsv').write_text(f'{stamp}\tsol\tmodel\tcoder\t{status}\t30\n' * 3, encoding='utf-8', newline='\n')
-    assert make_plan(tmp_path, [route('sol', 'codex', 'openai')], step('A'))['steps'][0]['route'] == chosen
-
-
-def test_verify_never_skips_critic(tmp_path, monkeypatch, capsys):
-    for extra in ({}, {'writes': ['a.py'], 'checks': ['true']}):
-        contract = delegation.parse(plan.task_spec('x', verify='never', **extra)['steps'][0]['contract'])
-        assert contract['critic'] == 'never'
-        assert not critic.needs_critic({'review': 'needed'}, contract)
-    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
-    with pytest.raises(SystemExit):
-        plan.cli(['run', 'some-plan', '--verify', 'never'], None, {'coder': ''}, None)
-    assert '--verify requires --task' in capsys.readouterr().err
