@@ -1,4 +1,4 @@
-# Tests for quote-anchored routing of small (level low) models in plan.choose and the quoter role.
+# Tests for quote-anchored routing of small (level low) models and the quoter role.
 import subprocess
 import sys
 

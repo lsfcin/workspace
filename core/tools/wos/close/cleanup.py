@@ -1,5 +1,4 @@
 # Session-close deterministic helpers: zero-token plan diff calibration and orphan/temp cleanup.
-import argparse
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -18,7 +17,6 @@ from csv import Error as CSVError
 
 TOOLS = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(TOOLS / 'delegate'), str(TOOLS)]
-from plan_ops import current_session_id  # noqa: E402
 from plan_render import format_quota_thermometer  # noqa: E402
 from pool import load_pools  # noqa: E402
 
@@ -32,11 +30,6 @@ def plan_diff(root: pathlib.Path, session: str = '') -> None:
     ask_path = root / 'core/tools/delegate/ask'
     if not ask_path.is_file():
         return
-    # Roundup's lock lookup can default to a registered ancestor. Only its CLI option is explicit.
-    if pathlib.Path(sys.argv[0]).resolve() == TOOLS / 'wos/roundup':
-        parser = argparse.ArgumentParser(add_help=False)
-        parser.add_argument('--session')
-        session = parser.parse_known_args()[0].session
     try:
         done = subprocess.run(
             [sys.executable, str(ask_path), 'plan', '--diff', '--apply-calibration'],
@@ -53,6 +46,8 @@ def plan_diff(root: pathlib.Path, session: str = '') -> None:
         print('\n| ' + table)
     try:
         import soaking
+        from plan_ops import current_session_id
+
         line_count = len(lines) + (len(table.splitlines()) if separator else 0)
         soaking.record_fire('plan-diff', session or current_session_id() or '-', kind='fire', detail=f'{line_count}L', repo=root)
     except (ImportError, OSError, ValueError):

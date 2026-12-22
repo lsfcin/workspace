@@ -126,10 +126,10 @@ def audit(repo: Path, path: Path | None = None, min_sessions: int = 2) -> dict[s
     return result
 
 
-def live(repo: Path, path: Path | None = None) -> dict[str, dict]:
+def live(repo: Path, path: Path | None = None, min_sessions: int = 2) -> dict[str, dict]:
     """Keep graduates only while their tags are in a Soaking section."""
     tagged = set(parse_soaking_tags(repo))
-    return {feature: item for feature, item in audit(repo, path).items()
+    return {feature: item for feature, item in audit(repo, path, min_sessions=min_sessions).items()
             if item['status'] != 'graduated' or feature in tagged}
 
 

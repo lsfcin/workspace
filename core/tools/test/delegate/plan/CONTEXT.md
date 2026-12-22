@@ -21,6 +21,6 @@
 | `test_read_route.py` | `read_env` | Tests for plan-free read-only `ask read` router (`read_route.py` and `ask` dispatch). |
 | `test_router_capabilities.py` | — | Regression tests for capability-based routing, work validation, escalation, pinning, and estimates. |
 | `test_single_responsibility.py` | — | Tests single-responsibility write_paths cap (<=5 unless allow_multi_write) in plan.py and delegation.py. |
-| `test_small_model_routing.py` | — | Tests for quote-anchored routing of small (level low) models in plan.choose and the quoter role. |
+| `test_small_model_routing.py` | — | Tests for quote-anchored routing of small (level low) models and the quoter role. |
 | `test_worker_oom_ram.py` | — | Regression tests for dynamic RAM limits in worker_guard.py and OOM/SIGTERM diagnostics in workers.py. |
 <!-- routing:end -->

@@ -26,7 +26,7 @@ Guard each CLI with its registry switch through `../tool_law.py`. Default to off
 | `note` | — | leave a note for a repo you do not hold, list what waits, or clear it as its holder. |
 | `permissions` | — | inspect, apply (`--set`), or verify (`--check`) `core/permissions.txt` across harnesses. |
 | `reflow` | — | undo the line breaks a dead rule left behind: one paragraph, one line. Zero-token, no network. |
-| `roundup` | — | the session close: every repo this session holds (or only those named) goes back to develop. |
+| `roundup` | — | the session close: every repo this session holds (or only those named) goes back to develop. The deterministic half of the /roundup ritual (core/skills/roundup.md). For each repo the branch lock (core/hooks/git/lock.py) says this session… |
 | `size` | — | Authored `.md` corpus size and session diff (`roundup` hook); zero-token, no network. |
 | `skills/mirror.py` | `is_skill`, `is_command`, `disabled`, `list_skills`, `list_commands` | Skill/command mirror generator and orphan pruner (library driven by `core/tools/wos/sync-skills`). |
 | `skills/validate.py` | `frontmatter`, `validate_skills`, `validate_flows`, `validate_flow_loops`, `validate_flow_dag` | Frontmatter and `uses:` DAG validator for skills, flows, and agents (`core/SCHEMA-layers.md`; driven by `sync-skills`). |

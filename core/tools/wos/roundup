@@ -1,5 +1,4 @@
 # Usage: core/tools/wos/roundup [--draft] [--session ID] [REPO...] — the session close: every repo this session holds (or only those named) goes back to develop.
-#
 # The deterministic half of the /roundup ritual (core/skills/roundup.md). For each repo the branch
 # lock (core/hooks/git/lock.py) says this session holds:
 #   dirty                         → exit 2 before touching anything: a commit message is judgment
@@ -153,10 +152,11 @@ def periodic(held: list) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description='the session close')
     parser.add_argument('--draft', action='store_true', help='push the feature, never merge')
-    parser.add_argument('--session', default=lock.env_session())
+    parser.add_argument('--session')
     parser.add_argument('repos', nargs='*', help='close only these; the rest stay held')
     args = parser.parse_args()
-    held = lock.held_by(args.session) if args.session else []
+    session = lock.env_session() if args.session is None else args.session
+    held = lock.held_by(session) if session else []
     if args.repos:
         named = [lock.repo_of(Path(r).expanduser()) for r in args.repos]
         if (stray := [r for r, n in zip(args.repos, named) if n not in held]):
@@ -165,10 +165,10 @@ def main() -> int:
         held = named
     if not held:
         print('roundup: this session holds no repo')
-        arm_report(args.session)   # a session that closed earlier, or only read, still gets its report
-        plan_diff(args.session)
-        context_report(args.session)
-        cleanup(args.session)
+        arm_report(session)   # a session that closed earlier, or only read, still gets its report
+        plan_diff(args.session or '')
+        context_report(session)
+        cleanup(session)
         soaking_report()
         return 0
     dirty = {repo: out(repo, 'status', '--porcelain') for repo in held}
@@ -183,13 +183,13 @@ def main() -> int:
         # Listed, never blocking: the holder folds them in, dismisses them, or leaves them for later.
         for note in outbox.pending(repo):
             print(f'outbox: {repo}: {outbox.line(note)}')
-        line, failed = close(repo, args.session, args.draft)
+        line, failed = close(repo, session, args.draft)
         print(line)
         code = code or failed
-    arm_report(args.session)
-    plan_diff(args.session)
-    context_report(args.session)
-    cleanup(args.session)
+    arm_report(session)
+    plan_diff(args.session or '')
+    context_report(session)
+    cleanup(session)
     soaking_report()
     return code
 

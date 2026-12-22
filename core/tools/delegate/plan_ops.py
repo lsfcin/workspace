@@ -100,25 +100,26 @@ def _editable_step(plan, step_id, rows):
 
 
 def _route_details(plan, step, route, *, record_status=None):
-    import plan_route
-
-    if record_status and step['kind'] != 'worker' and route == step['route'] == step['kind']:
-        return {}
-    if not route.strip() or route == '-' or any(char in route for char in '\r\n\t'):
-        raise ValueError(f'{step["id"]}: provide a valid route')
-    catalog = workers.catalog()
-    if record_status and route.startswith('manual:'):
-        vendor = route.removeprefix('manual:')
-        if vendor != 'human' and (vendor in ('', '-') or not any(r.get('vendor') == vendor for r in catalog)):
-            raise ValueError(f'{step["id"]}: unknown manual vendor in {route!r}')
-        row = {'worker': route, 'vendor': vendor, 'external': True}
+    if step['kind'] != 'worker':
+        row = {'pool': 'external' if route == 'manual:human' else '-'}
+        vendor = None
     else:
-        row = next((r for r in catalog if r['worker'] == route), None)
-        if row is None:
-            raise ValueError(f'{step["id"]}: unknown catalog worker {route!r}')
-    vendor = row.get('vendor')
-    vendor = vendor if vendor != '-' else None
-    if step['kind'] == 'worker':
+        import plan_route
+
+        if not route.strip() or route == '-' or any(char in route for char in '\r\n\t'):
+            raise ValueError(f'{step["id"]}: provide a valid route')
+        catalog = workers.catalog()
+        if record_status and route.startswith('manual:'):
+            vendor = route.removeprefix('manual:')
+            if vendor != 'human' and (vendor in ('', '-') or not any(r.get('vendor') == vendor for r in catalog)):
+                raise ValueError(f'{step["id"]}: unknown manual vendor in {route!r}')
+            row = {'worker': route, 'vendor': vendor, 'external': True}
+        else:
+            row = next((r for r in catalog if r['worker'] == route), None)
+            if row is None:
+                raise ValueError(f'{step["id"]}: unknown catalog worker {route!r}')
+        vendor = row.get('vendor')
+        vendor = vendor if vendor != '-' else None
         steps = {s['id']: s for s in plan['steps']}
         authors = author_vendors(step, _ancestors(steps, step))
         check_step = {**step, 'pin': None, 'worker': None}
@@ -156,7 +157,7 @@ def _log(state, plan_id, step, status, ts):
 def reroute_step(plan_id, step_id, new_route, *, reason='', state_dir=pool.STATE):
     state = Path(state_dir)
     with locked_plan(state, plan_id) as plan:
-        step = _editable_step(plan, step_id, runs(state, plan_id))
+        step = _editable_step(plan, step_id, runs(state, plan['plan_id']))
         if step['kind'] != 'worker' or new_route == step['route']:
             raise ValueError(f'{step_id}: reroute requires a worker step and a different route')
         fields = _route_details(plan, step, new_route)
@@ -170,22 +171,28 @@ def record_step(plan_id, step_id, *, route=None, status='ok', reason='', state_d
         raise ValueError('record status must be ok or fail')
     state = Path(state_dir)
     with locked_plan(state, plan_id) as plan:
-        rows = runs(state, plan_id)
+        rows = runs(state, plan['plan_id'])
         step = _editable_step(plan, step_id, rows)
         route = step['route'] if route is None else route
         if route == step['route'] == '-':
             raise ValueError(f'{step_id}: provide --route to record a blocked step')
-        fields = _route_details(plan, step, route, record_status=status)
+        kind = step['kind']
+        if kind != 'worker' and route not in (kind, 'manual:human'):
+            raise ValueError(f'{step_id}: {kind} step requires route {kind} or manual:human')
+        fields = _route_details(plan, step, route, record_status=status) if route != step['route'] else None
         if status == 'ok' and (missing := set(step['depends_on']) - completed(rows)):
             raise ValueError(f'{step_id}: unfinished dependencies: {", ".join(sorted(missing))}')
         ts = pool.utc().isoformat()
-        if route != step['route']:
+        if fields is not None:
             step.update(fields, route_since=ts)
             reason = reason or 'recorded out-of-band execution'
         if reason:
             step['reason'] = reason
+        if reason or (kind != 'worker' and step.get('vendor') != '-'):
+            if kind != 'worker':
+                step['vendor'] = '-'
             save_plan(state, plan)
-        _log(state, plan_id, step, status, ts)
+        _log(state, plan['plan_id'], step, status, ts)
         return plan
 
 

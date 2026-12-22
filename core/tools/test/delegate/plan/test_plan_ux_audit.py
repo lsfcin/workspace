@@ -178,7 +178,7 @@ def test_close_report_silent_until_armed(monkeypatch, capsys, close_report, stag
         monkeypatch.setattr(sys.modules['hook_input'], 'parse_stdin', lambda: ({}, '', {}, '', ''))
     report = SimpleNamespace(deliver=lambda session_id: None) if stage == 'unarmed' else None
     monkeypatch.setitem(sys.modules, 'report', report)
-    monkeypatch.setattr(close_report, '_orchestration_audit', lambda: pytest.fail('ran audit'))
+    monkeypatch.setattr(close_report, '_orchestration_audit', lambda *args: pytest.fail('ran audit'))
     original = sys.path.copy()
     assert close_report.main() == 0
     assert sys.path == original
