@@ -11,12 +11,12 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 |------|-----|-------------|
 | `SPECS.md` | — | How a worker runs on another harness, and the traps each call has. |
 | `ask` | — | Delegate to another vendor by prompt, contract or saved plan. |
-| `contract_check.py` | `looks_like_contract`, `check_contract`, `validate_cli` | Offline contract validation and headerless-contract guard for delegate/ask. |
+| `contract_check.py` | `workspace_path`, `require_checks`, `material`, `looks_like_contract`, `check_contract` | Offline contract validation and headerless-contract guard for delegate/ask. |
 | `critic.py` | `needs_critic`, `critic_rows`, `critic_verdict`, `critic_prompt`, `critique` | cross-vendor pre-bring() review on the isolated sandbox copy: choose reviewers, parse strict verdicts, and verify the critic never mutates the copy or real tree. |
 | `delegation.py` | `is_contract`, `load_roles`, `resolve_skill`, `render_contract`, `sections` | delegation contract text: parse, validate, build prompts, and read/flag/cut replies. Pure: no call, no disk write. |
 | `orchestration-ranking.md` | — | Prioritized synthesis of WOS measurements and external references for high-quality, low-quota-burn orchestration (<60k target / 140k hard). |
 | `plan.py` | `graph`, `build_plan`, `task_spec`, `run_plan`, `diff_plan` | plan, execute and calibrate delegation from local tables. |
-| `plan_ops.py` | `workspace_path`, `require_checks`, `material`, `save_plan`, `current_session_id` | Validate worker contracts and manage saved plan state. |
+| `plan_ops.py` | `save_plan`, `current_session_id`, `load_plan`, `locked_plan`, `runs` | Manage saved plan state. |
 | `plan_render.py` | `format_tok`, `format_eta`, `context_band`, `format_run_strip`, `format_plan` | compact markdown rendering for delegation plans. |
 | `plan_route.py` | `routing_inputs`, `recent_stats`, `trusted`, `choose_ranked`, `choose` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |

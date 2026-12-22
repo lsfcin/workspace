@@ -4,8 +4,9 @@ import argparse, hashlib, json, os, runpy, shlex, subprocess, sys, time
 from contextlib import suppress
 from graphlib import TopologicalSorter; from pathlib import Path
 import delegation, plan_ops, plan_render, pool, score, workers
+from contract_check import material, require_checks, workspace_path
 from delegation import MAX_WRITE_PATHS
-from plan_ops import material, waive_plan, workspace_path
+from plan_ops import waive_plan
 from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, recent_stats, routing_inputs, trusted  # noqa: F401
 def graph(spec, root):
     steps, deps, anc, writes = {}, {}, {}, {}
@@ -83,7 +84,7 @@ def task_spec(task, role='coder', work='draft', skills=(), reads=(), writes=(), 
         writes, checks, work, skills = work, skills or checks, 'draft', ()
     skills, reads, writes, checks, criteria, examples = map(list, (skills, reads, writes, checks, criteria, examples))
     if writes:
-        plan_ops.require_checks(checks, label='--write requires --check')
+        require_checks(checks, label='--write requires --check')
     if checks and not writes:
         raise ValueError('--check requires --write')
     goal = task.strip().splitlines()[0][:120]
