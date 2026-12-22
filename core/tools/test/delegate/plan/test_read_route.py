@@ -4,6 +4,7 @@ import runpy
 import pytest
 
 import delegation
+import pool
 import read_route
 import workers
 from conftest import WORKSPACE_ROOT
@@ -109,6 +110,17 @@ def test_blocked_when_no_eligible_route(read_env, monkeypatch, capsys):
     code = read_route.cli(['read', 'Find foo'], lambda s, r: {'status': 'ok'}, ROLES, WORKS)
     assert code == 1
     assert 'blocked:' in capsys.readouterr().err
+
+
+def test_blocked_after_three_recent_failures(read_env, monkeypatch, capsys):
+    _, state = read_env
+    monkeypatch.setattr(workers, 'catalog', lambda: [_candidates()[0]])
+    (state / 'workers.tsv').write_text(
+        f'{pool.utc().isoformat()}\tfree-scout\tmodel\tgatherer\tfail\t30\n' * 3,
+        encoding='utf-8', newline='\n',
+    )
+    assert read_route.cli(['read', 'Find foo', '--dry-run'], None, ROLES, WORKS) == 1
+    assert 'broken: 0 ok calls' in capsys.readouterr().err
 
 
 def test_ask_main_dispatches_read_subcommand(read_env, monkeypatch):

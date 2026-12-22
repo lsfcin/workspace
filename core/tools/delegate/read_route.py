@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
@@ -12,7 +11,6 @@ import delegation
 import plan
 import plan_route
 import pool
-import score
 import workers
 
 READ_ROLES = ('gatherer', 'scout', 'triage', 'critic')
@@ -39,18 +37,12 @@ def select_route(step: dict, *, work: str = 'survey', state_dir: Path = pool.STA
                  root: Path = workers.ROOT, candidates=None, benchmarks_path=None, now=None):
     """Route a read-only step using live pools, benchmarks, and delegation penalties."""
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
-    catalog, levels, _path, bm, calls, unrel = plan_route.routing_inputs(state, root, candidates, benchmarks_path)
-    pools = pool.load_pools(state / 'pools.tsv')
-    busy = pool.active_pools(state / 'active_workers')
-    available = pool.rank_candidates(catalog, pools, busy, now)
-    available_names = {r['worker'] for r in available}
-    ordered = available + [r for r in catalog if r['worker'] not in available_names]
-    pen = score.penalties(state / 'delegations.tsv')
+    context = plan_route.routing_context(state, root, candidates, benchmarks_path, now=now)
     return plan_route.choose_ranked(
-        step, set(), ordered, bm, unrel,
+        step, set(), context.ordered, context.benchmarks, context.unreliable,
         parent_worker=os.environ.get('WOS_PARENT_WORKER'),
-        prefer_medium=levels.get(work) == 'medium',
-        pools=pools, now=now, penalties=pen, busy=busy,
+        prefer_medium=context.levels.get(work) == 'medium', pools=context.pools, now=now,
+        penalties=context.penalties, busy=context.busy, stats=context.stats,
     )
 
 

@@ -5,10 +5,12 @@ import datetime as dt
 import math
 import re
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 import delegation
 import pool
+import score
 import workers
 
 
@@ -32,6 +34,34 @@ def recent_stats(calls, now=None) -> dict[str, tuple[int, int]]:
     total = Counter(c['route'] for c in recent)
     ok = Counter(c['route'] for c in recent if c['status'] == 'ok')
     return {route: (n, ok[route]) for route, n in total.items()}
+
+
+@dataclass
+class RoutingContext:
+    ordered: list[dict]
+    pools: dict[str, dict]
+    busy: set[str]
+    penalties: dict[str, int]
+    stats: dict[str, tuple[int, int]]
+    benchmarks: dict[str, dict]
+    unreliable: Counter[str]
+    levels: dict[str, str]
+    calls: list[dict]
+    benchmarks_path: Path
+
+
+def routing_context(state: Path, root: Path, candidates=None, benchmarks_path=None, *, now: dt.datetime) -> RoutingContext:
+    catalog, levels, path, benchmarks, calls, unreliable = routing_inputs(state, root, candidates, benchmarks_path)
+    pools = pool.load_pools(state / 'pools.tsv')
+    busy = pool.active_pools(state / 'active_workers')
+    available = pool.rank_candidates(catalog, pools, busy, now)
+    available_names = {row['worker'] for row in available}
+    ordered = available + [row for row in catalog if row['worker'] not in available_names]
+    return RoutingContext(
+        ordered=ordered, pools=pools, busy=busy, penalties=score.penalties(state / 'delegations.tsv'),
+        stats=recent_stats(calls, now), benchmarks=benchmarks, unreliable=unreliable,
+        levels=levels, calls=calls, benchmarks_path=path,
+    )
 
 
 WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')
@@ -188,10 +218,6 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
         if chosen['worker'] == 'neon':
             reason += ' neon 35-40 turn cap'
     return chosen, reason, top, rejected
-
-
-def choose(step, author_vendors, candidates, benchmarks, unreliable, **kwargs):
-    return choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, **kwargs)[0]
 
 
 def base_estimate(step, contract):

@@ -5,6 +5,7 @@ import os
 import pytest
 
 import plan
+import plan_ops
 import pool
 import workers
 from test_plan_pool import NOW, benchmark, make_plan, route, step
@@ -130,6 +131,32 @@ def test_review_work_rejects_weak_routes_even_when_available(tmp_path, role):
         assert planned['rejected'][worker] == 'weak at review'
     for worker in ('nemotron-vl', 'terra', 'luna'):
         assert planned['rejected'][worker] == 'specialized route'
+
+
+@pytest.mark.parametrize('source', ['spec', 'contract'])
+def test_inherited_review_work_rejects_weak_route_on_plan_and_reroute(tmp_path, monkeypatch, source):
+    candidates = [route('weak', 'free', 'a', weakness='too weak'), route('strong', 'paid', 'b')]
+    monkeypatch.setattr(workers, 'catalog', lambda: candidates)
+    spec = {'work': 'review'} if source == 'spec' else {}
+    review = (step('J', role='researcher') if spec else
+              plan.task_spec('Review the result', role='researcher', work='review')['steps'][0])
+    built = make_plan(tmp_path, candidates, review, **spec)
+    planned, = built['steps']
+    assert planned['work'] == 'review'
+    assert planned['route'] == 'strong'
+    assert planned['rejected'] == {'weak': 'weak at review'}
+    with pytest.raises(ValueError, match='weak: weak at review'):
+        plan_ops.reroute_step(built['plan_id'], review['id'], 'weak', state_dir=tmp_path)
+
+
+def test_plan_blocks_worker_after_three_recent_failures(tmp_path):
+    (tmp_path / 'workers.tsv').write_text(
+        f'{NOW.isoformat()}\tsol\tmodel\tgatherer\tfail\t30\n' * 3,
+        encoding='utf-8', newline='\n',
+    )
+    planned, = make_plan(tmp_path, [route('sol', 'paid', 'a')], step('G', role='gatherer'))['steps']
+    assert planned['route'] == '-'
+    assert planned['rejected'] == {'sol': 'broken: 0 ok calls'}
 
 
 @pytest.mark.parametrize('worker', ['nemotron', 'glm'])

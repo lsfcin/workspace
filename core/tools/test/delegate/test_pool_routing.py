@@ -140,10 +140,13 @@ def test_plan_choose_respects_slack_5h_parent_and_medium():
         'agy-gemini-flash': {'window': 'weekly', 'used_pct': '20', 'reset_at': '-', 'used_5h_pct': '10', 'reset_5h_at': '-'},
         'agy-3p': {'window': 'weekly', 'used_pct': '80', 'reset_at': '-', 'used_5h_pct': '10', 'reset_5h_at': '-'},
     }
-    assert plan.choose(step, set(), cands, bench, set(), prefer_medium=True, pools=pools, now=now)['worker'] == 'hydrogen'
+    assert plan.choose_ranked(step, set(), cands, bench, set(), prefer_medium=True,
+                              pools=pools, now=now)[0]['worker'] == 'hydrogen'
     pools['agy-gemini-flash']['used_5h_pct'] = '90'
-    assert plan.choose(step, set(), cands, bench, set(), prefer_medium=True, pools=pools, now=now)['worker'] == 'sonnet-agy'
-    assert plan.choose(step, set(), [cands[1]], bench, set(), parent_worker='hydrogen', pools=pools, now=now) == {}
+    assert plan.choose_ranked(step, set(), cands, bench, set(), prefer_medium=True,
+                              pools=pools, now=now)[0]['worker'] == 'sonnet-agy'
+    assert plan.choose_ranked(step, set(), [cands[1]], bench, set(), parent_worker='hydrogen',
+                              pools=pools, now=now)[0] == {}
 
 
 def test_ask_quota_flag_invokes_quota_main(monkeypatch):

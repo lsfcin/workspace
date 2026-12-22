@@ -3,11 +3,14 @@ from __future__ import annotations
 import argparse, hashlib, json, os, runpy, shlex, subprocess, sys, time
 from contextlib import suppress
 from graphlib import TopologicalSorter; from pathlib import Path
-import delegation, plan_ops, plan_render, pool, score, workers
+import delegation, plan_ops, plan_render, pool, workers
 from contract_check import material, require_checks, workspace_path
 from delegation import MAX_WRITE_PATHS
 from plan_ops import waive_plan
-from plan_route import EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate, choose, choose_ranked, recent_stats, routing_inputs, trusted  # noqa: F401
+from plan_route import (  # noqa: F401
+    EXTREME, HEAVY_CAPS, ROLE_AXES, WEAK_CRITIC, base_estimate as _base_estimate,
+    choose_ranked, recent_stats, routing_context, routing_inputs, trusted,
+)
 def graph(spec, root):
     steps, deps, anc, writes = {}, {}, {}, {}
     for orig in spec['steps']:
@@ -36,15 +39,9 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
     """Build a saved plan. Internal routing callers may supply synthetic write steps."""
     state, root, now = Path(state_dir), Path(root), pool.utc(now)
     steps, anc = graph(spec, root)
-    catalog, levels, path, bm, calls, unrel = routing_inputs(state, root, candidates, benchmarks_path)
-    src = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [calls]
-    stats = recent_stats(calls, now)
-    pools = pool.load_pools(state / 'pools.tsv')
-    busy = pool.active_pools(state / 'active_workers')
-    available = pool.rank_candidates(catalog, pools, busy, now)
-    available_names = {r['worker'] for r in available}
-    ordered = available + [r for r in catalog if r['worker'] not in available_names]
-    pen = score.penalties(state / 'delegations.tsv')
+    context = routing_context(state, root, candidates, benchmarks_path, now=now)
+    levels = context.levels
+    src = [pool.read_table(state / name) for name in ('plan_calibration.tsv', 'plan_runs.tsv')] + [context.calls]
     for sid, step in steps.items():
         route, seconds, tokens = {}, 15 if step['kind'] == 'deterministic' else 0, 0
         if step['kind'] == 'worker':
@@ -53,14 +50,18 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
                 step['budget_tokens'] = c['budget_tokens']
             work = next((value for value in (step.get('work'), c.get('work'), spec.get('work'))
                          if value is not None), None)
-            if work is not None and (not isinstance(work, str) or work not in levels):
-                raise ValueError(f"{sid}: work {work!r} is not in core/levels.txt (valid: {', '.join(sorted(levels))})")
+            if work is not None:
+                if not isinstance(work, str) or work not in levels:
+                    raise ValueError(f"{sid}: work {work!r} is not in core/levels.txt (valid: {', '.join(sorted(levels))})")
+                step['work'] = work
             if c and not step.get('task'):
                 step['task'] = c['sections'].get('Context') or c.get('goal') or '-'
             authors = plan_ops.author_vendors(step, (steps[d] for d in anc[sid]))
-            route, reason, top, rejected = choose_ranked(step, authors, ordered, bm, unrel,
+            route, reason, top, rejected = choose_ranked(
+                step, authors, context.ordered, context.benchmarks, context.unreliable,
                 parent_worker=spec.get('parent_worker') or os.environ.get('WOS_PARENT_WORKER'),
-                prefer_medium=levels.get(work) == 'medium', pools=pools, now=now, penalties=pen, busy=busy, stats=stats)
+                prefer_medium=levels.get(work) == 'medium', pools=context.pools, now=now,
+                penalties=context.penalties, busy=context.busy, stats=context.stats)
             step.update(reason=reason, candidates=top, rejected=rejected)
             seconds, tokens = _base_estimate(step, c)
         est = pool.estimate((step['role'], route.get('worker', step['kind'])), src, seconds, tokens)
@@ -70,7 +71,8 @@ def build_plan(spec, *, state_dir=pool.STATE, root=workers.ROOT, candidates=None
             pool=route.get('pool', '-'), vendor=route.get('vendor', '-'), expect_s=expect_s, cap_s=cap_s,
             expect_tok=est['p50_tok'] if tokens else 0, cap_tok=est['p80_tok'] if tokens else 0)
     sid = spec.get('session_id') or plan_ops.current_session_id()
-    plan = dict(spec, created_at=now.isoformat(), steps=list(steps.values()), warnings=pool.benchmark_warnings(path, today or now))
+    plan = dict(spec, created_at=now.isoformat(), steps=list(steps.values()),
+                warnings=pool.benchmark_warnings(context.benchmarks_path, today or now))
     if sid:
         plan['session_id'] = sid
     plan['plan_id'] = f'{now:%Y%m%d-%H%M%S}-' + hashlib.sha256(json.dumps(plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
