@@ -98,5 +98,5 @@ Flows/agents wait for v1 (Lucas, 25 Aug); observed 24 Aug failures preserved (or
 
 | Part | Description | Items |
 |------|-------------|-------|
-| [`ROADMAP-orchestration.md`](ROADMAP-orchestration.md) | ← add description | `quota-pacing-and-live-catalog` `orchestration-telemetry` `deterministic-control-plane` `delegate-v1` `orchestrate-by-default` `live-model-catalog` `secretary-hooks` `wos-diet` `subscription-review` `wos-lut` `wos-state` `soaking-fires` `session-reap` |
+| [`ROADMAP-orchestration.md`](ROADMAP-orchestration.md) | ← add description | `quota-pacing-and-live-catalog` `orchestration-telemetry` `deterministic-control-plane` `delegate-v1` `orchestrate-by-default` `live-model-catalog` `secretary-hooks` `wos-diet` `subscription-review` `wos-lut` `wos-state` `soaking-fires` |
 <!-- routing:end -->

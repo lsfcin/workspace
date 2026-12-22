@@ -8,13 +8,12 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 ### Delegation (O1)
 
 - `locked_plan` locks the plan during the run, serializing parallel `ask run` (audit).
-- Router picks `glm` at 0% ok (`produce.py` order, absolute penalty); `fail_rate` unread, `waived`/reroute count as failure (audit).
 - `ask plan` (12-21): `--reroute` fails silently if stdout is discarded, blocks approved `extreme cost` routes without `--approve` (even on `--record`), and accepts unknown routes as `external`; an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
-- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls).
+- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls) and on Claude Code math/contest runs. Consider a per-contract timeout or cooldown and keep the global default.
 - Deterministic steps show a 1m cap whatever the gate takes (isoroll ~480 s; 12-19).
 - Orchestrator writing during a worker run is not warned; only it fails (12-19).
 - Hidden automatic `critic` (`sol`, unmeasured) without `critic: never`, absent from plan table; with one vendor and `critic: always`, `produce.py:105` can fail review and `plan_ops.py:178` can publish unreviewed; `~Tok` is cumulative, not peak (12-21).
-- `delegate/ask` (`sandbox.py:82`) breaks on `git stash create` (128) while another session holds root (12-16).
+- `delegate/ask` (`sandbox.py:108`) breaks on `git stash create` (128) while another session holds root (12-16). `ask run` should warn that editing the repo while workers run breaks the run (Claude Code).
 - `delegate/ask --list` shows `live ok` for a mute deepseek worker (100 s). `b20261124-deepseek-hangs`
 - `delegate/ask` takes only a file path; text gives a traceback. `b20261109-panel-ask-text`
 - `delegate/ask` cannot attach images; PNG paths went as prose. `b20261117-panel-images`
@@ -22,6 +21,10 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - Panel blocked on CPF: `secret_law.redact` first. `b20261116-panel-pii`
 - Panel workers lack web: Codex and argon failed a public URL (11-23).
 - `artifact` copy lacks `brain/` and skill mirrors; `verify.py fast` fails there (11-26).
+- `plan_route.py` misses `work` inherited from an inline contract or spec when setting `judging` (P4 debt A2).
+- `plan_ops.py:178-183` checks transitive `_ancestors` for critics on `--reroute`, deadlocking chained `S -> C -> S -> C` plans with three vendors.
+- `caller_harness()` returns `""` on live AGY (`produce.py:38`). AGY exports `ANTIGRAVITY_CONVERSATION_ID`, but the function checks `AGY_SESSION_ID` and `ANTIGRAVITY_SESSION_ID`.
+- `core/state/pools.tsv` keeps `claude-code` at `0%` (`source: seed`, 2026-12-15) without a live sampler, skewing `ask plan` routing.
 
 ### Telemetry, identity (O0)
 
@@ -152,6 +155,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 
 ### PDF, media, slides, machine
 
+- FLC (Foundry client, NVIDIA via ~/.local/bin/rtx-apps) is X11-only: Xwayland copies its window on the Intel GPU and slows isoroll benches; next try is Foundry's maximum framerate at 60. Blank FLC window: read journalctl -k | grep -E 'Xid|GSP' before rebooting (the card died once, 12-14, driver 595.99). [src: agent 2026-12-21]
 - pymupdf makes a stray crest digit a title (`# 0`, `# 8`); 45 fixed by hand in docs-ufrpe. `b20261124-pdf-crest-title`
 - docs-ufrpe batch: twins/.docx want first line; revoked norm fires finished work; public CNPJ trips secrets law; `docling` >10 min vs `pymupdf`. `b20261111-docs-ufrpe-lote`
 - Plan mode: pdf-gate blocks twinless PDF (twin is a write); twin in scratchpad; after generating a fresh twin, `pdf-gate.py:99` still demands a retry. `b20261110-pdf-gate-plan-mode` (O3)

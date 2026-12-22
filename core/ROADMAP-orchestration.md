@@ -83,4 +83,3 @@ Waves are in dependency order: O0 → O4.
 - [wos-lut] — `.wos/{sym,doc,map}.tsv` generator + git-hook refresh (`core/tools/wos/session/lut.py`)
 - [wos-state] — boot snapshot `<=25L` (`core/tools/wos/session/state`)
 - [soaking-fires] — `SOAKING` + `fires.tsv` audit in `roundup` (`core/tools/wos/close/soaking.py`)
-- [session-reap] — orphan PGID/lock/agent-cache cleanup (`core/tools/wos/session/reap`, `session-prune.py`, `disk/ubuntu downloads`)

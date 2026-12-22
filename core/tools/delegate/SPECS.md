@@ -102,7 +102,7 @@ Current policy. Constraints are pass or fail: no vendor in an interface; what le
 | `quota.py` | `pools.tsv` + `flock`, no database; `used_pct, observed_at, resets_at, cooldown_until, source`; expires after `resets_at`; stale means refresh, neither free nor full |
 | `catalog.py` (new) | Daily refresh (24 h) from official CLIs, apart from curated policy in `core/workers.txt`; no hardcoded model names; no promotion without trial |
 | Plan engine & admission | Atomic step reservation (`running`, pid, `base_head`), lock released while the worker runs, atomic publish; **RAM-aware admission** checks `MemAvailable` before admitting a 2nd parallel heavy CLI worker and launches workers inside an isolated slice (`wos-workers.slice`, `MemoryHigh` throttle before kill + orphan daemon reap); failover over ≤2 other pools, no revisit, one shared deadline and budget, `secret_law` rechecked; critic as a visible row; `--reopen`, `--approve`; strict `--reroute` |
-| Sandbox and parser | Preflight size cap, >25 MB directories and check paths; `check_cwd: repo\|workspace`; `copy_ignored` filtered by `secret_law`; report parsed past a short preamble; outside writes never penalize the worker |
+| Sandbox and parser | Preflight size cap, >25 MB directories and check paths; `check_cwd: repo\|workspace`; `copy_ignored` filtered by `secret_law`; outside writes never penalize the worker |
 | Telemetry | One `<workspace-root>/core/state/` for every repo; `session_id` kept to close; all plans of the session calibrated |
 
 ### Skills

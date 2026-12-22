@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [deterministic-control-plane] — **próximo passo #1:** Fases A–C em soaking; faltam router único, plano e Fase D (`core/ROADMAP-orchestration.md`)
+- [deterministic-control-plane] — S1–S3 e R1b entregues (parser aceita preâmbulo, filtro de `judging`/`review`, `nemotron`/`glm` em `depleted`, ladder exige `code`, `kept` e falha preservados no bloqueio de payload). Falta unificar o router, corrigir `locked_plan`, isolar o sandbox e executar a Fase D (`core/ROADMAP-orchestration.md`)
 - [wos-diet] — depois do control plane: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` (`core/ROADMAP-orchestration.md`)
 
 ## Measurement — does any of this earn its keep
