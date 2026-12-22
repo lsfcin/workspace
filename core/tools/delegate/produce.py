@@ -1,12 +1,5 @@
-# produce.py — the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files.
-#
-# WHY THE REPORT IS ALL THE ORCHESTRATOR READS. Its context is re-read every turn, and cache reads
-# are 59% of the bill (core/experiments/output-cost.md): delegation pays only when the orchestrator
-# never opens what the worker wrote. Paths, hashes, check results and the three lists, nothing else.
-#
-# WHY A FAILURE NEVER COMES BACK AS FILES. The panel's (argon, 2026-11-26) biggest cost risk is the
-# orchestrator rescuing a failed worker by reading its files; a retry gets the wrapper's evidence in
-# ## Last Failure instead, and after `of` tries the next route takes the task in a fresh copy.
+# Each route gets its own copy and retries with the wrapper's evidence in Last Failure.
+# The orchestrator reads only the report to limit context cost (core/experiments/output-cost.md).
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -62,6 +55,21 @@ def ladder(job: str = 'coder') -> list:
     return out
 
 
+def _clean_detail(detail: str) -> str:
+    try:
+        delegation.require_payload(detail, local=False)
+    except delegation.ConfidentialPayload:
+        return ''
+    return detail
+
+
+def _blocked_detail(last: str, exc: delegation.ConfidentialPayload) -> str:
+    message = str(exc)
+    room = 1200 - len(message) - 1
+    clean = _clean_detail(last)
+    return f'{clean[-room:]}\n{message}' if clean and room > 0 else message
+
+
 def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call, root=workers.ROOT, box=sandbox,
              critic_candidates=None) -> tuple:
     """An artifact run: (status, the report the orchestrator reads). `roles` maps a role to its pre-prompt."""
@@ -84,12 +92,20 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                 for n in range(1, of + 1):
                     before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                     cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
-                    r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
-                               cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
+                    try:
+                        r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
+                                   cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
+                    except delegation.ConfidentialPayload as exc:
+                        if n == 1 and not failed_edit and not tried:
+                            raise
+                        print(exc, file=sys.stderr)
+                        tried.append(f'{row["worker"]} try {n}: payload blocked')
+                        best = copy if failed_edit else kept
+                        return report(c, 'fail', tried, _blocked_detail(last, exc), [], [], start, kept=best)
                     if escaped := (box.escaped(repo, before) if hasattr(box, 'escaped') else []):
                         last = (f'sandbox escape: {", ".join(escaped)} changed in the real tree outside the copy'
                                 ' (if the orchestrator wrote them, it broke the rule: never write the repo while a worker runs)')[-1200:]
-                        tried.append(f'{row["worker"]} try {n}: {last.splitlines()[0][:100]}')
+                        tried.append(f'{row["worker"]} try {n}: {(_clean_detail(last) or "sandbox escape").splitlines()[0][:100]}')
                         failed_edit = True  # the copy is kept: an escape never costs the work
                         break
                     if r.status != 'ok':
@@ -106,7 +122,13 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                             critics = critic_rows(row, critic_candidates)
                             if critics:
                                 prompt = pre_critic + critic_prompt(cc, r.text, box.diff(copy))
-                                evidence, stop_after_critic = critic.critique(critics, caller, prompt, copy, tried, box=box, repo=repo)
+                                try:
+                                    evidence, stop_after_critic = critic.critique(critics, caller, prompt, copy, tried, box=box, repo=repo)
+                                except delegation.ConfidentialPayload as exc:
+                                    print(exc, file=sys.stderr)
+                                    tried.append('critic: payload blocked')
+                                    failed_edit = True
+                                    return report(c, 'fail', tried, _blocked_detail(last, exc), [], [], start, kept=copy)
                             elif c['critic'] == 'always':
                                 evidence, stop_after_critic = 'critic unavailable (no cross-vendor critic available)', True
                             else:
@@ -121,7 +143,8 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                         detail = delegation.failure(out, failed, changed, limit=1200 - len(rejected))
                         evidence = (rejected + detail).strip() or 'artifact checks failed without diagnostic output'
                     failed_edit = failed_edit or bool(changed)
-                    tried.append(f'{row["worker"]} try {n}: {evidence.splitlines()[0][:100]}')
+                    brief = (_clean_detail(evidence) or 'diagnostic withheld').splitlines()[0][:100]
+                    tried.append(f'{row["worker"]} try {n}: {brief}')
                     if stop_after_critic:
                         return report(c, 'fail', tried, evidence, [], [], start, kept=copy)
                     if last == evidence:
@@ -134,8 +157,8 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                 kept = copy
             else:
                 box.drop(copy)
-            if won and kept:
-                box.drop(kept)
+                if won and kept:
+                    box.drop(kept)
     return report(c, 'fail', tried, last, [], [], start, kept=kept)
 
 

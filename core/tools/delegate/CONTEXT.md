@@ -20,7 +20,7 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `plan_render.py` | `format_tok`, `format_eta`, `context_band`, `format_run_strip`, `format_plan` | compact markdown rendering for delegation plans. |
 | `plan_route.py` | `routing_inputs`, `recent_stats`, `trusted`, `choose_ranked`, `choose` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
-| `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | the artifact mode: pick the route ladder, run each route in its own copy, hold it to the contract's checks, retry with the evidence, and hand the orchestrator a report instead of the files. |
+| `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | Each route gets its own copy and retries with the wrapper's evidence in Last Failure. The orchestrator reads only the report to limit context cost (core/experiments/output-cost.md). |
 | `quota.py` | `parse_reset`, `parse_snapshot`, `sample_agy`, `sample_codex`, `sample_claude_statusline` | Live 5h and weekly quota sampler into pools.tsv. |
 | `read_route.py` | `build_read_step`, `select_route`, `cli` | plan-free read-only delegation router for `ask read`. |
 | `sandbox.py` | `environment`, `worker_env`, `owner`, `make`, `snapshot` | Isolated git copies for worker edits and checks. |
