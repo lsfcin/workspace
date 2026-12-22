@@ -41,8 +41,8 @@ def test_headerless_cue_fails_fast_even_without_coder_role(tmp_path, capsys):
 
 
 def test_raw_flag_allows_freeform_prompt_with_coder_role(tmp_path, monkeypatch):
-    import pool
-    monkeypatch.setattr(pool, 'active_pools', lambda *a, **k: set())
+    import workers
+    monkeypatch.setattr(workers, 'busy_pools', lambda: set())
     called = []
     class FakeReply:
         worker, model, status, text = 'sol', 'gpt-6.2-sol', 'ok', 'done'
