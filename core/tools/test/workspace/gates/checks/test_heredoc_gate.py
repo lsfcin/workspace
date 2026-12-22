@@ -8,6 +8,7 @@
 # volume here and is throwaway analysis; a gate that fires on all of those is a gate that gets
 # switched off, and it would fire on every cost-measurement script in core/tools/wos/session/.
 # Such a body CAN write — that half is b20260904, and its spec sits beside this file.
+import importlib.util
 import json
 import subprocess
 
@@ -86,3 +87,93 @@ def test_a_call_that_runs_no_command_is_not_touched():
 	here, and it is a payload no harness sends — while `PowerShell` carrying one is exactly what
 	the old name matcher let through (b20260901-a-second-shell-tool-walks-past-every-read-gate)."""
 	assert run('', tool='Write', tool_input={'file_path': f'{WS}/x.md', 'content': 'x'}) == ''
+
+
+_SPEC = importlib.util.spec_from_file_location('heredoc_gate', GATE)
+gate = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(gate)
+
+
+def seen(command: str) -> list:
+	"""What the branch lock reads: every line, not only heredoc openers."""
+	return gate.candidates(command, str(WORKSPACE_ROOT), every_line=True)
+
+
+@pytest.mark.parametrize('command', [
+	'node -e "\nif (a >=0) x = () => p->q;\ny = i > b\n"',
+	"awk '\n$1 > max { max = $1 }\n' in.txt",
+	'python3 -c "\nprint(1 << n)\nprint(2 > 1)\n"',
+	'echo ${x#y}',
+	'if (( x > 3 )); then echo; fi',
+	'ls 2>&1',
+	'ls >&2',
+	'ls >/dev/null',
+	'ls 2>/dev/null',
+	'x=$(cat <<EOF)\necho > ghost.txt\nEOF',
+	'x=$(cat <<EOF\necho > ghost.txt\nEOF)',
+	"cat <<'EOF'\necho > ignored.txt\nEOF",
+	'cat <<"EOF"\necho > ignored.txt\nEOF',
+])
+def test_text_that_only_looks_like_a_redirect_is_silent(command):
+	assert seen(command) == []
+
+
+def test_an_escaped_delimiter_skips_its_body_only():
+	assert seen('cat <<\\EOF\n> ignored.txt\nEOF\necho y > real.txt') == ['real.txt']
+
+
+@pytest.mark.parametrize('command, name', [
+	('echo > "ISSUES.md"', 'ISSUES.md'),
+	('tee "ISSUES.md"', 'ISSUES.md'),
+	('echo > "d"/f.txt', 'd/f.txt'),
+	('tee /dev/null f.txt', 'f.txt'),
+	('echo x | /usr/bin/tee f.txt', 'f.txt'),
+	('echo x | \\tee f.txt', 'f.txt'),
+	('echo 1>f', 'f'),
+	('echo 2>f', 'f'),
+	('echo &>f', 'f'),
+	('echo >|f', 'f'),
+	('echo >&f', 'f'),
+	('echo "$(cmd > f)"', 'f'),
+	('echo "`cmd > f`"', 'f'),
+	("python3 -c \"\nfrom pathlib import Path\nPath('ISSUES.md').write_text('x')\n\"", 'ISSUES.md'),
+	("# don't\necho > f.txt", 'f.txt'),
+	("echo $'it\\'s'; echo > f.txt", 'f.txt'),
+	('echo $((1<<n))\necho > f.txt', 'f.txt'),
+	("echo don't\necho x > ISSUES.md", 'ISSUES.md'),
+	('x=`date # now`; echo hi > f.txt', 'f.txt'),
+	("echo ${x:-'}'} > f.txt", 'f.txt'),
+	('echo ${x:-"}"}; echo hi > f.txt; echo "z"', 'f.txt'),
+	("echo $$'x\\' > f.txt; echo 'y'", 'f.txt'),
+	('((echo a; echo b) > f.txt)', 'f.txt'),
+	('echo "$((echo hi > f.txt) )"', 'f.txt'),
+])
+def test_a_real_write_does_not_escape(command, name):
+	assert seen(command) == [name]
+
+
+@pytest.mark.parametrize('command, names', [
+	('echo "$(case a in a) echo hi > result.txt;; esac)"', ['result.txt']),
+	('echo "$(case a in (a) echo hi > result.txt;; b) :;; esac)"', ['result.txt']),
+	('x=$(case a in a) cat <<EOF\n> ghost.txt\nEOF\n;; esac); echo > f.txt', ['f.txt']),
+	('echo "$(echo case)" > f.txt', ['f.txt']),
+	('ls 2>&"1"', []),
+	('ls >&\'-\'', []),
+	('echo x > "a\\"b.txt"', ['a"b.txt']),
+	("echo x > $'a\\x20b.txt'", ['a b.txt']),
+	('echo x > "a\\\nb.txt"', ['ab.txt']),
+	('echo x > a\\\nb.txt', ['ab.txt']),
+	('echo x | tee -- -first.txt', ['-first.txt']),
+	('echo x | tee "--" -first.txt', ['-first.txt']),
+	('echo x | tee first.txt 2>/dev/null second.txt', ['first.txt', 'second.txt']),
+	('echo "$(case a in\ncase) cat <<EOF\n> ghost.txt\nEOF\n;; esac)"', []),
+	('echo "$((1 + (3 > 2)))"', []),
+	('echo "<<EOF\necho x > real.txt', ['real.txt']),
+])
+def test_quoting_case_and_tee_spellings_resolve(command, names):
+	assert seen(command) == names
+
+
+def test_a_heredoc_inside_a_substituted_case_is_an_opener():
+	command = 'echo "$(case a in a) cat > result.txt <<EOF\nx\nEOF\n;; esac)"'
+	assert gate.candidates(command, str(WORKSPACE_ROOT)) == ['result.txt']

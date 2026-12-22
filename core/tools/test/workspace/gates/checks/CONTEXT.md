@@ -14,7 +14,7 @@ Heredoc tests share one runner; the issues-gate trio shares `issues_gate_harness
 | `test_b4_gate_messages.py` | — | T0: a hook must speak on the channel its class is read on. Two mirrored rules, one subject. |
 | `test_b7_durable_bug_ids.py` | — | B7 regression — a bug id is a durable id, and never borrowed. |
 | `test_duplication_gate_vendored.py` | `judge` | The duplication gate exempts staged files listed in vendored.txt and still refuses authored ones. |
-| `test_heredoc_gate.py` | `run` | T0 the heredoc gate: a shell write to a workspace file must not walk past the file gates. |
+| `test_heredoc_gate.py` | `run`, `seen` | T0 the heredoc gate: a shell write to a workspace file must not walk past the file gates. |
 | `test_issues_gate_removal.py` | — | Regression — the issues gate reads removals, not only FIXED flips. |
 | `test_orchestrate_banner.py` | `state`, `save_plan`, `transcript`, `run` | PreToolUse delegation banner: routing, context bands, and session throttling. |
 | `test_web_retry_gate.py` | `run` | T0 the web-retry gate: a curl/wget that failed hands the agent the next things to try. |

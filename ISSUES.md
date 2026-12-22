@@ -7,13 +7,13 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 
 ### Delegation (O1)
 
-- `locked_plan` locks the plan during the run, serializing parallel `ask run` (audit).
+- `locked_plan` locks the plan during the run, serializing parallel `ask run` (audit; Fatia 2b: `outputs/fatia2-control-plane-plano-20261221.md`).
 - `ask plan` (12-21): `--reroute` fails silently if stdout is discarded, blocks approved `extreme cost` routes without `--approve` (even on `--record`), and accepts unknown routes as `external`; an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
-- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls) and on Claude Code math/contest runs. Consider a per-contract timeout or cooldown and keep the global default.
+- Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `sandbox.make()` drops `+x` on `core/hooks/git/pre-commit`, breaking `test_lock.py` inside sandbox copies; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls) and on Claude Code math/contest runs. Consider a per-contract timeout or cooldown and keep the global default.
 - Deterministic steps show a 1m cap whatever the gate takes (isoroll ~480 s; 12-19).
 - Orchestrator writing during a worker run is not warned; only it fails (12-19).
-- Hidden automatic `critic` (`sol`, unmeasured) without `critic: never`, absent from plan table; with one vendor and `critic: always`, `produce.py:105` can fail review and `plan_ops.py:178` can publish unreviewed; `~Tok` is cumulative, not peak (12-21).
-- `delegate/ask` (`sandbox.py:108`) breaks on `git stash create` (128) while another session holds root (12-16). `ask run` should warn that editing the repo while workers run breaks the run (Claude Code).
+- Hidden automatic `critic` (`sol`, unmeasured) without `critic: never`, absent from plan table; with one vendor and `critic: always`, `produce.py:105` can fail review and `plan_ops.py:178` can publish unreviewed; `~Tok` is cumulative, not peak (12-21; Fatia 2b prerequisite before parallelism).
+- `delegate/ask` (`sandbox.py:108`): parallel `sandbox.make()` on dirty root fails 39/40 with exit 128 on `index.lock` (fix in Fatia 2b: temp `GIT_INDEX_FILE`; historical 12-16 wrapper 128 fixed in `5b8600a9`). `ask run` should warn that editing the repo while workers run breaks the run (Claude Code).
 - `delegate/ask --list` shows `live ok` for a mute deepseek worker (100 s). `b20261124-deepseek-hangs`
 - `delegate/ask` takes only a file path; text gives a traceback. `b20261109-panel-ask-text`
 - `delegate/ask` cannot attach images; PNG paths went as prose. `b20261117-panel-images`
@@ -41,7 +41,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 ### Harnesses, hooks (O3)
 
 - Channels the model never sees (audit): AGY drops post Write/Edit; Codex skips dispatch on error (no `web-retry`); Copilot/OpenCode pre-tool informs invisible; duplicate Copilot `rtk` hook; OpenCode `spawnSync` has no timeout (repro: failed web call in Codex and pre-tool notice in Copilot/OpenCode → check model transcript).
-- `heredoc-gate.py` redirect regex reads `->` as a write (audit).
+- `lock-gate.py` resolves all write targets against the last `cd`, so `echo x > ISSUES.md; cd /tmp` resolves to `/tmp/ISSUES.md` (12-21).
 - `checks/web-retry.py` hears only Claude Code (`PostToolUseFailure`). `b20261121-web-retry-shims`
 - `dispatch.py` ~224 ms/Bash (subprocesses): go in-process before Rust (12-15).
 - Git wrapper misses Copilot: `-p` skips hooks outside `trustedFolders` (needs Lucas's OK); `ancestors()` empty off Linux. `b20261124-git-wrapper-harnesses`
@@ -56,7 +56,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 ### Processes, sessions, branches
 
 - `codex app-server-daemon` outlives days: `session/reap:119` ignores `systemd --user`/`<defunct>`, not run at close; add `reap --kill-orphans` to `roundup` (12-16). (O4)
-- Premature `systemd-oomd` kills (`SIGTERM -15`) during parallel Codex + Claude workers: admission ignores `MemAvailable`, workers share desktop `app.slice` without `wos-workers.slice` (`MemoryHigh` throttle), and host `systemd-oomd`/zram/swap thresholds fire aggressively [src: agent 2026-12-21]. (O1)
+- Premature `systemd-oomd` kills (`SIGTERM -15`) during parallel Codex + Claude workers: `worker_guard.py:30,178-180` already checks `MemAvailable` (cap 4 workers), but reserves only 512 MB against 2–4 GB actual usage, checks run outside the guard/cgroup (`sandbox.py:215`), workers share desktop `app.slice` without `wos-workers.slice` (`MemoryHigh` throttle), and host `systemd-oomd`/zram/swap thresholds fire aggressively [src: agent 2026-12-21]. (O1)
 - `memory-reminder` mixes active CLI/Codex daemon with idle; filter CPU/mtime (12-03).
 - Agent `&` without deadline: use `systemd-run --user --collect -p RuntimeMaxSec=` (11-26).
 - aiwbot leaks RAM (3.7 GiB/2h); `MemoryMax=1G` restarts; cause open (11-26).

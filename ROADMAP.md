@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [deterministic-control-plane] — S1–S3 e R1b entregues (parser aceita preâmbulo, filtro de `judging`/`review`, `nemotron`/`glm` em `depleted`, ladder exige `code`, `kept` e falha preservados no bloqueio de payload). Falta unificar o router, corrigir `locked_plan`, isolar o sandbox e executar a Fase D (`core/ROADMAP-orchestration.md`)
+- [deterministic-control-plane] — S1–S3, R1b e Branch 1 (`heredoc-gate` varredura única + prova cross-harness) entregues. Próximo: Fatia 2a (espaço `plan_ops`, entradas únicas do roteador, `work` herdado, marcador AGY, `--approve CODE` via `write_approval`, filtro `soaking`) → Fatia 2b (paralelismo completo + `GIT_INDEX_FILE` + `locked_plan`) → Fase D (`core/ROADMAP-orchestration.md`, `outputs/fatia2-control-plane-plano-20261221.md`)
 - [wos-diet] — depois do control plane: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` (`core/ROADMAP-orchestration.md`)
 
 ## Measurement — does any of this earn its keep

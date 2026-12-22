@@ -12,7 +12,7 @@ Tests live in `core/tools/test/workspace/gates/checks/` and `core/tools/test/law
 | `check-duplication.py` | `main` | Pre-commit duplication gate — jscpd over the repo; blocks when a clone involves a staged file. No baseline: touching a file with a legacy clone means extracting it now (ROADMAP-verify.md W2). |
 | `citation-gate.py` | `citation_exempt_paths`, `staged_files`, `citation_hits`, `limit_exempt_paths`, `limit_hits` | Level 0: a roadmap item number is not a citable identifier outside the roadmap family. |
 | `first-line-gate.py` | — | PreToolUse, capability write — a new file must open by saying what it is. |
-| `heredoc-gate.py` | `targets`, `body_writes`, `in_workspace`, `candidates`, `written_paths` | PreToolUse: Bash — a shell heredoc that writes a workspace file meets none of the file gates. |
+| `heredoc-gate.py` | `arithmetic`, `scan`, `by_line`, `ansi`, `unquote` | PreToolUse: Bash — a shell heredoc that writes a workspace file meets none of the file gates. |
 | `issues-gate.py` | `bug_ids`, `fixed_ids`, `repo_root`, `has_spec`, `main` | PreToolUse: Edit|Write on ISSUES.md — the FIXED gate requiring a matching `*b<N>[_-]*` regression spec. |
 | `line_counts.py` | `report`, `main` | The line-count gate: warn and block on authored lines, at the two numbers limits.env declares. |
 | `lut-redirect.py` | `planning_doc`, `more_lines`, `read_detail`, `grep_paths`, `broad_target` | PreToolUse — point broad searches and reads to the workspace lookup tables. |
