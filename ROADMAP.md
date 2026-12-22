@@ -10,7 +10,7 @@
 
 ## Agora
 
-- [deterministic-control-plane] — S1–S3, R1b e Branch 1 (`heredoc-gate` varredura única + prova cross-harness) entregues. Próximo: Fatia 2a (espaço `plan_ops`, entradas únicas do roteador, `work` herdado, marcador AGY, `--approve CODE` via `write_approval`, filtro `soaking`) → Fatia 2b (paralelismo completo + `GIT_INDEX_FILE` + `locked_plan`) → Fase D (`core/ROADMAP-orchestration.md`, `outputs/fatia2-control-plane-plano-20261221.md`)
+- [deterministic-control-plane] — S1–S3, R1b, Branch 1 (`heredoc-gate`) e Branch 2a-1 (espaço `plan_ops`→`contract_check`, roteador unificado + `stats` + `work` herdado, `SESSION_ENV` + AGY verificado nos 3 harnesses, `reroute`/`record`/`manual:<vendor>` honestos, `soaking.live`) entregues. Próximo: Branch 2a-2 (interface agnóstica de turno + carimbo AGY na raiz + fix `B1` em `write_approval.py` + `spend_gate.py`) → Fatia 2b (paralelismo completo + `GIT_INDEX_FILE` + `locked_plan`) → Fase D (`core/ROADMAP-orchestration.md`, `outputs/fatia2a-plano-consolidado-20261222.md`)
 - [wos-diet] — depois do control plane: `[session-carry]` → `[delegate-v1]` → `layagrep`/`kev` (`core/ROADMAP-orchestration.md`)
 
 ## Measurement — does any of this earn its keep

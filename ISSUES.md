@@ -8,7 +8,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 ### Delegation (O1)
 
 - `locked_plan` locks the plan during the run, serializing parallel `ask run` (audit; Fatia 2b: `outputs/fatia2-control-plane-plano-20261221.md`).
-- `ask plan` (12-21): `--reroute` fails silently if stdout is discarded, blocks approved `extreme cost` routes without `--approve` (even on `--record`), and accepts unknown routes as `external`; an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
+- `ask plan` (12-21): `--reroute` fails silently if stdout is discarded, blocks approved `extreme cost` routes without `--approve` (even on `--record`; Branch 2a-2); an ok/fail step cannot rerun (no `--reopen`), so critic retries bypass the plan; past-session human gate unrecorded.
 - Sandbox (12-19/21): root is the nested repo; workspace-relative checks (`code/isoroll`, `.venv`) fail, `ask --validate` silent; `! grep` on a missing file passes; planner writes a directory as `write_paths` refused for >25 MB ignored files; contract preflight omits projected lines+chars checked by `size-gate.py:29`; `critic (hydrogen)` falsely flags `.agents/skills/*` as modified in copy; `sandbox.make()` drops `+x` on `core/hooks/git/pre-commit`, breaking `test_lock.py` inside sandbox copies; `neon` hits 900 s timeouts as automatic `coder` (3/4 calls) and on Claude Code math/contest runs. Consider a per-contract timeout or cooldown and keep the global default.
 - Deterministic steps show a 1m cap whatever the gate takes (isoroll ~480 s; 12-19).
 - Orchestrator writing during a worker run is not warned; only it fails (12-19).
@@ -21,9 +21,6 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - Panel blocked on CPF: `secret_law.redact` first. `b20261116-panel-pii`
 - Panel workers lack web: Codex and argon failed a public URL (11-23).
 - `artifact` copy lacks `brain/` and skill mirrors; `verify.py fast` fails there (11-26).
-- `plan_route.py` misses `work` inherited from an inline contract or spec when setting `judging` (P4 debt A2).
-- `plan_ops.py:178-183` checks transitive `_ancestors` for critics on `--reroute`, deadlocking chained `S -> C -> S -> C` plans with three vendors.
-- `caller_harness()` returns `""` on live AGY (`produce.py:38`). AGY exports `ANTIGRAVITY_CONVERSATION_ID`, but the function checks `AGY_SESSION_ID` and `ANTIGRAVITY_SESSION_ID`.
 - `core/state/pools.tsv` keeps `claude-code` at `0%` (`source: seed`, 2026-12-15) without a live sampler, skewing `ask plan` routing.
 
 ### Telemetry, identity (O0)
@@ -37,6 +34,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - Unknown if Codex `session_id` is `CODEX_THREAD_ID`; pre-commit keys on env var, dispatcher gate does not. `b20261110-codex-session-id`
 - `session_id` change on resume orphans the lock (`isoroll-content` stuck until `claim`; 11-30).
 - Roundup stats/cost missing (Lucas, twice): only Claude delivers Stop (`close-report`; 11-23).
+- `roundup:203` calls `identity(session)` without an agent name; `handoff.py:27` always raises when a session is present (swallowed at `roundup:204`), leaving `soaking-fires` at 0 fires [src: agent 2026-12-22].
 
 ### Harnesses, hooks (O3)
 
