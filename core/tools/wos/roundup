@@ -1,4 +1,5 @@
 # Usage: core/tools/wos/roundup [--draft] [--session ID] [REPO...] — the session close: every repo this session holds (or only those named) goes back to develop.
+#
 # The deterministic half of the /roundup ritual (core/skills/roundup.md). For each repo the branch
 # lock (core/hooks/git/lock.py) says this session holds:
 #   dirty                         → exit 2 before touching anything: a commit message is judgment
@@ -210,7 +211,7 @@ def soaking_report() -> None:
     try:
         import soaking
 
-        for line in soaking.format_report(soaking.live(ROOT)):
+        for line in soaking.format_report(getattr(soaking, 'live', soaking.audit)(ROOT)):
             print(line)
     except (ImportError, OSError, UnicodeError):
         pass
