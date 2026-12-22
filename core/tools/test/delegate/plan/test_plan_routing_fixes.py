@@ -6,7 +6,11 @@ import pytest
 
 import plan
 import pool
+import workers
 from test_plan_pool import NOW, benchmark, make_plan, route, step
+
+
+WEAK_JUDGES = {'local', 'nemotron', 'nemotron-vl', 'glm', 'terra', 'luna', 'deepseek'}
 
 
 @pytest.mark.parametrize('free_route', [route('glm', 'free', 'zhipu'), route('glm', 'rolling', 'zhipu', cost='free')])
@@ -102,6 +106,54 @@ def test_critic_never_routes_to_a_model_whose_weakness_rules_it_out_of_review(tm
     assert make_plan(tmp_path, [nemotron], crit)['steps'][0]['route'] == '-'
     # the weakness only bars review: the same row still takes a coder step
     assert make_plan(tmp_path, [nemotron], step('A'))['steps'][0]['route'] == 'nemotron'
+
+
+@pytest.mark.parametrize('role', ['advocate', 'opponent', 'mediator', 'critic', 'reviewer', 'verifier'])
+def test_judging_roles_require_a_strong_route_in_the_real_catalog(tmp_path, role):
+    judge = step('J', role=role)
+    planned = make_plan(tmp_path, None, judge)['steps'][0]
+    assert planned['route'] not in WEAK_JUDGES | {'-'}
+    assert WEAK_JUDGES <= planned['rejected'].keys()
+
+    weak = [row for row in workers.catalog() if row['worker'] in WEAK_JUDGES]
+    blocked = make_plan(tmp_path, weak, judge)['steps'][0]
+    assert blocked['route'] == '-'
+    assert blocked['reason'].startswith('blocked: no eligible route')
+
+
+@pytest.mark.parametrize('role', ['-', 'researcher'])
+def test_review_work_rejects_weak_routes_even_when_available(tmp_path, role):
+    weak = [dict(row, depleted='-') for row in workers.catalog() if row['worker'] in WEAK_JUDGES]
+    planned = make_plan(tmp_path, weak, step('J', role=role, work='review'))['steps'][0]
+    assert planned['route'] == '-'
+    for worker in ('nemotron', 'glm', 'deepseek'):
+        assert planned['rejected'][worker] == 'weak at review'
+    for worker in ('nemotron-vl', 'terra', 'luna'):
+        assert planned['rejected'][worker] == 'specialized route'
+
+
+@pytest.mark.parametrize('worker', ['nemotron', 'glm'])
+def test_depleted_workers_are_skipped_for_non_judging_work(tmp_path, worker):
+    row = next(r for r in workers.catalog() if r['worker'] == worker)
+    assert row['depleted'] == '2026-12-21'
+    gather = step('G', role='gatherer')
+    assert make_plan(tmp_path, [dict(row, depleted='-')], gather)['steps'][0]['route'] == worker
+    planned = make_plan(tmp_path, [row], gather)['steps'][0]
+    assert planned['route'] == '-'
+    assert planned['rejected'] == {worker: 'depleted'}
+
+
+@pytest.mark.parametrize(('available', 'reason'), [(False, 'depleted'), (True, 'weak at review')])
+def test_reroute_refuses_nemotron_for_a_judging_step(tmp_path, monkeypatch, capsys, available, reason):
+    if available:
+        catalog = [dict(row, depleted='-') if row['worker'] == 'nemotron' else row for row in workers.catalog()]
+        monkeypatch.setattr(workers, 'catalog', lambda: catalog)
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    p = make_plan(tmp_path, None, step('J', role='opponent'))
+    with pytest.raises(SystemExit) as exc:
+        plan.cli(['plan', '--reroute', p['plan_id'], 'J', 'nemotron'], None, None, None)
+    assert exc.value.code == 2
+    assert f'J: nemotron: {reason}' in capsys.readouterr().err
 
 
 def test_task_spec_builds_a_one_step_plan_the_planner_accepts(tmp_path):

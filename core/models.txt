@@ -13,7 +13,7 @@ gpt-6.1-terra	openai	tools	"visual understanding, computer use" (its catalog)	-	
 gpt-6-luna	openai	tools	cheap reserve for batch descriptions (core/experiments/description-writer.md)	-	-	-	-	-	long-context
 claude-sonnet-5.5	anthropic	tools	the host harness's medium level	-	-	-	-	-	vision,code,multi-file,long-context
 claude-haiku-5.5	anthropic	tools	the host harness's low level	-	-	-	-	-	vision,code,long-context
-glm-5.3-flash	zhipu	tools	-	slow on the NIM free key	-	-	-	-	code
+glm-5.3-flash	zhipu	tools	-	slow on the NIM free key; does not judge	-	-	-	-	code
 nemotron-3.5-super-vl	nvidia	tools	vision-language, answers in seconds	-	-	-	-	-	vision
 gemini-4-neon	google	tools	Opus-class by Lucas's read (2026-12-02); input cost 3 on his scale (sol 2)	-	-	-	-	-	vision,code,multi-file,long-context
 gemini-4-hydrogen	google	tools	Sonnet-class by Lucas's read; input cost 1.5 — cleaned a 13-file shader/UI batch first try, checks green (2026-12-02)	-	-	-	-	-	vision,code,multi-file,long-context

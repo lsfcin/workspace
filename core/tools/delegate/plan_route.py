@@ -35,6 +35,7 @@ def recent_stats(calls, now=None) -> dict[str, tuple[int, int]]:
 
 
 WEAK_CRITIC = re.compile(r'(?i)too weak|weaker on deep critique|does not judge')
+JUDGING = {'advocate', 'opponent', 'mediator', 'critic', 'reviewer', 'verifier'}
 EXTREME = re.compile(r'(?i)extreme cost|gpt-6\.2-astra|\bopus\b|^codex$|^claude-high$')
 ROLE_AXES = {'coder': 'code', 'critic': 'review', 'gatherer': 'research'}
 HEAVY_CAPS = {'vision', 'multi-file', 'long-context'}
@@ -73,9 +74,10 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
     role, allow, pools, pen = step['role'], step.get('allow_extreme') is True, pools or {}, penalties or {}
     anchored = role == 'quoter' or step.get('anchored') is True
     specialist = role in ('coder', 'critic')
+    judging = role in JUDGING or step.get('work') == 'review'
     axis = step.get('axis') or ROLE_AXES.get(role)
+    jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',), 'quoter': ('describe',)}.get(role, (role,))
     px = {n: p for n, r in benchmarks.items() if (p := pool.number(r.get('cost_usd'))) is not None}
-
     stats = stats or {}
     pin = step.get('pin') or step.get('worker')
 
@@ -105,13 +107,13 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
             return 'pool cooling'
         if pool.is_5h_blocked(quota, now) or pool.weekly_slack(quota, now) <= 0:
             return 'pool quota'
-        if specialist and (worker in ('terra', 'nemotron-vl', 'luna') or row.get('job') in ('vision', 'batch')):
+        if (specialist or judging) and (worker in ('terra', 'nemotron-vl', 'luna') or row.get('job') in ('vision', 'batch')):
             return 'specialized route'
         if level == 'low' and (specialist or not (anchored or role in ('gatherer', 'summarizer'))):
             return 'level too low'
         if role == 'critic' and author_vendors and (not row.get('vendor') or row['vendor'] in author_vendors):
             return 'critic needs an independent vendor'
-        if role == 'critic' and WEAK_CRITIC.search(row.get('weakness', '')):
+        if judging and WEAK_CRITIC.search(row.get('weakness', '')):
             return 'weak at review'
         if not allow and any(EXTREME.search(row.get(k, '')) for k in ('worker', 'model', 'id', 'trap')):
             return 'extreme cost'
@@ -140,8 +142,6 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
         for r in eligible:
             if r.get('level') == 'high' and not pool.is_free(r) and r['worker'] not in px:
                 rejected.setdefault(r['worker'], 'escalation price unknown')
-
-    jobs = {'critic': ('critic', 'critic-fast', 'critic-high'), 'gatherer': ('describe',), 'summarizer': ('describe',), 'quoter': ('describe',)}.get(role, (role,))
 
     def rank(row):
         worker, level = row['worker'], row.get('level')
