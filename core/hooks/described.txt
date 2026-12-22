@@ -44,4 +44,4 @@ studies/tools/fit_editor/fits/tree.json	Approved shadow fit of the tree, made by
 studies/tools/fit_editor/fits/log/char-frieren.jsonl	Edit log of Frieren's shadow fit, one operation per line with the document before and after.
 studies/tools/fit_editor/fits/log/char-sentinel.jsonl	Edit log of the robot hand fit, one operation per line with the document before and after.
 studies/pecas-catalogo.json	Fitted shadow pieces per model and level, written by tools/encaixe/exporta_pecas.py.
-code/isoroll/studies/pecas-novas.json	Smooth shadow pieces (cones, boxes, capsules) per set and model, written by tools/encaixe/lisas/exporta.py.
+studies/pecas-novas.json	Smooth shadow pieces (cones, boxes, capsules) per set and model, written by tools/encaixe/lisas/exporta.py.
