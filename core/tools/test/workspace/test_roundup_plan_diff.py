@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from conftest import WORKSPACE_ROOT
 
 
@@ -29,14 +31,16 @@ def test_plan_diff_prints_compact_summary_and_records_fire(tmp_path, monkeypatch
     seen_calls = []
 
     def fake_run(argv, **kwargs):
-        seen_calls.append(argv)
+        seen_calls.append((argv, kwargs['env']))
         stdout = '\n'.join(f'plan-line-{i}' for i in range(15))
         return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr='')
 
     monkeypatch.setattr(mod.subprocess, 'run', fake_run)
     mod.plan_diff('test-sess')
 
-    assert seen_calls and seen_calls[0][1:] == [str(ask_path), 'plan', '--diff', '--apply-calibration']
+    [(argv, env)] = seen_calls
+    assert argv[1:] == [str(ask_path), 'plan', '--diff', '--apply-calibration']
+    assert env['WOS_SESSION_ID'] == 'test-sess'
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0] == '[Plan diff]'
     assert len(lines) == 13  # header + max 12 lines
@@ -44,6 +48,36 @@ def test_plan_diff_prints_compact_summary_and_records_fire(tmp_path, monkeypatch
 
     fires = (tmp_path / 'fires.tsv').read_text(encoding='utf-8')
     assert '\tplan-diff\ttest-sess\tfire\t12L\n' in fires
+
+
+@pytest.mark.parametrize('options, inherited, expected', [
+    ([], None, None), ([], 'from-env', 'from-env'), (['--session=explicit'], 'from-env', 'explicit'),
+    (['--session', 'explicit'], None, 'explicit'),
+])
+def test_roundup_plan_diff_session_does_not_come_from_lock_default(tmp_path, monkeypatch, options, inherited, expected):
+    mod = _load_roundup(tmp_path, monkeypatch)
+    monkeypatch.setattr(sys, 'argv', [str(WORKSPACE_ROOT / 'core/tools/wos/roundup'), *options])
+    monkeypatch.setattr(mod, 'ROOT', tmp_path)
+    monkeypatch.setattr(mod.lock, 'env_session', lambda: 'from-ancestor')
+    monkeypatch.setattr(mod.lock, 'held_by', lambda session: [])
+    for name in ('arm_report', 'context_report', 'cleanup', 'soaking_report'):
+        monkeypatch.setattr(mod, name, lambda *args: None)
+    ask_path = tmp_path / 'core/tools/delegate/ask'
+    ask_path.parent.mkdir(parents=True)
+    ask_path.write_text('# stub\n', encoding='utf-8', newline='\n')
+    if inherited:
+        monkeypatch.setenv('WOS_SESSION_ID', inherited)
+    else:
+        monkeypatch.delenv('WOS_SESSION_ID', raising=False)
+    seen = []
+
+    def fake_run(argv, *, env, **kwargs):
+        seen.append(inherited if env is None else env.get('WOS_SESSION_ID'))
+        return subprocess.CompletedProcess(argv, 1, stdout='', stderr='')
+
+    monkeypatch.setattr(mod.subprocess, 'run', fake_run)
+    assert mod.main() == 0
+    assert seen == [expected]
 
 
 def test_plan_diff_handles_empty_nonzero_and_missing_gracefully(tmp_path, monkeypatch, capsys):
@@ -148,13 +182,12 @@ def test_stop_hook_appends_plan_diff_to_armed_report(tmp_path, monkeypatch):
     monkeypatch.setenv('WOS_STATE_DIR', str(tmp_path))
     monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
     monkeypatch.delenv('CLAUDE_TOOL_INPUT', raising=False)
-    for key in ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID'):
-        monkeypatch.delenv(key, raising=False)  # the fixture plan is unstamped
+    monkeypatch.setenv('WOS_SESSION_ID', 'other-session')
     monkeypatch.delenv('WOS_FEATURES_OFF', raising=False)
     plans = tmp_path / 'plans'
     plans.mkdir()
     (plans / 'fixture.json').write_text(json.dumps({
-        'plan_id': 'fixture', 'created_at': '2026-12-15T00:00:00Z',
+        'plan_id': 'fixture', 'created_at': '2026-12-15T00:00:00Z', 'session_id': 'stop-test',
         'steps': [{'id': 'S1', 'kind': 'deterministic'}],
     }), encoding='utf-8', newline='\n')
     marker = tmp_path / 'close-stop-test.json'

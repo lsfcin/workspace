@@ -17,6 +17,9 @@ FLOOR_S, MIN_OK = 120, 5
 RECENT_HOURS, MIN_RECENT_CALLS = 24, 30
 COOLDOWNS_H = (6, 24, 72)  # the 1st, 2nd, 3rd+ quota miss in a row keeps a worker out this long; an ok call clears the run
 HOME = pathlib.Path.home()
+SESSION_ENV = ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID',
+               'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID',
+               'ANTIGRAVITY_CONVERSATION_ID')
 PLACES = {
     'codex': ('CODEX', ('/usr/lib/chatgpt/resources/codex',)),
     'agy': ('AGY', (str(HOME / '.local/bin/agy'),)),
@@ -143,9 +146,8 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
         code, text = 127, f'{harness} is a host harness, not callable from here'
     elif exe := find(harness):
         metadata = dict(worker=worker, pool=row['pool'], harness=harness, vendor=row.get('vendor', '')) if row.get('pool') else {}
-        keys = ('WOS_SESSION_ID', 'WOS_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID',
-                'CODEX_SESSION_ID', 'CLAUDE_SESSION_ID')
-        session = next((value for key in keys if re.fullmatch(r'[A-Za-z0-9_-]+', value := os.environ.get(key, ''))), '')
+        session = next((value for key in SESSION_ENV
+                        if re.fullmatch(r'[A-Za-z0-9_-]+', value := os.environ.get(key, ''))), '')
         if session and harness in ('opencode', 'claude'):
             metadata['observe'] = observe
         code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write, **metadata)

@@ -29,7 +29,7 @@ def caller_harness(env=None) -> str:
         'claude': ('CLAUDE_CODE_SESSION_ID', 'CLAUDE_SESSION_ID'),
         'codex': ('CODEX_THREAD_ID', 'CODEX_SESSION_ID'),
         'opencode': ('OPENCODE_MODEL', 'OPENCODE_SESSION_ID'),
-        'agy': ('AGY_SESSION_ID', 'ANTIGRAVITY_SESSION_ID'),
+        'agy': ('ANTIGRAVITY_CONVERSATION_ID',),
     }
     return env.get('WOS_CALLER_HARNESS') or next(
         (h for h, keys in markers.items() if any(env.get(k) for k in keys)), '')

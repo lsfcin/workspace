@@ -201,7 +201,8 @@ def cli(argv, runner, roles, works):
                 return 0
             a.target = build_plan(spec, state_dir=state, require_contracts=True)['plan_id']
             print(f'plan: {a.target}')
-        elif cmd == 'run' and not a.target: p.error('provide a plan_id or --task')
+        elif cmd == 'run' and not a.target and not plan_ops.current_session_id():
+            p.error('no session ID; pass an explicit plan_id or use --task')
         elif cmd == 'run' and a.verify != 'auto': p.error('--verify requires --task; a saved plan keeps its contract critic')
         if cmd == 'run':
             if a.waive: print('waived: ' + ', '.join(waive_plan(a.target, a.step_id, state_dir=state))); return 0
@@ -220,13 +221,17 @@ def cli(argv, runner, roles, works):
             updated = plan_ops.record_step(*a.record, route=a.route, status=a.status, reason=a.reason, state_dir=state)
             print(diff_plan(updated['plan_id'], state_dir=state))
         elif a.waive is not None: print('waived: ' + ', '.join(waive_plan(a.target, None if a.waive == '*' else a.waive, state_dir=state)))
+        elif not a.target and not plan_ops.current_session_id():
+            p.error('no session ID; pass an explicit plan_id')
         elif a.diff: print(diff_plan(a.target, a.apply_calibration, state_dir=state))
-        elif a.target and not a.apply_calibration:
+        elif not a.apply_calibration:
             saved = None
             if a.target != '-':
                 with suppress(ValueError):
                     saved = plan_ops.load_plan(state, a.target)
             if saved is None:
+                if a.target is None:
+                    p.error('no plans found for this session; pass an explicit plan_id')
                 raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
                 saved = build_plan(json.loads(raw), state_dir=state, require_contracts=True)
             print(format_plan(saved, details=True))

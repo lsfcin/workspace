@@ -1,4 +1,5 @@
 # Session-close deterministic helpers: zero-token plan diff calibration and orphan/temp cleanup.
+import argparse
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -17,6 +18,7 @@ from csv import Error as CSVError
 
 TOOLS = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(TOOLS / 'delegate'), str(TOOLS)]
+from plan_ops import current_session_id  # noqa: E402
 from plan_render import format_quota_thermometer  # noqa: E402
 from pool import load_pools  # noqa: E402
 
@@ -30,30 +32,29 @@ def plan_diff(root: pathlib.Path, session: str = '') -> None:
     ask_path = root / 'core/tools/delegate/ask'
     if not ask_path.is_file():
         return
+    # Roundup's lock lookup can default to a registered ancestor. Only its CLI option is explicit.
+    if pathlib.Path(sys.argv[0]).resolve() == TOOLS / 'wos/roundup':
+        parser = argparse.ArgumentParser(add_help=False)
+        parser.add_argument('--session')
+        session = parser.parse_known_args()[0].session
     try:
         done = subprocess.run(
             [sys.executable, str(ask_path), 'plan', '--diff', '--apply-calibration'],
             cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=15,
+            env=dict(os.environ, WOS_SESSION_ID=session) if session else None,
         )
     except (OSError, subprocess.SubprocessError):
         return
-    if done.returncode != 0:
-        return
     summary, separator, table = done.stdout.strip().partition('\n\n| ')
-    lines = [line for line in summary.splitlines() if line.strip()][:12]
-    if not lines:
+    if done.returncode != 0 or not (lines := [line for line in summary.splitlines() if line.strip()][:12]):
         return
-    print('[Plan diff]')
-    for line in lines:
-        print(line)
-    line_count = len(lines)
+    print('[Plan diff]', *lines, sep='\n')
     if separator:
         print('\n| ' + table)
-        line_count += len(table.splitlines())
     try:
         import soaking
-
-        soaking.record_fire('plan-diff', session or '-', kind='fire', detail=f'{line_count}L', repo=root)
+        line_count = len(lines) + (len(table.splitlines()) if separator else 0)
+        soaking.record_fire('plan-diff', session or current_session_id() or '-', kind='fire', detail=f'{line_count}L', repo=root)
     except (ImportError, OSError, ValueError):
         pass
 

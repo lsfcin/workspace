@@ -24,7 +24,7 @@ def _import_paths(*directories: Path):
         sys.path = original
 
 
-def _orchestration_audit() -> str:
+def _orchestration_audit(session_id: str) -> str:
     """Zero-token orchestration audit from plan diff and delegation scoreboard."""
     tools_dir = Path(__file__).resolve().parents[2] / 'tools'
     with _import_paths(tools_dir / 'delegate', tools_dir):
@@ -36,7 +36,7 @@ def _orchestration_audit() -> str:
         parts = []
         override = os.environ.get('WOS_DELEGATE_STATE')
         state = Path(override) if override else pool.STATE
-        diff = plan.diff_plan(state_dir=state)
+        diff = plan.diff_plan(state_dir=state, session_id=session_id)
         if diff and diff != 'plan-diff: no plans found':
             parts.append(diff)
         if produce.RUNS.is_file() and (board := score.scoreboard(produce.RUNS, window=5)):
@@ -65,7 +65,7 @@ def _close_payload() -> dict[str, str] | None:
 
     kind, text = result
     try:
-        audit = _orchestration_audit()
+        audit = _orchestration_audit(session_id)
     except Exception as error:
         audit = f'[Orchestration Audit] failed: {error}'
     if kind == 'ask':

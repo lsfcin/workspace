@@ -164,13 +164,20 @@ def test_produced_passes_worker_deadline_to_prompt(root, monkeypatch):
     ('claude', ('CLAUDE_CODE_SESSION_ID', 'CLAUDE_SESSION_ID')),
     ('codex', ('CODEX_THREAD_ID', 'CODEX_SESSION_ID')),
     ('opencode', ('OPENCODE_MODEL', 'OPENCODE_SESSION_ID')),
-    ('agy', ('AGY_SESSION_ID', 'ANTIGRAVITY_SESSION_ID')),
+    ('agy', ('ANTIGRAVITY_CONVERSATION_ID',)),
 ])
 def test_caller_harness_detects_session_markers_and_prefers_override(harness, keys):
     for key in keys:
         assert produce.caller_harness({key: 'active'}) == harness
         assert produce.caller_harness({key: 'active', 'WOS_CALLER_HARNESS': 'ollama'}) == 'ollama'
     assert produce.caller_harness({}) == ''
+
+
+@pytest.mark.parametrize('marker, harness', [('CLAUDE_CODE_SESSION_ID', 'claude'),
+                                             ('CODEX_THREAD_ID', 'codex')])
+def test_caller_harness_prefers_nested_harness_over_agy(marker, harness):
+    assert produce.caller_harness({'ANTIGRAVITY_CONVERSATION_ID': 'agy', marker: 'nested'}) == harness
+
 
 def test_ladder_skips_extreme_cost_and_prioritizes_free_then_diversity(monkeypatch):
     def row(worker, harness, vendor, cost='subscription', trap='', job='coder'):
