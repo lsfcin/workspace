@@ -210,7 +210,7 @@ def soaking_report() -> None:
     try:
         import soaking
 
-        for line in soaking.format_report(soaking.audit(ROOT)):
+        for line in soaking.format_report(soaking.live(ROOT)):
             print(line)
     except (ImportError, OSError, UnicodeError):
         pass

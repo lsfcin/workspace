@@ -126,6 +126,13 @@ def audit(repo: Path, path: Path | None = None, min_sessions: int = 2) -> dict[s
     return result
 
 
+def live(repo: Path, path: Path | None = None) -> dict[str, dict]:
+    """Keep graduates only while their tags are in a Soaking section."""
+    tagged = set(parse_soaking_tags(repo))
+    return {feature: item for feature, item in audit(repo, path).items()
+            if item['status'] != 'graduated' or feature in tagged}
+
+
 def format_report(result: dict[str, dict], min_sessions: int = 2) -> list[str]:
     groups = defaultdict(list)
     ordered = sorted(result, key=lambda feature: (STATUSES.index(result[feature]['status']), feature))
@@ -149,7 +156,7 @@ def format_report(result: dict[str, dict], min_sessions: int = 2) -> list[str]:
 
 
 def summary_line(repo: Path, path: Path | None = None) -> str:
-    counts = Counter(item['status'] for item in audit(repo, path).values())
+    counts = Counter(item['status'] for item in live(repo, path).values())
     return ' '.join(f'{status}={counts[status]}' for status in STATUSES) if counts else 'none'
 
 

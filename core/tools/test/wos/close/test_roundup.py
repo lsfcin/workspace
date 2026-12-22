@@ -4,6 +4,7 @@
 # real lock, and runs the real script on it.
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -173,6 +174,34 @@ def test_waiting_notes_are_listed_and_never_block(tmp_path, monkeypatch):
 def test_a_session_holding_nothing_closes_quietly():
     done = close('test-roundup-holds-nothing')
     assert done.returncode == 0 and 'holds no repo' in done.stdout
+
+
+def test_soaking_report_shows_only_live_graduates(tmp_path, monkeypatch, capsys):
+    import soaking
+
+    monkeypatch.setenv('WOS_FIRES_PATH', str(tmp_path / 'fires.tsv'))
+    monkeypatch.setattr(sys, 'path', sys.path.copy())
+    monkeypatch.setattr(sys, 'dont_write_bytecode', True)
+    report = runpy.run_path(str(ROUNDUP))['soaking_report']
+    monkeypatch.setitem(report.__globals__, 'ROOT', tmp_path)
+    core = tmp_path / 'core'
+    core.mkdir()
+    (core / 'ROADMAP-orchestration.md').write_text('## Soaking\n- [ready]\n', encoding='utf-8', newline='\n')
+    soaking.register('dead')
+    soaking.register('warming')
+    soaking.record_fire('warming', 'session-1')
+    for tag in ('ready', 'retired'):
+        soaking.register(tag)
+        soaking.record_fire(tag, 'session-1')
+        soaking.record_fire(tag, 'session-2')
+
+    report()
+
+    assert capsys.readouterr().out.splitlines() == [
+        'DEAD-ON-ARRIVAL (0 fires): dead',
+        'SOAKING (1/2 sessions): warming',
+        'GRADUATED (>=2 sessions, ready to leave ROADMAP): ready',
+    ]
 
 
 def test_periodic_runs_only_for_the_trees_held_and_only_speaks_with_news(tmp_path, capsys):

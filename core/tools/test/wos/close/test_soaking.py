@@ -158,7 +158,22 @@ def test_strict_audit_only_fails_when_a_dead_item_exists(tmp_path):
     assert live.returncode == 0 and 'SOAKING (1/2 sessions)' in live.stdout
 
 
-def test_state_summary_stays_in_the_boot_budget(tmp_path, fires):
+def test_live_omits_a_graduate_moved_out_of_soaking(tmp_path, fires):
+    roadmap = tmp_path / 'ROADMAP.md'
+    roadmap.write_text('## Soaking\n- [ready]\n', encoding='utf-8', newline='\n')
+    soaking.register('ready')
+    soaking.record_fire('ready', 'session-1')
+    soaking.record_fire('ready', 'session-2')
+    assert soaking.live(tmp_path, fires)['ready']['status'] == 'graduated'
+
+    roadmap.write_text('## Done\n- [ready]\n', encoding='utf-8', newline='\n')
+    assert soaking.audit(tmp_path, fires)['ready']['status'] == 'graduated'
+    assert soaking.live(tmp_path, fires) == {}
+    assert soaking.summary_line(tmp_path, fires) == 'none'
+
+
+@pytest.mark.parametrize('tagged, graduated', [(False, 0), (True, 1)])
+def test_state_summary_stays_in_the_boot_budget(tmp_path, fires, tagged, graduated):
     initial = cli('session/state', tmp_path)
     assert initial.returncode == 0, initial.stderr
     assert 'soaking/fires: none' in initial.stdout.splitlines()
@@ -169,11 +184,13 @@ def test_state_summary_stays_in_the_boot_budget(tmp_path, fires):
     soaking.record_fire('warming', 'session-1', kind='state')
     soaking.record_fire('ready', 'session-1')
     soaking.record_fire('ready', 'session-2')
+    if tagged:
+        (tmp_path / 'ROADMAP.md').write_text('## Soaking\n- [ready]\n', encoding='utf-8', newline='\n')
 
     done = cli('session/state', tmp_path)
     assert done.returncode == 0, done.stderr
     lines = done.stdout.splitlines()
-    assert 'soaking/fires: dead=1 soaking=1 graduated=1' in lines
+    assert f'soaking/fires: dead=1 soaking=1 graduated={graduated}' in lines
     assert 3 <= len(lines) <= 25
 
 
