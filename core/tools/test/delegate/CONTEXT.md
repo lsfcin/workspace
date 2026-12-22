@@ -11,6 +11,7 @@
 | File | API | Description |
 |------|-----|-------------|
 | `cnpq/test_cnpq_compliance.py` | `cli`, `no_dispatch`, `assert_blocked` | Portaria CNPq 3.004/2026 compliance tests for delegate and research flows. |
+| `cnpq/test_produce_payload_guard.py` | — | Unit tests for ConfidentialPayload handling in delegate/produce.py. |
 | `produce_helpers.py` | `root`, `run_produce`, `critic_routes` | Shared fixtures and helpers for artifact-mode delegate tests (`test_produce.py`, `test_critic*.py`). |
 | `sandbox/test_ignored_paths.py` | `root`, `copy` | T1 delegate sandbox: declared git-ignored paths reach the copy, and changes to ignored files are seen, judged and brought back. |
 | `sandbox/test_sandbox_gitwrap.py` | — | Sandbox copy's git wrapper must satisfy the branch lock; the real tree must not be loosened. |

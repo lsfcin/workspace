@@ -48,8 +48,12 @@ def ladder(job: str = 'coder') -> list:
 
     seen, out = set(), []
     for r in sorted(workers.catalog(), key=priority):
+        caps = r.get('caps', ('code',))
+        if isinstance(caps, str):
+            caps = [cap.strip() for cap in caps.split(',')]
         if ('EXTREME COST' not in r.get('trap', '') and r.get('tools') == 'tools' and r['depleted'] == '-'
-                and r.get('pool') not in busy and r['harness'] not in seen and not workers.cooling(r['worker'])):
+                and 'code' in caps and r.get('pool') not in busy and r['harness'] not in seen
+                and not workers.cooling(r['worker'])):
             seen.add(r['harness'])
             out.append(r)
     return out

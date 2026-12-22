@@ -188,6 +188,26 @@ def test_ladder_skips_extreme_cost_and_prioritizes_free_then_diversity(monkeypat
     assert [r['worker'] for r in produce.ladder()] == ['free', 'claude', 'same-vendor', 'same-harness']
 
 
+@pytest.mark.parametrize('fields, eligible', [
+    ({'caps': 'long-context'}, False),
+    ({'caps': 'vision'}, False),
+    ({'caps': 'opcode,multi-file'}, False),
+    ({'caps': 'code', 'depleted': '2026-12-21'}, False),
+    ({'caps': 'code'}, True),
+    ({'caps': 'code,multi-file'}, True),
+    ({'caps': ['vision', 'code']}, True),
+    ({'caps': {'opcode'}}, False),
+    ({}, True),
+])
+def test_ladder_requires_code_and_excludes_depleted_workers(monkeypatch, fields, eligible):
+    row = dict(worker='glm', harness='opencode', cost='free', job='coder', tools='tools', depleted='-')
+    row.update(fields)
+    monkeypatch.setattr(workers, 'catalog', lambda: [row])
+    monkeypatch.setattr(workers, 'busy_pools', lambda: set())
+    monkeypatch.setattr(workers, 'cooling', lambda _: '')
+    assert produce.ladder() == ([row] if eligible else [])
+
+
 def test_produced_skips_busy_author_pools(root, monkeypatch):
     rows = workers.catalog()
     monkeypatch.setattr(workers, 'catalog', lambda: [r for r in rows if r['worker'] in ('deepseek', 'sol')])
