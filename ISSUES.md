@@ -14,6 +14,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - Orchestrator writing during a worker run is not warned; only it fails (12-19).
 - Hidden automatic `critic` (`sol`, unmeasured) without `critic: never`, absent from plan table; with one vendor and `critic: always`, `produce.py:105` can fail review and `plan_ops.py:178` can publish unreviewed; `~Tok` is cumulative, not peak (12-21; Fatia 2b prerequisite before parallelism).
 - `delegate/ask` (`sandbox.py:108`): parallel `sandbox.make()` on dirty root fails 39/40 with exit 128 on `index.lock` (fix in Fatia 2b: temp `GIT_INDEX_FILE`; historical 12-16 wrapper 128 fixed in `5b8600a9`). `ask run` should warn that editing the repo while workers run breaks the run (Claude Code).
+- `ask plan` (12-22): a step's `route` in the spec is ignored without a word (all went to `sol`); a worker's copy lacks git-ignored imports not named in `read_paths` and has no GPU or Playwright, so 4 of 6 coder steps ended `fail` with usable code (salvaged from `kept:`); a timeout (`hydrogen`, 2 tries, 25 min) keeps no copy. Check imports of `read_paths` before the run and keep the copy on timeout.
 - `delegate/ask --list` shows `live ok` for a mute deepseek worker (100 s). `b20261124-deepseek-hangs`
 - `delegate/ask` takes only a file path; text gives a traceback. `b20261109-panel-ask-text`
 - `delegate/ask` cannot attach images; PNG paths went as prose. `b20261117-panel-images`
