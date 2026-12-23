@@ -18,11 +18,12 @@ import argparse
 import contextlib
 import io
 import json
+import sys
 import time
+from pathlib import Path
 
-import write_approval  # on the path gauth put there
-
-from drive_migrate_core import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'auth'))
+from drive_migrate_core import (  # noqa: E402
     CIN_DISCIPLINAS_ID,
     FOLDER_MAP,
     MAP_FILE,
@@ -35,6 +36,7 @@ from drive_migrate_core import (
     get_personal_service,
     list_folder,
 )
+import write_approval  # noqa: E402  — on the path gauth put there
 
 # ── Recursive migration ───────────────────────────────────────────────────────
 
@@ -169,5 +171,6 @@ if __name__ == "__main__":
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true",
                         help="Preview only — no files copied, no folders created")
+    write_approval.capture()
     args = parser.parse_args()
     run(dry_run=args.dry_run)

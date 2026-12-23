@@ -1,7 +1,4 @@
-# turn.py — UserPromptSubmit: stamp each of Lucas's prompts, so a write plan knows whether he answered it
-"""core/tools/write_approval.py records this stamp in the plan it prints and refuses `--approve` while the
-stamp is still the same: a plan approved in the very turn that made it was never seen by Lucas.
-Only the harness can tell a prompt from a tool call, so the stamp has to come from a hook."""
+# turn.py — UserPromptSubmit: stamp each prompt for the write and spend approval gates
 import json, os, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -10,7 +7,9 @@ from platform_law import session_state  # noqa: E402
 
 
 def main() -> None:
-    if not is_enabled("write-approval"):
+    write = is_enabled("write-approval")
+    spend = is_enabled("spend-approval")
+    if not (write or spend):
         return
     try:
         raw = os.environ.get("CLAUDE_TOOL_INPUT") or sys.stdin.read() or "{}"

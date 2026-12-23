@@ -45,8 +45,9 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan_confidential` | shared patterns for transcript redaction, file publication and delegation. |
 | `short_name.py` | `mint` | the one line a tool spends on offering `--short-name`: mint a short link for what it created |
 | `tool_law.py` | `require` | the feature switch for core/tools features: the one guard every CLI entrypoint calls |
+| `turn_approval.py` | `take_code`, `identity`, `unanswered` | Prove that a plan was answered by a later human turn. |
 | `worker_guard.py` | `contain`, `memory`, `mem_limit_mb`, `strays`, `kill_tree` | kill worker process tree when caller dies or deadline passes. |
 | `worker_usage.py` | `codex`, `opencode`, `claude` | CLI harness adapters and token usage parsing for core/tools/workers.py. |
 | `workers.py` | `Result`, `table`, `catalog`, `calls`, `delegated_contexts` | unified outside-worker runner (`core/workers.txt` + `core/models.txt`): resolve, call, classify, log. |
-| `write_approval.py` | `take_code`, `pending_path`, `turn`, `digest`, `request_lines` | no write token loads until Lucas approved the exact plan it carries out |
+| `write_approval.py` | `capture`, `pending_path`, `digest`, `request_lines`, `diff_lines` | no write token loads until Lucas approved the exact plan it carries out |
 <!-- routing:end -->

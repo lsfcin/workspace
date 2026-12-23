@@ -17,5 +17,5 @@
 | `start-session.sh` | — | Neutral session-start entrypoint |
 | `statusline.py` | `remembered`, `remember`, `bar`, `line`, `main` | the context window as a line that is always on screen, and the trend across it. |
 | `transcript.py` | `find`, `turn_summary`, `last_context`, `context_limit`, `is_compacted` | Locate a session transcript and read its context, compaction status, and assistant turns. |
-| `turn.py` | `main` | UserPromptSubmit: stamp each of Lucas's prompts, so a write plan knows whether he answered it |
+| `turn.py` | `main` | UserPromptSubmit: stamp each prompt for the write and spend approval gates |
 <!-- routing:end -->

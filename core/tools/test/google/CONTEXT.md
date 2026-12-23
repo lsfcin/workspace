@@ -12,5 +12,6 @@
 | `test_gmail.py` | `users`, `messages`, `list`, `get`, `execute` | T1 gmail: a search reaches read mail too, and `read` hands back the whole body, never the preview. No network. |
 | `test_sheets.py` | `rng` | T1 sheets: a cell addressed the way a person reads it must reach the API as that same cell, and a format spec must change only what it names. |
 | `test_slides.py` | — | T1 slides: the geometry a deck reports must be the geometry the write path accepts. |
-| `test_write_approval.py` | `plan_state`, `plan`, `approve`, `gdrive` | T1 write approval: no write token loads unless Lucas approved, in a later turn, the exact plan it carries out. |
+| `test_turn_approval.py` | — | regression tests for D1_critic findings in turn_approval.py and write_approval.py |
+| `test_write_approval.py` | `proof_state`, `plan_state`, `plan`, `approve`, `gdrive` | T1 write approval: no write token loads unless Lucas approved, in a later turn, the exact plan it carries out. |
 <!-- routing:end -->

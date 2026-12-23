@@ -4,7 +4,7 @@ import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'hooks'))
 import tool_law  # noqa: E402
-import write_approval  # noqa: E402  — imported here so every Google CLI loses --approve from argv
+import write_approval  # noqa: E402  — run captures --approve before the CLI parses its arguments
 from platform_law import secure_dir, secure_file  # noqa: E402
 
 # Guarded at IMPORT, not in a main(): this is a library with no entrypoint of its own, and
@@ -123,6 +123,7 @@ def recovery_text(alias: str, service: str, token_path: pathlib.Path, why: str =
 
 def run(main_fn) -> None:
     """Entrypoint wrapper: a dead token prints its own fix instead of a traceback."""
+    write_approval.capture()
     try:
         main_fn()
     except AuthExpired as exc:
