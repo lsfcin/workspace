@@ -23,6 +23,7 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - Panel workers lack web: Codex and argon failed a public URL (11-23).
 - `artifact` copy lacks `brain/` and skill mirrors; `verify.py fast` fails there (11-26).
 - `core/state/pools.tsv` keeps `claude-code` at `0%` (`source: seed`, 2026-12-15) without a live sampler, skewing `ask plan` routing.
+- `delegation.py:137` silently drops contract `##` headings other than `## Context` and `## Last Failure`; inside `produce.py` sandbox copies, Claude/AGY hooks write `.zcode/`, `core/state/fires.tsv`, `claude_ctx_seen_*` and entropy checks touch `.wos/{doc,map,sym}.tsv` + `core/scoreboard.tsv`, triggering false `outside write_paths` failures [src: agent 2026-12-22].
 
 ### Telemetry, identity (O0)
 
