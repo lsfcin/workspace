@@ -72,6 +72,11 @@ HEAVY_CAPS = {'vision', 'multi-file', 'long-context'}
 HOT_PCT = 80.0
 
 
+def extreme(row: dict) -> bool:
+    """Whether the worker catalog marks this route as extreme cost."""
+    return 'EXTREME COST' in row.get('trap', '')
+
+
 def trusted(row):
     return not pool.is_free(row) and (row.get('external') is False or row.get('harness') == 'ollama')
 

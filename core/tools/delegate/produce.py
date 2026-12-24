@@ -93,14 +93,14 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
         copy, failed_edit, won = box.make(repo, **extra), False, False
         try:
             with (box.worker_env(copy) if hasattr(box, 'worker_env') else nullcontext()):
-                for n in range(1, of + 1):
+                for n in range(c['attempt'][0], of + 1):
                     before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                     cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
                     try:
                         r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
                                    cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
                     except delegation.ConfidentialPayload as exc:
-                        if n == 1 and not failed_edit and not tried:
+                        if not failed_edit and not tried:
                             raise
                         print(exc, file=sys.stderr)
                         tried.append(f'{row["worker"]} try {n}: payload blocked')

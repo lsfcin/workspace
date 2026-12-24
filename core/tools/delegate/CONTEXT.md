@@ -18,11 +18,12 @@ Try free routes first. `--score` reads history and `--rate ROW -1` records failu
 | `plan.py` | `graph`, `build_plan`, `task_spec`, `run_plan`, `diff_plan` | plan, execute and calibrate delegation from local tables. |
 | `plan_ops.py` | `save_plan`, `current_session_id`, `load_plan`, `locked_plan`, `runs` | Manage saved plan state. |
 | `plan_render.py` | `format_tok`, `format_eta`, `context_band`, `format_run_strip`, `format_plan` | compact markdown rendering for delegation plans. |
-| `plan_route.py` | `routing_inputs`, `recent_stats`, `RoutingContext`, `routing_context`, `trusted` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
+| `plan_route.py` | `routing_inputs`, `recent_stats`, `RoutingContext`, `routing_context`, `extreme` | capability filtering, ranking, escalation, pinning, and base estimates for plan.py. |
 | `pool.py` | `utc`, `read_table`, `benchmark_warnings`, `save_text`, `append_run` | Quota snapshots and the measured inputs to routing and calibration. |
 | `produce.py` | `caller_harness`, `ladder`, `produced`, `report` | Each route gets its own copy and retries with the wrapper's evidence in Last Failure. The orchestrator reads only the report to limit context cost (core/experiments/output-cost.md). |
 | `quota.py` | `parse_reset`, `parse_snapshot`, `sample_agy`, `sample_codex`, `sample_claude_statusline` | Live 5h and weekly quota sampler into pools.tsv. |
 | `read_route.py` | `build_read_step`, `select_route`, `cli` | plan-free read-only delegation router for `ask read`. |
 | `sandbox.py` | `environment`, `worker_env`, `owner`, `make`, `snapshot` | Isolated git copies for worker edits and checks. |
 | `score.py` | `rate`, `scoreboard`, `auto_rate`, `penalties` | record verdicts in the delegation log and summarize recent results by worker and work. |
+| `spend_gate.py` | `SpendStop`, `live`, `reset`, `guarded`, `watch` | Approve one extreme worker call against its payload and watched files. |
 <!-- routing:end -->

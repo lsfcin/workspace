@@ -18,7 +18,7 @@ def _routes(trail: str) -> list[tuple[str, str]]:
     for segment in trail.split(' → '):
         label, _, reason = segment.partition(': ')
         worker = re.fullmatch(r'(\S+)(?: try \d+)?', label)
-        if worker and reason:
+        if worker and reason and reason != 'spent':
             routes.append((worker[1], reason[:80]))
     return routes
 

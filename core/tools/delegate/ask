@@ -2,7 +2,7 @@
 import argparse, datetime, functools, pathlib, runpy, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parents[1] / 'hooks' / 'session')]
-import contract_check, delegation, plan, produce, quota, read_route, sandbox, score, workers  # noqa: E402
+import contract_check, delegation, plan, produce, quota, read_route, sandbox, score, spend_gate, workers  # noqa: E402
 import tool_law  # noqa: E402
 from delegation import ConfidentialPayload, check_step_payload, explicitly_local, require_file_path, require_payload, require_read_paths  # noqa: E402
 tool_law.require('delegate')
@@ -95,6 +95,7 @@ def run_step(step, root):
     row = next((r for r in workers.catalog() if r['worker'] == route), {})
     if row.get('pool') != step['pool'] or row.get('id', row.get('model')) != step['model']:
         raise ValueError(f'{step["id"]}: planned route is no longer eligible')
+    spend_gate.watch(root, step['write_paths'])
     if not contract:
         if step['write_paths']:
             raise ValueError(f'{step["id"]}: write_paths require an artifact contract with checks')
@@ -155,7 +156,7 @@ def main(argv=None, prompt=None, caller=None, root=workers.ROOT, sensitive=False
         print(f'delegate: {a.only} refused: pool {pool} is busy', file=sys.stderr)
         return workers.BUSY
     def admitted(worker, *args, **kwargs):
-        result = call(worker, *args, **kwargs)
+        result = spend_gate.charge(catalog.get(worker, {}), call, worker, *args, **kwargs)
         if worker == a.only and result.status == 'busy':
             print(f'delegate: {worker} (pool {pool}): {result.text}', file=sys.stderr)
             raise SystemExit(workers.BUSY)
@@ -199,6 +200,7 @@ def contract_reply(prompt, rows, out, caller, root, sensitive):
         require_payload(prompt, local)
         c = delegation.parse(prompt)
         for path in c['examples']: plan.workspace_path(root, path)
+        spend_gate.watch(root, c['write_paths'])
         if c.get('return') != 'artifact':
             who, text, full = delegated(prompt, rows, out, caller=caller, root=root)
             sys.stdout.write(text)
@@ -237,5 +239,7 @@ def contract_reply(prompt, rows, out, caller, root, sensitive):
     if status == 'fail' and kept and kept[0].startswith('kept: '):
         sandbox.keep(pathlib.Path(kept[0][6:].removesuffix(' (the last failed copy; delete it when read)')))
     sys.stdout.write(report)
+    try: sys.stdout.write(spend_gate.retry(prompt, report))
+    except OSError: print('spend: could not write the retry contract', file=sys.stderr)
     return int(status != 'ok')
-if __name__ == '__main__': sys.exit(main())
+if __name__ == '__main__': sys.exit(spend_gate.guarded(main))
