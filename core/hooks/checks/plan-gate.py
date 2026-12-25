@@ -96,8 +96,10 @@ def _is_current(plan: dict, session_id: str) -> bool:
 	"""A plan stamped with this session's id, or — unstamped — created within PLAN_MAX_AGE."""
 	if session_id and plan.get('session_id') == session_id:
 		return True
-	if plan.get('session_id'):
-		return False
+	return not plan.get('session_id') and _is_recent(plan)
+
+
+def _is_recent(plan: dict) -> bool:
 	try:
 		made = dt.datetime.fromisoformat(str(plan['created_at']))
 	except ValueError:
@@ -107,11 +109,10 @@ def _is_current(plan: dict, session_id: str) -> bool:
 	return dt.datetime.now(dt.timezone.utc) - made <= PLAN_MAX_AGE
 
 
-def has_active_plan_or_waiver(session_id: str, state: Path) -> bool:
+def has_active_plan_or_waiver(session_id: str, state: Path, plans: list[dict]) -> bool:
 	if session_id and (session_state(f'plan_waiver_{session_id}.txt').is_file()
 	                   or (state / f'plan_waiver_{session_id}.txt').is_file()):
 		return True
-	plans = [p for p in _valid_plans(state) if _is_current(p, session_id)]
 	if not plans:
 		return False
 	runs = _load_runs(state)
@@ -127,7 +128,10 @@ def has_active_plan_or_waiver(session_id: str, state: Path) -> bool:
 		return True
 	for plan in plans:
 		done = done_by_plan.get(plan['plan_id'], set())
-		if any(isinstance(s, dict) and s.get('id') not in done for s in plan['steps']):
+		if any(isinstance(s, dict) and s.get('id') not in done
+		       and s.get('kind', 'worker') == 'worker' and s.get('route') != '-'
+		       and all(d in done for d in (s.get('depends_on') or ()))
+		       for s in plan['steps']):
 			return True
 	return False
 
@@ -147,13 +151,27 @@ def main() -> int:
 	target = _gated_target(tool, tool_input)
 	if not target:
 		return 0
-	if has_active_plan_or_waiver(session_id, _state_dir()):
+	state = _state_dir()
+	plans = [p for p in _valid_plans(state) if _is_current(p, session_id)]
+	if has_active_plan_or_waiver(session_id, state, plans):
 		return 0
+	ask = 'core/run tools/delegate/ask'
+	action = f'`{ask} plan <spec.json>` (or `ask run --task "<goal>"`) for planned work'
+	reason = ' without an active ask plan from the last 12 h or a user waiver'
+	if plan := next((p for p in plans if _is_recent(p)), None):
+		plan_id = plan['plan_id']
+		reason = f': recent ask plan {plan_id} has no runnable worker step'
+		done = {r.get('step_id') for r in _load_runs(state)
+		        if r.get('plan_id') == plan_id and r.get('status') in ('ok', 'waived')}
+		blocked = next((s for s in plan['steps'] if isinstance(s, dict) and isinstance(s.get('id'), str)
+		                and s['id'] and s['id'] not in done and s.get('kind', 'worker') == 'worker'
+		                and s.get('route') == '-'), None)
+		if blocked:
+			args = shlex.join([str(plan_id), blocked['id']])
+			action = f'`{ask} plan --reroute {args} <worker>` for a blocked worker'
 	sys.stderr.write(
-		f'⛔ PLAN GATE — {target} blocked without an active ask plan from the last 12 h or a user waiver.\n'
-		'Use `core/run tools/delegate/ask read "<task>"` for pre-plan reads, '
-		'`core/run tools/delegate/ask plan <spec.json>` (or `ask run --task "<goal>"`) for planned work '
-		'(or ask Lucas for `--waive`).\n'
+		f'⛔ PLAN GATE — {target} blocked{reason}.\n'
+		f'Use `{ask} read "<task>"` for pre-plan reads, {action} (or ask Lucas for `--waive`).\n'
 	)
 	return 2
 

@@ -164,6 +164,9 @@ def choose_ranked(step, author_vendors, candidates, benchmarks, unreliable, *, p
             raise ValueError(f'{step["id"]}: unknown pinned worker {pin!r}')
         if step.get('pin_override') is not True and (why := _constraint_rejection(step, catalog[pin])):
             raise ValueError(f'{step["id"]}: pinned worker {pin!r}: {why}')
+        if not allow and extreme(catalog[pin]):
+            why = 'extreme cost'
+            return {'vendor': catalog[pin].get('vendor', '-')}, f'blocked: pinned worker {pin!r}: {why}', [], {pin: why}
     eligible, rejected = [], {}
     for worker, row in catalog.items():
         if why := rejection(row):

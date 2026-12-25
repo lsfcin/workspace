@@ -63,7 +63,7 @@ def cli(argv, run_step, roles, works) -> int:
         route, reason, top, _ = select_route(step, work=a.work, state_dir=state, root=workers.ROOT)
     except (OSError, ValueError, KeyError) as error:
         p.error(str(error))
-    if not route:
+    if not route.get('worker'):
         print(reason, file=sys.stderr)
         return 1
     step.update(

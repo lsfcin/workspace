@@ -1,4 +1,5 @@
 # Honest reroute/record validation and pool/verify edge tests.
+import json
 import sys
 from pathlib import Path
 
@@ -9,6 +10,9 @@ import critic  # noqa: E402
 import delegation  # noqa: E402
 import plan  # noqa: E402
 import plan_ops  # noqa: E402
+import pool  # noqa: E402
+import read_route  # noqa: E402
+import spend_gate  # noqa: E402
 from test_plan_diff import _reroute_plan, step  # noqa: E402
 from test_plan_pool import make_plan, route  # noqa: E402
 
@@ -128,3 +132,118 @@ def test_verify_never_skips_critic(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         plan.cli(['run', 'some-plan', '--verify', 'never'], None, {'coder': ''}, None)
     assert '--verify requires --task' in capsys.readouterr().err
+
+
+@pytest.fixture
+def extreme_routes(tmp_path, monkeypatch):
+    rows = [route('claude-high', 'paid', 'anthropic', trap='EXTREME COST', caps='code'),
+            route('sol', 'standard', 'openai')]
+    monkeypatch.setattr(plan_ops.workers, 'catalog', lambda: rows)
+    monkeypatch.setattr(spend_gate, 'live', lambda: True)
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    return rows
+
+
+@pytest.mark.parametrize('field', ['pin', 'worker'])
+@pytest.mark.parametrize('extra', [{}, {'allow_extreme': 'yes'}, {'allow_extreme': True}])
+def test_extreme_pin_never_falls_back(tmp_path, extreme_routes, field, extra):
+    p = make_plan(tmp_path, extreme_routes, step('A', **{field: 'claude-high'}, **extra),
+                  step('B', role='critic', depends_on=['A']))
+    author, review = p['steps']
+    assert author['vendor'] == 'anthropic'
+    assert review['rejected']['claude-high'] == 'critic needs an independent vendor'
+    if extra.get('allow_extreme') is True:
+        assert author['route'] == 'claude-high'
+    else:
+        assert author['route'] == '-' and not author['candidates']
+        assert author['rejected']['claude-high'] == 'extreme cost'
+
+
+def _build_cli(tmp_path, *steps):
+    spec = tmp_path / 'spec.json'
+    spec.write_text(json.dumps({'goal': 'test', 'steps': steps}), encoding='utf-8', newline='\n')
+    return plan.cli(['plan', str(spec)], None, None, None)
+
+
+def test_blocked_pin_cli_build_fails_and_redisplay_succeeds(tmp_path, extreme_routes, capsys):
+    assert _build_cli(tmp_path, step('A', worker='claude-high'), step('B', pin='claude-high')) == 1
+    [saved] = (tmp_path / 'plans').glob('*.json')
+    shown = capsys.readouterr()
+    assert f'Plan {saved.stem}' in shown.out and 'extreme cost' in shown.out
+    for sid in ('A', 'B'):
+        command = f'core/run tools/delegate/ask plan --reroute {saved.stem} {sid} claude-high'
+        assert f'{command} # run requires CODE with spend-approval on' in shown.err.splitlines()
+    assert plan.cli(['plan', saved.stem], None, None, None) == 0
+    assert capsys.readouterr() == (shown.out, '')
+
+
+@pytest.mark.parametrize(('enabled', 'allow', 'accepted'), [(True, None, True), (False, 'yes', False), (False, True, True)])
+def test_extreme_reroute_obeys_spend_approval(tmp_path, monkeypatch, extreme_routes, enabled, allow, accepted):
+    monkeypatch.setattr(spend_gate, 'live', lambda: enabled)
+    p = make_plan(tmp_path, extreme_routes, step('A', pin='sol', allow_extreme=allow))
+    pid = p['plan_id']
+    if accepted:
+        updated = plan_ops.reroute_step(pid, 'A', 'claude-high', state_dir=tmp_path)
+        assert updated['steps'][0]['route'] == 'claude-high'
+    else:
+        with pytest.raises(ValueError, match='extreme cost'):
+            plan_ops.reroute_step(pid, 'A', 'claude-high', state_dir=tmp_path)
+        assert plan_ops.load_plan(tmp_path, pid) == p
+
+
+@pytest.mark.parametrize('status', ['ok', 'fail'])
+def test_extreme_record_works_with_spend_approval_off(tmp_path, monkeypatch, extreme_routes, status):
+    monkeypatch.setattr(spend_gate, 'live', lambda: False)
+    p = make_plan(tmp_path, extreme_routes, step('A', pin='claude-high'))
+    pid = p['plan_id']
+    assert plan.cli(['plan', '--record', pid, 'A', '--route', 'claude-high', '--status', status], None, None, None) == 0
+    assert plan_ops.load_plan(tmp_path, pid)['steps'][0]['route'] == 'claude-high'
+    [logged] = plan_ops.runs(tmp_path, pid)
+    assert (logged['route'], logged['status']) == ('claude-high', status)
+
+
+@pytest.mark.parametrize(('enabled', 'extra', 'reason'), [
+    (False, {}, 'extreme cost'), (True, {'requires': ['vision'], 'pin_override': True}, 'missing:vision'),
+    (True, {'role': 'critic', 'author_vendor': 'anthropic'}, 'critic needs an independent vendor'),
+])
+def test_blocked_hint_reports_rejection(tmp_path, monkeypatch, extreme_routes, enabled, extra, reason):
+    monkeypatch.setattr(spend_gate, 'live', lambda: enabled)
+    p = make_plan(tmp_path, extreme_routes, step('A', pin='claude-high', **extra))
+    assert plan_ops.blocked_hint(p, state_dir=tmp_path) == f'plan {p["plan_id"]} · A: claude-high: {reason}'
+
+
+@pytest.mark.parametrize('reason', ['pool busy', 'pool cooling'])
+def test_transient_block_cli_succeeds_without_hint(tmp_path, monkeypatch, extreme_routes, capsys, reason):
+    if reason == 'pool busy':
+        monkeypatch.setattr(pool, 'active_pools', lambda _: {'standard'})
+    else:
+        pool.record_cooldown('standard', 3600, tmp_path / 'pools.tsv')
+    assert _build_cli(tmp_path, step('A')) == 0
+    shown = capsys.readouterr()
+    assert reason in shown.out and 'extreme cost' in shown.out
+    assert '--reroute' not in shown.out and not shown.err
+
+
+@pytest.mark.parametrize('actions', [
+    [('A', 'A', '-'), (None, 'B', 'human')],
+    [('B', 'B', 'human'), ('A', 'A', '-')],
+], ids=['blocked-worker-first', 'human-first'])
+def test_waive_logs_blocked_step_and_non_worker_plan(tmp_path, extreme_routes, capsys, actions):
+    p = make_plan(tmp_path, extreme_routes, step('A', pin='claude-high'), step('B', kind='human'))
+    pid = p['plan_id']
+    log = tmp_path / 'plan_waives.tsv'
+    for requested, sid, route_name in actions:
+        assert plan_ops.waive_plan(pid, requested, state_dir=tmp_path) == [sid]
+        assert f'warning: waived {pid}/{sid} (route {route_name})' in capsys.readouterr().err
+        rows = plan_ops.runs(tmp_path, pid)
+        assert log.read_text(encoding='utf-8').splitlines() == [
+            f'{row["ts"]}\t{pid}\t{row["step_id"]}\t{row["route"]}' for row in rows]
+    assert not plan_ops.blocked_hint(p, state_dir=tmp_path)
+
+
+@pytest.mark.parametrize('route_details', [{'vendor': 'anthropic'}, {'worker': ''}])
+def test_read_rejects_route_without_worker(tmp_path, monkeypatch, capsys, route_details):
+    monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    monkeypatch.setattr(read_route, 'select_route', lambda *a, **kw: (route_details, 'blocked', [], {}))
+    assert read_route.cli(['read', 'survey'], None, {'gatherer'}, lambda: {'survey'}) == 1
+    assert capsys.readouterr().err == 'blocked\n'

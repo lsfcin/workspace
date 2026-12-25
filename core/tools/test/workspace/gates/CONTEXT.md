@@ -30,4 +30,5 @@ Rationale and the one source-reading exception: `SPECS.md`. Naming trap for git 
 | `test_memory_gate.py` | `run` | T0 the memory gate: the workspace keeps no memory store, and a refused write is routed, not escalated. |
 | `test_plan_gate.py` | `env` | PreToolUse plan-gate: blocks delegate/ask and native subagents without a recent active plan or waiver; ask read passes. |
 | `test_plan_gate_copilot.py` | — | Copilot PreToolUse shim plan-gate tests for subagent and command capability ordering. |
+| `test_plan_gate_steps.py` | `gated_call` | Exercise saved plan steps through the PreToolUse hook. |
 <!-- routing:end -->

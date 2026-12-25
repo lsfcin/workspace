@@ -4,7 +4,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
+import sys
 from contextlib import contextmanager, nullcontext, suppress
+from csv import writer
 from pathlib import Path
 
 import pool
@@ -100,11 +103,10 @@ def _editable_step(plan, step_id, rows):
 
 
 def _route_details(plan, step, route, *, record_status=None):
-    if step['kind'] != 'worker':
-        row = {'pool': 'external' if route == 'manual:human' else '-'}
-        vendor = None
+    if step.get('kind', 'worker') != 'worker':
+        row, vendor = {'pool': 'external' if route == 'manual:human' else '-'}, None
     else:
-        import plan_route
+        import plan_route, spend_gate
 
         if not route.strip() or route == '-' or any(char in route for char in '\r\n\t'):
             raise ValueError(f'{step["id"]}: provide a valid route')
@@ -115,7 +117,7 @@ def _route_details(plan, step, route, *, record_status=None):
                 raise ValueError(f'{step["id"]}: unknown manual vendor in {route!r}')
             row = {'worker': route, 'vendor': vendor, 'external': True}
         else:
-            row = next((r for r in catalog if r['worker'] == route), None)
+            row = next((r for r in catalog if r.get('worker') == route), None)
             if row is None:
                 raise ValueError(f'{step["id"]}: unknown catalog worker {route!r}')
         vendor = row.get('vendor')
@@ -123,17 +125,19 @@ def _route_details(plan, step, route, *, record_status=None):
         steps = {s['id']: s for s in plan['steps']}
         authors = author_vendors(step, _ancestors(steps, step))
         check_step = {**step, 'pin': None, 'worker': None}
+        if step.get('allow_extreme') is not True and (record_status or spend_gate.live()):
+            check_step['allow_extreme'] = True
         candidate = {**row, 'vendor': vendor}
         if route == 'manual:human':
             check_step.update(sensitive=False, requires=())
         if record_status == 'ok':
             candidate['weakness'] = ''  # A completed review can be recorded even if the router would skip it.
-        chosen, _, _, rejected = plan_route.choose_ranked(check_step, authors, [candidate], {}, set())
-        if not chosen:
-            raise ValueError(f'{step["id"]}: {route}: {rejected[route]}')
+        chosen, why, _, rejected = plan_route.choose_ranked(check_step, authors, [candidate], {}, set())
+        if not chosen.get('worker'):
+            raise ValueError(f'{step["id"]}: {route}: {rejected.get(route, why)}')
         if _is_author(step) and vendor and vendor != step.get('vendor'):
             for critic in steps.values():
-                if (critic['kind'] == 'worker' and critic['role'] == 'critic' and critic['route'] != '-'
+                if (critic.get('kind', 'worker') == 'worker' and critic['role'] == 'critic' and critic['route'] != '-'
                         and critic.get('vendor') in (None, '', '-', vendor)
                         and any(parent is step for parent in _ancestors(steps, critic))):
                     raise ValueError(f'{step["id"]}: {route} conflicts with {critic["id"]}: '
@@ -144,6 +148,29 @@ def _route_details(plan, step, route, *, record_status=None):
         planned_route=step.get('planned_route', step['route']),
         planned_pool=step.get('planned_pool', step['pool']),
     )
+
+
+def blocked_hint(plan, *, state_dir=pool.STATE):
+    pins = [(s, pin) for s in plan['steps'] if s.get('kind', 'worker') == 'worker' and s.get('route') == '-'
+            and (pin := s.get('pin') or s.get('worker'))]
+    if not pins:
+        return None
+    import plan_route, spend_gate
+    plan_id = plan['plan_id']
+    done = completed(runs(Path(state_dir), plan_id))
+    catalog = {r.get('worker'): r for r in workers.catalog()}
+    hints = []
+    for step, pin in pins:
+        if step['id'] in done or not plan_route.extreme(catalog.get(pin, {})):
+            continue
+        try:
+            _route_details(plan, step, pin)
+        except ValueError as error:
+            hints.append(f'plan {plan_id} · {error}')
+        else:
+            args = shlex.join([plan_id, step['id'], pin])
+            hints.append(f'{spend_gate.ASK} plan --reroute {args} # run requires CODE with spend-approval on')
+    return '\n'.join(hints) or None
 
 
 def _log(state, plan_id, step, status, ts):
@@ -158,7 +185,7 @@ def reroute_step(plan_id, step_id, new_route, *, reason='', state_dir=pool.STATE
     state = Path(state_dir)
     with locked_plan(state, plan_id) as plan:
         step = _editable_step(plan, step_id, runs(state, plan['plan_id']))
-        if step['kind'] != 'worker' or new_route == step['route']:
+        if step.get('kind', 'worker') != 'worker' or new_route == step['route']:
             raise ValueError(f'{step_id}: reroute requires a worker step and a different route')
         fields = _route_details(plan, step, new_route)
         step.update(fields, reason=reason or 'rerouted', route_since=pool.utc().isoformat())
@@ -202,10 +229,17 @@ def waive_plan(plan_id=None, step_id=None, *, state_dir=pool.STATE):
         raise ValueError('waive without a plan ID needs a session ID; pass the plan ID')
     with locked_plan(state, plan_id) as plan:
         done = completed(runs(state, plan['plan_id']))
-        targets = [s for s in plan['steps'] if s['id'] not in done and (step_id in (None, '*') or s['id'] == step_id)]
+        steps = plan.get('steps', [])
+        targets = [s for s in steps if s['id'] not in done and (step_id in (None, '*') or s['id'] == step_id)]
         if step_id not in (None, '*') and not targets:
             raise ValueError(f'{step_id}: step not found or already done')
+        runnable = any(s.get('id') not in done and s.get('kind', 'worker') == 'worker' and s.get('route') != '-'
+                       and all(d in done for d in (s.get('depends_on') or ())) for s in steps)
         ts = pool.utc().isoformat()
         for step in targets:
             _log(state, plan['plan_id'], step, 'waived', ts)
+            if step['route'] == '-' or not runnable:
+                print(f'warning: waived {plan["plan_id"]}/{step["id"]} (route {step["route"]})', file=sys.stderr)
+                with suppress(OSError), (state / 'plan_waives.tsv').open('a', encoding='utf-8', newline='\n') as log:
+                    writer(log, delimiter='\t', lineterminator='\n').writerow((ts, plan['plan_id'], step['id'], step['route']))
         return [s['id'] for s in targets]

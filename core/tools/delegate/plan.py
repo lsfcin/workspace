@@ -229,12 +229,16 @@ def cli(argv, runner, roles, works):
             if a.target != '-':
                 with suppress(ValueError):
                     saved = plan_ops.load_plan(state, a.target)
-            if saved is None:
+            building = saved is None
+            if building:
                 if a.target is None:
                     p.error('no plans found for this session; pass an explicit plan_id')
                 raw = sys.stdin.read() if a.target == '-' else Path(a.target).read_text(encoding='utf-8')
                 saved = build_plan(json.loads(raw), state_dir=state, require_contracts=True)
             print(format_plan(saved, details=True))
+            if building and (hint := plan_ops.blocked_hint(saved, state_dir=state)):
+                print(hint, file=sys.stderr)
+                return 1
         else: p.error('provide a plan ID or spec file, or use --diff, --reroute, or --record')
     except (OSError, ValueError, KeyError) as error: p.error(str(error))
     return 0
