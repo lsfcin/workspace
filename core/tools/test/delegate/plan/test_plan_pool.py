@@ -63,6 +63,8 @@ def test_cooling_busy_and_dead_pids(tmp_path):
     active.mkdir()
     for name, pid in [('free', os.getpid()), ('agy-3p', 2_000_000_000)]:
         (active / f'{name}.json').write_text(json.dumps(dict(pool=name, pid=pid)), encoding='utf-8', newline='\n')
+    assert pool.active_pools(active) == set() # one live worker leaves room for a second
+    (active / 'free-2.json').write_text(json.dumps(dict(pool='free', pid=os.getpid())), encoding='utf-8', newline='\n')
     (active / 'bad.json').write_text('{', encoding='utf-8', newline='\n')
     (active / 'recycled.json').write_text(json.dumps(dict(pool='agy-gemini-pro', pid=os.getpid(), start_time=-1)), encoding='utf-8', newline='\n')
     busy = pool.active_pools(active)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv, io, json, math, os, re, statistics, tempfile
+from collections import Counter
 import datetime as dt
 from contextlib import suppress
 from pathlib import Path
@@ -12,6 +13,7 @@ STATE = Path(__file__).resolve().parents[2] / 'state'
 POOLS = 'pool window used_pct reset_at used_5h_pct reset_5h_at sampled_at cooldown_until source'.split()
 QUOTA_LOG = 'sampled_at pool used_pct reset_at used_5h_pct reset_5h_at source'.split()
 FIVE_H_LIMIT = 85.0
+MAX_ACTIVE = 2 # live workers per pool
 RUNS = 'plan_id step_id role route pool expect_s actual_s expect_tok actual_tok status retries critic_verdict ts'.split()
 CALIBRATION = 'role route n p50_s p80_s p50_tok p80_tok fail_rate updated_at'.split()
 
@@ -82,8 +84,8 @@ def is_5h_blocked(row, now=None, limit=FIVE_H_LIMIT) -> bool:
     reset = row.get('reset_5h_at') or '-'
     return reset == '-' or utc(reset) > utc(now)
 
-def active_pools(active_dir=STATE / 'active_workers') -> set[str]:
-    busy = set()
+def active_pools(active_dir=STATE / 'active_workers') -> set[str]: # those already at MAX_ACTIVE
+    live = Counter()
     for path in Path(active_dir).glob('*.json'):
         try:
             row = json.loads(path.read_text(encoding='utf-8'))
@@ -98,8 +100,8 @@ def active_pools(active_dir=STATE / 'active_workers') -> set[str]:
         except PermissionError: pass
         except (OSError, OverflowError):
             continue
-        busy.add(name)
-    return busy
+        live[name] += 1
+    return {name for name, n in live.items() if n >= MAX_ACTIVE}
 def is_free(row): return row.get('pool') == 'free' or row.get('cost') == 'free'
 def rank_candidates(candidates, pools, busy, now=None):
     def priority(row):
