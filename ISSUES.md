@@ -17,6 +17,8 @@ Delete resolved issues only with matching passing regression proof. Tools own me
 - `ask plan` (12-22): a step's `route` in the spec is ignored without a word (all went to `sol`); a worker's copy lacks git-ignored imports not named in `read_paths` and has no GPU or Playwright, so 4 of 6 coder steps ended `fail` with usable code (salvaged from `kept:`); a timeout (`hydrogen`, 2 tries, 25 min) keeps no copy. Check imports of `read_paths` before the run and keep the copy on timeout.
 - `delegate/ask --list` shows `live ok` for a mute deepseek worker (100 s). `b20261124-deepseek-hangs`
 - `delegate/ask` takes only a file path; text gives a traceback. `b20261109-panel-ask-text`
+- `delegate/ask` drops in silence contract text outside the headings it knows (`## Context` etc.); refuse instead, naming the heading. `b20261225-contract-text-dropped`
+- A quota miss rests both worker and provider for a fixed 6 h (`core/state/pools.tsv`); a good answer clears only the worker, so a provider that is back stays closed. `b20261226-double-cooldown`
 - `delegate/ask` cannot attach images; PNG paths went as prose. `b20261117-panel-images`
 - Panel answers reach Lucas without domain check (UFAPE PDF cited as UFRPE, 11-13). `b20261113-panel-domain-check`
 - Panel blocked on CPF: `secret_law.redact` first. `b20261116-panel-pii`
