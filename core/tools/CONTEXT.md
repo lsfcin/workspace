@@ -46,6 +46,7 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `quota_meter.py` | `load_accounts`, `collect`, `main` | universal quota snapshots and atomic local cache (stdlib-only facade). |
 | `quota_sources/quota_agy.py` | `run_subprocess`, `fetch_agy` | subprocess runner with process-group kill and Antigravity (agy) quota adapter. |
 | `quota_sources/quota_cache.py` | `merge_cache_state`, `update_cache` | atomic local cache outside the repo with flock locking and observed_at merge. |
+| `quota_sources/quota_codex.py` | `fetch_codex` | Codex live app-server JSON-RPC adapter and honest JSONL fallback. |
 | `quota_sources/quota_model.py` | `as_utc`, `sanitize_detail`, `utc_stamp`, `Account`, `Bucket` | core data model and sanitization helpers for universal quota snapshots. |
 | `quota_sources/quota_render.py` | `render_human` | compact human table renderer for universal quota snapshots. |
 | `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan_confidential` | shared patterns for transcript redaction, file publication and delegation. |

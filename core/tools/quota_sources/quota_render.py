@@ -23,18 +23,31 @@ def render_human(snapshot: dict) -> str:
     labels = {'5h': '5h', 'weekly': '7d'}
     ranked = []
     for (account, group), items in groupby(sorted(snapshot['buckets'], key=scope), key=scope):
-        buckets = sorted(items, key=lambda b: (not b['metric'].endswith(':5h'), b['metric']))
+        buckets = sorted(items, key=lambda b: (not (b['metric'] == '5h' or b['metric'].endswith(':5h')), b['metric']))
         values, resets = [], []
         for b in buckets:
             value = {'expired': 'vencido', 'unknown': 'desconhecido'}.get(b['status'])
+            if value is None:
+                if b['kind'] == 'usage_only' and b.get('detail') == 'unlimited':
+                    value = 'unlimited'
+                else:
+                    value = formats[b['kind']].format(b['value'])
             scope_name = b['metric'].rpartition(':')
-            window = labels.get(scope_name[2], scope_name[2] if scope_name[1] or len(buckets) > 1 else '')
-            values.append((value or formats[b['kind']].format(b['value'])) + (f' ({window})' if window else ''))
+            raw_win = scope_name[2]
+            window = labels.get(raw_win, raw_win if raw_win in labels or scope_name[1] or len(buckets) > 1 else '')
+            values.append(value + (f' ({window})' if window else ''))
             resets.append(_duration((parse_utc(b['reset_at']) - now).total_seconds())
                           if b['reset_at'] and b['status'] != 'expired' else '-')
         cached = state in ('cache', 'offline') or any(w.startswith(f'[{account}] ') for w in snapshot['warnings'])
         age = max(b['age_s'] for b in buckets)
-        origin = 'sem amostra' if all(b['status'] == 'unknown' for b in buckets) else ('cache' if cached else 'live')
+        if all(b['status'] == 'unknown' for b in buckets):
+            origin = 'sem amostra'
+        elif cached:
+            origin = 'cache'
+        elif any(b.get('detail') == 'jsonl-fallback' for b in buckets):
+            origin = 'jsonl-fallback'
+        else:
+            origin = 'live'
         blocked = any(b['status'] in ('unknown', 'expired') or (b['value'] == 0 and b['kind'] != 'usage_only') for b in buckets)
         ranked.append((not blocked, account, group, ' · '.join(values), ' / '.join(resets), f'{origin} ({_duration(age)})'))
     columns = '{:<8}  {:<22}  {:<22}  {:<14}  {}'

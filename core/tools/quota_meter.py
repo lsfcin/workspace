@@ -18,25 +18,27 @@ if _SOURCES not in sys.path:
 
 from quota_agy import fetch_agy, run_subprocess  # noqa: E402
 from quota_cache import _read_cache, merge_cache_state, update_cache  # noqa: E402
+from quota_codex import fetch_codex  # noqa: E402
 from quota_model import (  # noqa: E402
     AUTH_REF, SECRET, UTC_SECONDS, VALID_KINDS, Account, Bucket,
     as_utc, bucket_status, parse_utc, sanitize_detail, utc_stamp,
 )
 from quota_render import _duration, render_human  # noqa: E402
 
-PROVIDERS: dict[str, Callable[[Account, float], list[Bucket]]] = {'agy': fetch_agy}
+PROVIDERS: dict[str, Callable[[Account, float], list[Bucket]]] = {'agy': fetch_agy, 'codex': fetch_codex}
 
 
 def load_accounts(config_path: Path | None = None) -> list[Account]:
     path = config_path or Path(os.environ.get('WOS_QUOTA_CONFIG') or Path.home() / '.config/wos/quota-accounts.json')
-    accounts = {'agy': Account('agy', 'agy', label='Antigravity')}
-    configured = []
-    with suppress(FileNotFoundError):
+    defaults = [Account('agy', 'agy', label='Antigravity'), Account('codex', 'codex', label='Codex')]
+    try:
         configured = [Account(**row) for row in json.loads(path.read_text(encoding='utf-8'))['accounts']]
+    except FileNotFoundError:
+        return defaults
     by_id = {a.id: a for a in configured}
     if len(by_id) != len(configured):
         raise ValueError('IDs duplicados no registro de contas')
-    return list((accounts | by_id).values())
+    return list(by_id.values())
 
 
 def collect(accounts, *, cache_path, timeout=5.0, cache_only=False, providers=None, now=None) -> dict:
@@ -104,6 +106,6 @@ def main(argv=None) -> int:
 __all__ = [
     'AUTH_REF', 'PROVIDERS', 'SECRET', 'UTC_SECONDS', 'VALID_KINDS', 'Account', 'Bucket',
     '_duration', '_read_cache', 'as_utc', 'bucket_status', 'collect', 'load_accounts', 'main',
-    'merge_cache_state', 'os', 'parse_utc', 'fetch_agy', 'render_human', 'run_subprocess',
+    'merge_cache_state', 'os', 'parse_utc', 'fetch_agy', 'fetch_codex', 'render_human', 'run_subprocess',
     'sanitize_detail', 'subprocess', 'update_cache', 'utc_stamp',
 ]
