@@ -26,22 +26,26 @@ def render_human(snapshot: dict) -> str:
         buckets = sorted(items, key=lambda b: (not (b['metric'] == '5h' or b['metric'].endswith(':5h')), b['metric']))
         values, resets = [], []
         for b in buckets:
+            detail = (b.get('detail') or '').strip()
             value = {'expired': 'vencido', 'unknown': 'desconhecido'}.get(b['status'])
-            if value is None:
-                if b['kind'] == 'usage_only' and b.get('detail') == 'unlimited':
-                    value = 'unlimited'
+            if value == 'desconhecido' and 'não observável' in detail:
+                value = detail
+            elif value is None:
+                if b['kind'] == 'usage_only' and detail and detail not in ('live', 'cache', 'jsonl-fallback'):
+                    value = detail
                 else:
                     value = formats[b['kind']].format(b['value'])
             scope_name = b['metric'].rpartition(':')
             raw_win = scope_name[2]
-            window = labels.get(raw_win, raw_win if raw_win in labels or scope_name[1] or len(buckets) > 1 else '')
+            show_win = b['kind'] == 'remaining_pct' or (len(buckets) > 1 and raw_win in labels)
+            window = labels.get(raw_win, raw_win) if show_win else ''
             values.append(value + (f' ({window})' if window else ''))
             resets.append(_duration((parse_utc(b['reset_at']) - now).total_seconds())
                           if b['reset_at'] and b['status'] != 'expired' else '-')
         cached = state in ('cache', 'offline') or any(w.startswith(f'[{account}] ') for w in snapshot['warnings'])
         age = max(b['age_s'] for b in buckets)
         if all(b['status'] == 'unknown' for b in buckets):
-            origin = 'sem amostra'
+            origin = 'desconhecido' if any('não observável' in (b.get('detail') or '') for b in buckets) else 'sem amostra'
         elif cached:
             origin = 'cache'
         elif any(b.get('detail') == 'jsonl-fallback' for b in buckets):
@@ -50,7 +54,8 @@ def render_human(snapshot: dict) -> str:
             origin = 'live'
         blocked = any(b['status'] in ('unknown', 'expired') or (b['value'] == 0 and b['kind'] != 'usage_only') for b in buckets)
         ranked.append((not blocked, account, group, ' · '.join(values), ' / '.join(resets), f'{origin} ({_duration(age)})'))
-    columns = '{:<8}  {:<22}  {:<22}  {:<14}  {}'
-    return '\n'.join([header, columns.format('CONTA', 'GRUPO / ESCOPO', 'DISPONÍVEL', 'RESET', 'ORIGEM / IDADE'),
-                      *(columns.format(*row[1:]) for row in sorted(ranked)),
+    rows = [('CONTA', 'GRUPO / ESCOPO', 'DISPONÍVEL', 'RESET', 'ORIGEM / IDADE'), *(row[1:] for row in sorted(ranked))]
+    widths = [max(min_w, max(len(r[i]) for r in rows)) for i, min_w in enumerate((8, 18, 22, 12))]
+    columns = '  '.join(f'{{:<{w}}}' for w in widths) + '  {}'
+    return '\n'.join([header, *(columns.format(*r) for r in rows),
                       *(f'Aviso — {w}' for w in snapshot['warnings'])])

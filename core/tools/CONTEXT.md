@@ -22,6 +22,7 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `notes/` | Read and edit Notion pages and databases by block. |
 | `paper/` | Academic sources and text: search papers, extract text, annotate, check terminology. |
 | `pdf/` | Convert PDFs into searchable twins with source hashes. |
+| `quota_sources/` | Stdlib-only data model, cache, renderer, and provider adapters for `core/tools/quota_meter.py`. |
 | `sheets/` | Spreadsheets read and edited in place. Provider leaf: `gsheets` (Google Sheets API). |
 | `slides/` | Edit live Google Slides decks and build PowerPoint templates. |
 | `test/` | The verify-fast suite: every Level 0 check plus the tool unit tests. Zero-token, no network. |
@@ -44,11 +45,6 @@ Read [SPECS.md](SPECS.md) before adding a leaf or reusing an auth grant. Tests l
 | `phone/adb` | — | drive an Android phone over adb for design rounds: scroll-capture a screen, set an app's prefs and screenshot it, tile shots into one sheet |
 | `quota` | — | Universal quota meter |
 | `quota_meter.py` | `load_accounts`, `collect`, `main` | universal quota snapshots and atomic local cache (stdlib-only facade). |
-| `quota_sources/quota_agy.py` | `run_subprocess`, `fetch_agy` | subprocess runner with process-group kill and Antigravity (agy) quota adapter. |
-| `quota_sources/quota_cache.py` | `merge_cache_state`, `update_cache` | atomic local cache outside the repo with flock locking and observed_at merge. |
-| `quota_sources/quota_codex.py` | `fetch_codex` | Codex live app-server JSON-RPC adapter and honest JSONL fallback. |
-| `quota_sources/quota_model.py` | `as_utc`, `sanitize_detail`, `utc_stamp`, `Account`, `Bucket` | core data model and sanitization helpers for universal quota snapshots. |
-| `quota_sources/quota_render.py` | `render_human` | compact human table renderer for universal quota snapshots. |
 | `secret_law.py` | `redact_line`, `redact`, `Finding`, `scan_text`, `scan_confidential` | shared patterns for transcript redaction, file publication and delegation. |
 | `short_name.py` | `mint` | the one line a tool spends on offering `--short-name`: mint a short link for what it created |
 | `tool_law.py` | `require` | the feature switch for core/tools features: the one guard every CLI entrypoint calls |

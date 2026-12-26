@@ -32,6 +32,7 @@
 | `test_openalex.py` | — | T1 openalex: a profile carries the ids a person file cites, and a topic search ranks who signed most. No network. |
 | `test_pptx.py` | — | T1 pptx template: every section becomes a master carrying the same layouts, and every colour stays a theme slot. |
 | `test_pptx_motion.py` | — | T1 pptx motion: a build shows what it means to show, lint names what a room would see wrong, and flatten turns every click into a page. |
+| `test_quota_codex.py` | — | unit tests for Codex live JSON-RPC adapter, JSONL fallback, and universal render. |
 | `test_quota_meter.py` | `sample`, `runner_for` | unit tests for quota_meter core, atomic cache, CLI, and AGY adapter. |
 | `test_quota_meter_edges.py` | — | edge-case tests for quota_meter (naive now, corrupt cache, duplicate IDs, non-dict merge). |
 | `test_secret_law.py` | `scan` | T1 secret law: every shape of credential is found, and the near-misses that would make anyone switch the gate off are not. Zero-token, no network. |

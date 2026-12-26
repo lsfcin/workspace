@@ -23,14 +23,29 @@ from quota_model import (  # noqa: E402
     AUTH_REF, SECRET, UTC_SECONDS, VALID_KINDS, Account, Bucket,
     as_utc, bucket_status, parse_utc, sanitize_detail, utc_stamp,
 )
+from quota_ollama import fetch_ollama  # noqa: E402
+from quota_opencode import fetch_opencode  # noqa: E402
+from quota_openrouter import fetch_openrouter  # noqa: E402
 from quota_render import _duration, render_human  # noqa: E402
 
-PROVIDERS: dict[str, Callable[[Account, float], list[Bucket]]] = {'agy': fetch_agy, 'codex': fetch_codex}
+PROVIDERS: dict[str, Callable[[Account, float], list[Bucket]]] = {
+    'agy': fetch_agy,
+    'codex': fetch_codex,
+    'openrouter': fetch_openrouter,
+    'ollama-cloud': fetch_ollama,
+    'opencode': fetch_opencode,
+}
 
 
 def load_accounts(config_path: Path | None = None) -> list[Account]:
     path = config_path or Path(os.environ.get('WOS_QUOTA_CONFIG') or Path.home() / '.config/wos/quota-accounts.json')
-    defaults = [Account('agy', 'agy', label='Antigravity'), Account('codex', 'codex', label='Codex')]
+    defaults = [
+        Account('agy', 'agy', label='Antigravity'),
+        Account('codex', 'codex', label='Codex'),
+        Account('openrouter', 'openrouter', label='OpenRouter'),
+        Account('ollama-cloud', 'ollama-cloud', label='Ollama Cloud'),
+        Account('opencode', 'opencode', label='OpenCode'),
+    ]
     try:
         configured = [Account(**row) for row in json.loads(path.read_text(encoding='utf-8'))['accounts']]
     except FileNotFoundError:
@@ -106,6 +121,6 @@ def main(argv=None) -> int:
 __all__ = [
     'AUTH_REF', 'PROVIDERS', 'SECRET', 'UTC_SECONDS', 'VALID_KINDS', 'Account', 'Bucket',
     '_duration', '_read_cache', 'as_utc', 'bucket_status', 'collect', 'load_accounts', 'main',
-    'merge_cache_state', 'os', 'parse_utc', 'fetch_agy', 'fetch_codex', 'render_human', 'run_subprocess',
-    'sanitize_detail', 'subprocess', 'update_cache', 'utc_stamp',
+    'merge_cache_state', 'os', 'parse_utc', 'fetch_agy', 'fetch_codex', 'fetch_ollama', 'fetch_opencode',
+    'fetch_openrouter', 'render_human', 'run_subprocess', 'sanitize_detail', 'subprocess', 'update_cache', 'utc_stamp',
 ]
