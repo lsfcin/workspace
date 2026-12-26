@@ -7,13 +7,12 @@ import datetime as dt
 from contextlib import suppress
 from pathlib import Path
 
-from active_workers import locked, process_start_time
+from active_workers import MAX_ACTIVE, locked, process_start_time
 
 STATE = Path(__file__).resolve().parents[2] / 'state'
 POOLS = 'pool window used_pct reset_at used_5h_pct reset_5h_at sampled_at cooldown_until source'.split()
 QUOTA_LOG = 'sampled_at pool used_pct reset_at used_5h_pct reset_5h_at source'.split()
 FIVE_H_LIMIT = 85.0
-MAX_ACTIVE = 2 # live workers per pool
 RUNS = 'plan_id step_id role route pool expect_s actual_s expect_tok actual_tok status retries critic_verdict ts'.split()
 CALIBRATION = 'role route n p50_s p80_s p50_tok p80_tok fail_rate updated_at'.split()
 

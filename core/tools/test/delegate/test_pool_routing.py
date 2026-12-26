@@ -15,13 +15,17 @@ from test_delegation import GOOD, _tool
 from test_pools_active import guard, put_record, state as state
 
 
+def fill_pool(pool, worker):
+    return [put_record(pool, worker), put_record(pool, 'another-worker')]
+
+
 def test_chain_skips_every_worker_in_a_busy_pool():
-    put_record('free', 'nemotron')
+    fill_pool('free', 'nemotron')
     assert {r['worker'] for r in workers.chain()} == {'neon', 'hydrogen'}
 
 
 def test_critic_rows_skip_a_busy_pool_even_when_another_worker_occupies_it():
-    put_record('agy-3p', 'another-worker')
+    fill_pool('agy-3p', 'some-worker')
     author = next(r for r in workers.catalog() if r['worker'] == 'sol')
     assert [r['worker'] for r in critic_rows(author)] == ['hydrogen', 'claude-medium', 'deepseek']
 
@@ -46,7 +50,7 @@ def test_only_guard_exit_75_skips_logging(state, monkeypatch, message, status):
     cli.write_text(f'#!/bin/sh\necho "{message}" >&2\nexit 75\n', encoding='utf-8', newline='\n')
     cli.chmod(0o700)
     monkeypatch.setattr(workers, 'find', lambda _: str(cli))
-    record = put_record('agy-gemini-flash', 'hydrogen')
+    record, _ = fill_pool('agy-gemini-flash', 'hydrogen')
 
     assert workers.call('hydrogen', 'safe prompt').status == 'busy'
     assert not workers.LOG.exists()
@@ -58,7 +62,7 @@ def test_only_guard_exit_75_skips_logging(state, monkeypatch, message, status):
 
 
 def test_only_refuses_a_busy_pool_even_when_another_worker_occupies_it(monkeypatch, capsys):
-    put_record('free', 'nemotron')
+    fill_pool('free', 'nemotron')
     monkeypatch.setattr(sys, 'argv', ['ask', '--only', 'deepseek', '-'])
     monkeypatch.setattr(workers, 'call', lambda *args, **kwargs: pytest.fail('called a busy worker'))
     assert _tool().main() == 75
@@ -86,7 +90,7 @@ def test_only_preserves_busy_exit_when_pool_fills_after_selection(mode, state, m
 
 
 def test_list_displays_the_pool_state_and_both_call_windows(monkeypatch, capsys):
-    put_record('free', 'nemotron')
+    fill_pool('free', 'nemotron')
     put_record('agy-gemini-pro', 'neon', start_time=guard.process_start_time(os.getpid()) + 1)
     now = datetime.datetime.now()
     recent, old = (f'{now - datetime.timedelta(hours=h):%Y-%m-%dT%H:%M}' for h in (1, 25))

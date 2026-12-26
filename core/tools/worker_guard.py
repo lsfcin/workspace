@@ -16,6 +16,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections import Counter
 from contextlib import ExitStack, suppress
 from functools import cache
 from pathlib import Path
@@ -172,7 +173,8 @@ def active_workers(directory: Path | None = None) -> list[dict]:
 
 
 def busy_pools(directory: Path | None = None) -> set[str]:
-    return {row['pool'] for row in active_workers(directory)}
+    counts = Counter(row['pool'] for row in active_workers(directory))
+    return {pool for pool, count in counts.items() if count >= registry.MAX_ACTIVE}
 
 
 def _admit(*, pool: str = '', worker: str = '') -> tuple[Path | None, str]:

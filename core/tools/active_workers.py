@@ -13,6 +13,7 @@ from platform_law import locked  # noqa: E402
 
 SLOTS = ROOT / 'core' / 'state' / 'worker_slots'
 ACTIVE = ROOT / 'core' / 'state' / 'active_workers'
+MAX_ACTIVE = 2
 
 
 def admission_lock(slots: Path):
@@ -76,8 +77,11 @@ def admit(directory: Path, slots: Path, *, pool: str, worker: str, max_live: int
           floor_mb: int, reserve_mb: int, memory: Callable[[], int | None]) -> tuple[Path | None, str]:
     """(slot, refusal) under the admission lock. Pooled calls use their record as the slot."""
     active = _reap(directory)
-    if pool and (occupied := next((r for r in active if r['pool'] == pool), None)) is not None:
-        return None, f'worker {worker} refused: pool {pool} is busy ({occupied.get("worker", "?")})'
+    if pool:
+        in_pool = [r for r in active if r['pool'] == pool]
+        if len(in_pool) >= MAX_ACTIVE:
+            who = ', '.join(r.get('worker', '?') for r in in_pool)
+            return None, f'worker {worker} refused: pool {pool} is busy ({who})'
     slots.mkdir(parents=True, exist_ok=True)
     live = len(active)
     for slot in slots.iterdir():
