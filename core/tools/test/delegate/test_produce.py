@@ -152,7 +152,7 @@ def test_produced_escalates_repeated_failure_and_keeps_the_root_unchanged(root, 
     assert len(added.split('\t')) == 7 and added.split('\t')[1:3] == ['test', 'fail']
 
 def test_produced_passes_worker_deadline_to_prompt(root, monkeypatch):
-    monkeypatch.setattr(workers, 'deadline', lambda w, role='-': 420)
+    monkeypatch.setattr(workers, 'deadline', lambda w, role='-', write=False: 420)
     seen = []
     def caller(worker, prompt, role, *, cwd, write, judge):
         seen.append(prompt)

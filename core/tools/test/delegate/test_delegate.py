@@ -120,6 +120,11 @@ def test_a_deadline_counts_only_the_calls_in_the_same_role(tmp_path, monkeypatch
     assert workers.deadline('codex', 'coder') == 840    # a draft is never cut by a verdict's p90
     assert workers.deadline('codex', 'gatherer') == 900
 
+def test_a_worker_that_writes_gets_an_hour_whatever_its_past_calls_took(tmp_path, monkeypatch):
+    _log(tmp_path, monkeypatch, [['2026-11-20T10:00', 'codex', 'm', 'coder', 'ok', '30', '']] * 10)
+    assert workers.deadline('codex', 'coder', write=True) == 3600
+    assert workers.deadline('codex', 'coder') == 120
+
 def test_the_deadline_reaches_every_adapter(monkeypatch):
     seen = []
     monkeypatch.setattr(workers, 'run', lambda cmd, cwd=None, timeout=0: seen.append(timeout) or (0, 'x' * 500))
@@ -131,7 +136,7 @@ def test_a_hung_worker_ends_at_its_deadline(tmp_path, monkeypatch):
     _log(tmp_path, monkeypatch, [])
     monkeypatch.setattr(workers, 'catalog', lambda: [{'worker': 'hung', 'harness': 'fake', 'id': 'm'}])
     monkeypatch.setattr(workers, 'find', lambda h: '/bin/sh')
-    monkeypatch.setattr(workers, 'deadline', lambda w, role='-': 1)
+    monkeypatch.setattr(workers, 'deadline', lambda w, role='-', write=False: 1)
     monkeypatch.setitem(workers.ADAPTERS, 'fake',
                         lambda exe, model, prompt, cwd, timeout, write=False: workers.run([exe, '-c', 'sleep 30'], timeout=timeout))
     r = workers.call('hung', 'q')

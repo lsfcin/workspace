@@ -97,7 +97,7 @@ def produced(text: str, works: set, roles: dict, rows=None, caller=workers.call,
                     before = box.snapshot(repo) if hasattr(box, 'snapshot') else {}
                     cc = {**c, 'write_paths': writes, 'attempt': (n, of), 'sections': {**c['sections'], **({'Last Failure': last} if last else {})}}
                     try:
-                        r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'])), c['role'],
+                        r = caller(row['worker'], pre + delegation.prompt(cc, inline, by_path, timeout=workers.deadline(row['worker'], c['role'], write=True)), c['role'],
                                    cwd=str(copy), write=True, judge=lambda t: delegation.read(t)['check'])
                     except delegation.ConfidentialPayload as exc:
                         if not failed_edit and not tried:

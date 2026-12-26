@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG, MODELS = (ROOT / 'core' / f'{name}.txt' for name in ('workers', 'models'))
 LOG = ROOT / 'core' / 'state' / 'workers.tsv'
 TIMEOUT = 900  # the ceiling, and the deadline of a worker with too few ok calls to measure
+WRITE_TIMEOUT = 3600  # a worker that writes files (Lucas, 2026-12-26: 15 min cut good work); its copy shows whether it still advances
 FLOOR_S, MIN_OK = 120, 5
 RECENT_HOURS, MIN_RECENT_CALLS = 24, 30
 COOLDOWNS_H = (6, 24, 72)  # the 1st, 2nd, 3rd+ quota miss in a row keeps a worker out this long; an ok call clears the run
@@ -72,8 +73,10 @@ def cooling(worker: str, now: str = '') -> str:
     stamp = lambda s: time.mktime(time.strptime(s, '%Y-%m-%dT%H:%M'))  # noqa: E731
     hours = COOLDOWNS_H[min(run, len(COOLDOWNS_H)) - 1] if run else 0
     return last if last and stamp(now or time.strftime('%Y-%m-%dT%H:%M')) - stamp(last) < hours * 3600 else ''
-def deadline(worker: str, role: str = '-') -> int:
-    """min(ceiling, max(floor, 3 × p90)) of ok calls in this role (a draft outlasts a verdict); the ceiling under MIN_OK."""
+def deadline(worker: str, role: str = '-', write: bool = False) -> int:
+    """WRITE_TIMEOUT to write; to answer, min(ceiling, max(floor, 3 × p90)) of ok calls in this role (a draft outlasts a verdict); the ceiling under MIN_OK."""
+    if write:
+        return WRITE_TIMEOUT
     oks = [float(f[5]) for f in calls() if f[1] == worker and f[3] == role and f[4] == 'ok']
     return TIMEOUT if len(oks) < MIN_OK else int(min(TIMEOUT, max(FLOOR_S, 3 * statistics.quantiles(oks, n=10)[-1])))
 def chain(now: str = '') -> list[dict]:
@@ -150,7 +153,7 @@ def call(worker: str, prompt: str, role: str = '-', cwd: str | None = None, judg
                         if re.fullmatch(r'[A-Za-z0-9_-]+', value := os.environ.get(key, ''))), '')
         if session and harness in ('opencode', 'claude'):
             metadata['observe'] = observe
-        code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role), write, **metadata)
+        code, text, *usage = ADAPTERS[harness](exe, model, prompt, cwd or str(ROOT), deadline(worker, role, write), write, **metadata)
     else:
         code, text = 127, f'{harness} not found (${PLACES[harness][0]}, PATH, app place)'
     status, text = classify(code, text), text.strip()
