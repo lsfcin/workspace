@@ -6,7 +6,7 @@
 
 | Subdirectory | Description |
 |--------------|-------------|
-| `audio/` | T1 unit tests for the audio tool: transcription, self-learning and desktop dictation. Whisper, IBus and systemd are faked. |
+| `audio/` | T1 unit tests for the audio tool (transcription, self-learning, desktop dictation); Whisper, IBus, and systemd are faked. |
 | `chat/` | T1 coverage for the chat tool: what an audio line must keep, what noise must go, and what must never reach a versioned file. |
 | `delegate/` | T1 unit tests for the delegate tool. Every model is faked: no network, no quota. |
 | `files/` | T1 coverage for files and drive sync tooling. |
@@ -32,5 +32,7 @@
 | `test_openalex.py` | — | T1 openalex: a profile carries the ids a person file cites, and a topic search ranks who signed most. No network. |
 | `test_pptx.py` | — | T1 pptx template: every section becomes a master carrying the same layouts, and every colour stays a theme slot. |
 | `test_pptx_motion.py` | — | T1 pptx motion: a build shows what it means to show, lint names what a room would see wrong, and flatten turns every click into a page. |
+| `test_quota_meter.py` | `sample`, `runner_for` | unit tests for quota_meter core, atomic cache, CLI, and AGY adapter. |
+| `test_quota_meter_edges.py` | — | edge-case tests for quota_meter (naive now, corrupt cache, duplicate IDs, non-dict merge). |
 | `test_secret_law.py` | `scan` | T1 secret law: every shape of credential is found, and the near-misses that would make anyone switch the gate off are not. Zero-token, no network. |
 <!-- routing:end -->

@@ -1,0 +1,4 @@
+# Usage: core/run tools/quota [--json] [--cache-only] [--account ID] [--timeout SEC] — Universal quota meter
+import quota_meter
+
+raise SystemExit(quota_meter.main())
