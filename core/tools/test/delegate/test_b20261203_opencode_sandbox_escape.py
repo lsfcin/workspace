@@ -1,9 +1,4 @@
-# T1 regression b20261203-opencode-sandbox-escape: opencode runs with the copy as its cwd, project
-# config loading disabled, and a wos agent whose permissions deny edits (read) and external
-# directories (both); produce() rejects any write into the real repo outside the copy.
-# Rewritten 2026-12-28 for opencode v2.6.7: --pure and --dir are gone, OPENCODE_PERMISSION is dead,
-# and the same guarantees moved to OPENCODE_CONFIG_PROJECT_DISABLE, the process cwd and the
-# ~/.config/opencode/agents/wos-{read,write}.md files.
+# T1 regression b20261203-opencode-sandbox-escape: opencode runs with the copy as its cwd, project config loading off, and a wos agent denying edits; produce() rejects any write outside the copy.
 import pathlib
 import subprocess
 import sys

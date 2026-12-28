@@ -26,6 +26,10 @@ def target(tmp_path, monkeypatch):
     run(repo, 'config', 'core.hooksPath', '/dev/null')
     run(repo, 'branch', 'master')
     run(repo, 'push', '-q', 'origin', 'master')
+    # A runner carrying WOS_SESSION outranks CLAUDE_CODE_SESSION_ID in lock.SESSION_ENV; the
+    # close runs this suite with one, so the test's own session must clear the way (b20261228).
+    for key in publish.lock.SESSION_ENV:
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv('CLAUDE_CODE_SESSION_ID', SESSION)
     yield types.SimpleNamespace(target=repo)
     for path in publish.lock.lock_file(WORKSPACE_ROOT).parent.glob('lock_*'):
