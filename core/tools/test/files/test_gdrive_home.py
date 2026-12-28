@@ -3,6 +3,12 @@ import importlib.machinery
 import importlib.util
 import sys
 
+import pytest
+
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 from conftest import WORKSPACE_ROOT
 
 sys.path.insert(0, str(WORKSPACE_ROOT / "core/tools/auth"))

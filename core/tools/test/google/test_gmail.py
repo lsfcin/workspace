@@ -1,6 +1,12 @@
 # T1 gmail: a search reaches read mail too, and `read` hands back the whole body, never the preview. No network.
 import base64
 
+import pytest
+
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 import gmail_fetch
 
 

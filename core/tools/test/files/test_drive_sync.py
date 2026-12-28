@@ -4,6 +4,10 @@ import json
 import pathlib
 import pytest
 
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 from conftest import WORKSPACE_ROOT
 import drive_sync
 

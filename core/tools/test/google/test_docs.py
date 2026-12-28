@@ -1,6 +1,10 @@
 # T1 docs: an index a document reports must still mean that place when the edit is applied.
 import pytest
 
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 import docs_core
 import docs_outline
 

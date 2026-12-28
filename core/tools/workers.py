@@ -29,7 +29,7 @@ PLACES = {
     'claude': ('CLAUDE', (str(HOME / '.local/bin/claude'),)),
 }
 MARKS = {
-    'quota': ('usage limit', 'resource_exhausted', 'quota reached', 'quota exceeded', 'rate limit'),
+    'quota': ('usage limit', 'resource_exhausted', 'quota reached', 'quota exceeded', 'rate limit', 'rate-limited'),
     'no-login': ('not logged in', 'please log in', 'unauthorized', 'login required'),
 }
 OOM_MARKS = (worker_guard.OOM_KILL.lower(), 'out of memory', 'cannot allocate memory', 'memoryerror')

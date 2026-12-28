@@ -43,7 +43,9 @@ def test_run_uses_planned_role_and_records_real_usage(tmp_path, monkeypatch, cap
 
 
 def test_cli_smoke(tmp_path):
-    env = {**os.environ, 'WOS_DELEGATE_STATE': str(tmp_path / 'state')}
+    # WOS_SESSION_ID: plan --diff and bare `plan` resolve the current session's plans since
+    # 2026-12-22 (d9154b40); without a session they refuse, which the hardening test holds.
+    env = {**os.environ, 'WOS_DELEGATE_STATE': str(tmp_path / 'state'), 'WOS_SESSION_ID': 'smoke'}
     def ask(*args):
         return subprocess.check_output([WORKSPACE_ROOT / 'core/run', 'tools/delegate/ask', *args],
                                        cwd=WORKSPACE_ROOT, env=env, encoding='utf-8')

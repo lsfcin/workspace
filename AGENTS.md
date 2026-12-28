@@ -11,7 +11,7 @@
 <!-- norms:end -->
 
 Git flow/lock: `core/hooks/git/SPECS.md` · Hooks/shims: `core/hooks/SPECS.md` · Toolchain: `SETUP.md`
-Intent: `ROADMAP.md` · Known defects/checks: `ISSUES.md`
+Intent: `ROADMAP.md` · Known defects/checks: `ISSUES.md` (delegation: `ISSUES-delegate.md`)
 
 <!-- routing:start -->
 ## Routing

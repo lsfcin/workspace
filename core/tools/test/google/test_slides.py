@@ -1,6 +1,12 @@
 # T1 slides: the geometry a deck reports must be the geometry the write path accepts.
 import pathlib, sys, urllib.request
 
+import pytest
+
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "slides"))
 import deck_sample, slides_core, slides_geom, slides_outline, slides_style
 

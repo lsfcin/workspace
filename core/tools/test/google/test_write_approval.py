@@ -6,7 +6,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-
+pytest.importorskip("googleapiclient"); pytest.importorskip("google_auth_oauthlib")  # google libs; skip loudly when absent (house: test_pptx.py)
 import gauth
 import sheets_core
 import turn_approval as ta

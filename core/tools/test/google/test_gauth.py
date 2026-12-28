@@ -6,6 +6,10 @@ import sys
 
 import pytest
 
+# The google libs the tool modules need; skip loudly when absent (house pattern: test_pptx.py).
+pytest.importorskip("googleapiclient")
+pytest.importorskip("google_auth_oauthlib")
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 import gauth
 from platform_law import interpreter

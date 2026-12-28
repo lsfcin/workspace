@@ -76,9 +76,14 @@ def _model_input(usage: dict) -> int:
 
 
 def opencode(run_fn, exe, model, prompt, cwd, timeout, write=False, observe=None, **metadata):
-    perms = json.dumps({'external_directory': 'deny', **({} if write else {'edit': 'deny'})})
-    code, raw = run_fn(['env', f'OPENCODE_PERMISSION={perms}', exe, 'run', '--pure', '--format', 'json',
-                        *['--auto'][:write], *(['--dir', cwd] if cwd else []), '-m', model, prompt],
+    # v2.6.7, verified live 2026-12-28: --pure and --dir are gone and OPENCODE_PERMISSION is dead.
+    # Purity: OPENCODE_CONFIG_PROJECT_DISABLE=1 (no AGENTS.md/project config loading); the
+    # directory pin is the process cwd; edit denial lives in the global agents wos-read/wos-write
+    # (core/tools/delegate/SPECS.md); --standalone avoids the shared service bus that darkened
+    # the free routes on 2026-12-26/27.
+    code, raw = run_fn(['env', 'OPENCODE_CONFIG_PROJECT_DISABLE=1', exe, 'run', '--standalone', '--format', 'json',
+                        *['--auto'][:write], '--agent', 'wos-write' if write else 'wos-read',
+                        '-m', model, prompt],
                        cwd=cwd, timeout=timeout, **metadata)
     parts, tokens, cached = [], 0, 0
     for line, event in _events(raw):

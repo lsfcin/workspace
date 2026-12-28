@@ -8,7 +8,9 @@ from test_plan_diff import logged
 from test_plan_pool import NOW, make_plan, route, step
 
 
-def test_diff_dedup_skips_unplanned_and_calibrates(tmp_path):
+def test_diff_dedup_skips_unplanned_and_calibrates(tmp_path, monkeypatch):
+    # Session env: load_plan resolves implicit lookups per session since 2026-12-22 (d9154b40).
+    monkeypatch.setenv('WOS_SESSION_ID', 'dedup')
     candidates = [route('author', 'paid', 'a')]
     p = make_plan(tmp_path, candidates, step('A'), step('B'), step('C'))
     pool.append_run(tmp_path, logged(p, 'A', 'author', 90, 9000, retries=1, critic_verdict='fail'))
@@ -37,6 +39,7 @@ def test_diff_dedup_skips_unplanned_and_calibrates(tmp_path):
 
 def test_roundup_plan_diff_keeps_full_markdown_table(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv('WOS_DELEGATE_STATE', str(tmp_path))
+    monkeypatch.setenv('WOS_SESSION_ID', 'roundup-diff')  # implicit lookups are per session (d9154b40)
     monkeypatch.setenv('WOS_FIRES_PATH', str(tmp_path / 'fires.tsv'))
     p = make_plan(tmp_path, [], *(step(f'S{i}', kind='deterministic') for i in range(8)))
     cleanup.plan_diff(WORKSPACE_ROOT)
