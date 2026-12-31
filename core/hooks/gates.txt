@@ -82,6 +82,7 @@ post	shell	10	checks/web-retry.py	informs	web-retry
 post	shell	20	git/dirt.py	informs	branch-lock
 post	shell	30	read/context-tracker.py	informs	subtree-read-tracking
 post	shell	40	checks/orchestrate-reminder.py	informs	orchestrate-reminder
+post	shell	50	session/compact-keeper.py	informs	compact-keeper
 post	write	10	checks/retired-gate.py	informs	retired-tokens
 post	write	20	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 post	read	10	facade/facade-tracker.py	informs	facade-discipline

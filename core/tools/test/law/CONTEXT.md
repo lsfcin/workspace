@@ -17,6 +17,7 @@ Tests the law definitions and filename gate directly (*what is legal*); tree-sca
 | `test_b20260921_four_checks_report_something_other_than_what_they_do.py` | — | b20260921 regression — four checks whose report did not match what they do. |
 | `test_char_cap.py` | — | T0 document cap: how big one authored file may be in characters, at the two declared levels. Zero-token, runs in verify-fast. |
 | `test_citation_gate.py` | — | T0 roadmap item numbers may not be cited outside a roadmap. Zero-token, runs in verify-fast. |
+| `test_compact_keeper.py` | — | The compaction keeper: speaks at each mark once, again after a compaction, and names the session's own plan. |
 | `test_context_meter.py` | — | T0 context meter (core/SPECS.md § AD-09): the session-size signal that decides when to hand off. Zero-token, runs in verify-fast. |
 | `test_description_gate.py` | — | T0 description check: a file this commit adds must be able to describe itself. Zero-token, verify-fast. |
 | `test_downloads.py` | — | T0 downloads hook (ROADMAP.md § Legibility, [downloads-hook]): "baixei" names what just landed. Zero-token, verify-fast. |

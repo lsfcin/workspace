@@ -83,6 +83,7 @@ toggle	close-report	on
 toggle	bot	on
 toggle	notify	off
 toggle	context-meter	on
+toggle	compact-keeper	on
 toggle	orchestrate-reminder	on
 toggle	statusline	on
 toggle	downloads	on

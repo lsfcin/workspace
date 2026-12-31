@@ -7,6 +7,7 @@
 | File | API | Description |
 |------|-----|-------------|
 | `close-report.py` | `main` | Stop — hand Lucas the close report that roundup armed, on the one channel the model never reads. |
+| `compact-keeper.py` | `window`, `plan`, `before`, `after`, `main` | PostToolUse, SessionStart — save the state before an autocompaction, and pick the next step up after it. |
 | `context-meter.py` | `state_file`, `announced`, `mark`, `compacted_state_file`, `announced_compaction` | UserPromptSubmit — announce context and Neon turn thresholds once per session. |
 | `downloads.py` | `folders`, `recent`, `report`, `main` | UserPromptSubmit — when the prompt says "baixei", name the files that just landed. |
 | `mirror-heal.py` | `heal_skills`, `report_permissions`, `main` | SessionStart — regenerate the generated content that a `git pull` cannot bring with it, and report the generated content that must NOT regenerate itself. |

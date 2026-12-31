@@ -24,7 +24,7 @@ from hook_input import parse_stdin, store  # noqa: E402
 # CONTEXT.md chain while leaving the stub gate unlocked — half a wipe, on the one event that exists
 # to reset both.
 KINDS = ('ctx_seen', 'ctx_inject', 'agy_post_ctx', 'agy_post_seen',
-         'iface_seen', 'md_lod_seen', 'lod_pending')
+         'iface_seen', 'md_lod_seen', 'lod_pending', 'compact_keep')
 
 
 def main() -> int:
