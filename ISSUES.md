@@ -20,6 +20,7 @@ Moved to [`ISSUES-delegate.md`](ISSUES-delegate.md) on 2026-12-28 (Lucas OK) —
 - Unknown if Codex `session_id` is `CODEX_THREAD_ID`; pre-commit keys on env var, dispatcher gate does not. `b20261110-codex-session-id`
 - `session_id` change on resume orphans the lock (`isoroll-content` stuck until `claim`; 11-30).
 - Roundup stats/cost missing (Lucas, twice): only Claude delivers Stop (`close-report`; 11-23).
+- `roundup` with no repo named dies with `FileNotFoundError` when a worktree it still holds was removed (`lock.held_by` never checks the path), and would otherwise close every worker worktree of the session, archived branches too. Name the repos, or release the locks of removed trees. [src: agent 2026-12-31]
 - `roundup:203` calls `identity(session)` without an agent name; `handoff.py:27` always raises when a session is present (swallowed at `roundup:204`), leaving `soaking-fires` at 0 fires [src: agent 2026-12-22].
 
 ### Harnesses, hooks (O3)
