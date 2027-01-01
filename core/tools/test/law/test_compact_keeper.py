@@ -47,3 +47,10 @@ def test_both_messages_name_the_plan_of_the_session(tmp_path, monkeypatch):
     assert 'some-words-of-abc.md' in keeper.before(280_000, 300_000, 'abc', tmp_path)
     assert 'some-words-of-abc.md' in keeper.after('abc', tmp_path)
     assert 'ROADMAP' in keeper.after('other', tmp_path)
+    assert '/orchestrate' in keeper.after('abc', tmp_path)
+
+
+def test_a_run_of_reads_and_edits_is_measured_too():
+    rows = (WORKSPACE_ROOT / 'core/hooks/gates.txt').read_text(encoding='utf-8').splitlines()
+    heard = {row.split('\t')[1] for row in rows if 'compact-keeper' in row and row.startswith('post\t')}
+    assert heard == {'shell', 'read', 'write'}

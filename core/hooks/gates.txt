@@ -88,3 +88,5 @@ post	write	20	checks/orchestrate-reminder.py	informs	orchestrate-reminder
 post	read	10	facade/facade-tracker.py	informs	facade-discipline
 post	read	20	read/context-tracker.py	informs	subtree-read-tracking
 post	read	30	checks/orchestrate-reminder.py	informs	orchestrate-reminder
+post	read	40	session/compact-keeper.py	informs	compact-keeper
+post	write	30	session/compact-keeper.py	informs	compact-keeper

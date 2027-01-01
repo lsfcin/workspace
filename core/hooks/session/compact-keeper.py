@@ -2,7 +2,7 @@
 # PostToolUse, SessionStart — save the state before an autocompaction, and pick the next step up after it.
 #
 # WHY (Lucas, 2026-12-31): he had to say "you are at 250k and compact at 300k" by hand. The prompt-time meter
-# cannot say it: a long run crosses the limit between two prompts. So this measures after shell calls, against
+# cannot say it: a long run crosses the limit between two prompts. So this measures after shell, read and write calls, against
 # the window the harness itself is set to, and speaks twice per compaction (80% and 92%).
 import json
 import sys
@@ -18,8 +18,8 @@ KIND = 'compact_keep'  # precompact-wipe.py deletes it, so each compaction is an
 MARKS = (80, 92)       # percent of the window
 PLANS = Path.home() / '.claude' / 'plans'
 SETTINGS = Path.home() / '.claude' / 'settings.json'
-QUOTA = ('Orchestrating: one worker per vendor at a time; while a Claude worker runs, a Claude orchestrator waits '
-         'for it (core/skills/orchestrate.md).')
+QUOTA = ('Orchestrating: load /orchestrate again before delegating; one worker per vendor at a time; while a Claude '
+         'worker runs, a Claude orchestrator waits for it.')
 
 
 def window(settings: Path) -> int:
