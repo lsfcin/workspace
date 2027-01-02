@@ -15,11 +15,11 @@ import workers  # noqa: E402
 
 @pytest.mark.parametrize(('requested', 'available', 'live_count', 'expected'), [
     (4096, 9000, 1, 4096),
-    (4096, 3000, 1, 2048),
+    (4096, 3000, 1, 3072),
     (8192, 12000, 1, worker_guard.MEM_HARD_MAX_MB),
     (4096, 9000, 2, 3476),
     (4096, 9000, 0, 4096),
-    (4096, None, 1, 2048),
+    (4096, None, 1, 3072),
 ])
 def test_requested_ram_limit(requested, available, live_count, expected):
     def memory(field):
@@ -30,7 +30,7 @@ def test_requested_ram_limit(requested, available, live_count, expected):
 
 
 @pytest.mark.parametrize(('value', 'expected'), [
-    (None, 2048), ('4096', 4096), ('invalid', 2048), ('0', 2048), ('-4096', 2048), ('1024', 2048),
+    (None, 3072), ('4096', 4096), ('invalid', 3072), ('0', 3072), ('-4096', 3072), ('1024', 3072),
 ])
 def test_ram_limit_from_environment(monkeypatch, value, expected):
     if value is None:
@@ -42,14 +42,14 @@ def test_ram_limit_from_environment(monkeypatch, value, expected):
 
 
 @pytest.mark.parametrize(('available', 'live_count', 'expected'), [
-    (9000, 1, 4096), (9000, 2, 3476), (3000, 1, 2048), (None, 1, 2048),
+    (9000, 1, 4096), (9000, 2, 3476), (3000, 1, 3072), (None, 1, 3072),
 ])
 def test_codex_default_uses_available_headroom(monkeypatch, available, live_count, expected):
     monkeypatch.delenv('WOS_WORKER_MEM_MB', raising=False)
     memory = lambda _: available
     assert worker_guard.mem_limit_mb(harness='codex', mem_available_fn=memory, live_count=live_count) == expected
     monkeypatch.setenv('WOS_WORKER_MEM_MB', '2048')
-    assert worker_guard.mem_limit_mb(harness='codex', mem_available_fn=memory) == 2048
+    assert worker_guard.mem_limit_mb(harness='codex', mem_available_fn=memory) == 3072
 
 
 @pytest.mark.parametrize(('signum', 'exit_code'), [(signal.SIGKILL, 137), (signal.SIGTERM, 143), (signal.SIGUSR1, 138)])
