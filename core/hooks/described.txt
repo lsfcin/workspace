@@ -45,3 +45,6 @@ studies/tools/fit_editor/fits/log/char-frieren.jsonl	Edit log of Frieren's shado
 studies/tools/fit_editor/fits/log/char-sentinel.jsonl	Edit log of the robot hand fit, one operation per line with the document before and after.
 studies/pecas-catalogo.json	Fitted shadow pieces per model and level, written by tools/encaixe/exporta_pecas.py.
 studies/pecas-novas.json	Smooth shadow pieces (cones, boxes, capsules) per set and model, written by tools/encaixe/lisas/exporta.py.
+studies/avatar/cases/1b.json	Avatar head case 1B: points and outlines on the three drawn views, colours and parts.
+studies/avatar/cases/7b4.json	Avatar head case 7B4, the boar: points and outlines on the three drawn views, colours and parts.
+studies/avatar/cases/6b3.json	Avatar head case 6B3, the toad: points and outlines on the three drawn views, colours and parts.
