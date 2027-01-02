@@ -49,3 +49,4 @@ studies/avatar/cases/1b.json	Avatar head case 1B: points and outlines on the thr
 studies/avatar/cases/7b4.json	Avatar head case 7B4, the boar: points and outlines on the three drawn views, colours and parts.
 studies/avatar/cases/6b3.json	Avatar head case 6B3, the toad: points and outlines on the three drawn views, colours and parts.
 studies/avatar/cases/3b3.json	Avatar head case 3B3, the broad fighter: points and outlines on the three drawn views, colours and parts.
+studies/avatar/cases/2b.json	Avatar head case 2B, the red-haired youth: points and outlines on the three drawn views, colours and parts.
