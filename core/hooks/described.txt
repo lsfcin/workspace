@@ -52,4 +52,4 @@ studies/avatar/cases/3b3.json	Avatar head case 3B3, the broad fighter: points an
 studies/avatar/cases/2b.json	Avatar head case 2B, the red-haired youth: points and outlines on the three drawn views, colours and parts.
 studies/avatar/cases/1a.json	Avatar head case 1A, the wanderer drawn realistic: points and outlines on the three drawn views, colours and parts.
 studies/avatar/cases/2a.json	Avatar head case 2A, the red-haired youth drawn realistic: points and outlines on the three drawn views, colours and parts.
-code/isoroll/studies/avatar/floor.json	Likeness floor of the avatar: scores of the cartoon cases per view against their sheets, and the eye boxes; written by avatar_score.py --freeze.
+studies/avatar/floor.json	Likeness floor of the avatar: scores of the cartoon cases per view against their sheets, and the eye boxes; written by avatar_score.py --freeze.
